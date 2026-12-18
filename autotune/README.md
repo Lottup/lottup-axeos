@@ -1,10 +1,6 @@
-# lottup-axe
+# autotune
 
-A small toolkit for people running a [Bitaxe](https://github.com/bitaxeorg) at home and hoping to hit a Bitcoin block on their own.
-
-Everything here runs on your computer and talks to the Bitaxe through the AxeOS API. Nothing gets flashed and the firmware stays exactly as it is.
-
-## autotune
+A script that runs on your computer and finds the best frequency and voltage for your Bitaxe. It talks to the device through the AxeOS API, so it works with Lottup AxeOS and with the stock firmware alike. Nothing gets flashed.
 
 No two ASIC chips are the same. Two identical Bitaxes can need different voltages to run cleanly at the same frequency, so the stock settings are rarely the best ones for your particular unit. The autotune script finds them for you.
 
@@ -17,7 +13,7 @@ When it's done you get a table with every point it tried and two suggestions:
 
 You pick one and it applies it. Or you keep what you had.
 
-### Staying safe
+## Staying safe
 
 Overclocking is where you can actually hurt the hardware, so the script is careful about it:
 
@@ -27,13 +23,11 @@ Overclocking is where you can actually hurt the hardware, so the script is caref
 
 One thing to keep in mind: if you close the terminal window, the script gets killed on the spot and has no chance to restore anything. Use Ctrl+C instead.
 
-### Running it
+## Running it
 
 You need Python 3.10 or newer. There's nothing to install.
 
 ```bash
-cd autotune
-
 # see what it would do without touching anything
 python bitaxe_autotune.py --host 192.168.1.50 --dry-run
 
@@ -52,7 +46,7 @@ python bitaxe_autotune.py --host 192.168.1.50 --apply eff
 
 If you don't want to type the address every time, set `BITAXE_HOST` once.
 
-Every reading is saved to `autotune/results/` as a CSV file, in case you want to make your own charts.
+Every reading is saved to `results/` as a CSV file, in case you want to make your own charts.
 
 The "valid hashrate" in the results is an estimate: the reported hashrate minus the share of work the chip got wrong. It's good for comparing settings against each other, just don't treat it as an exact number.
 
@@ -60,7 +54,7 @@ The "valid hashrate" in the results is an estimate: the reported hashrate minus 
 
 | Model | ASIC | Firmware |
 |---|---|---|
-| Bitaxe Gamma (601) | BM1370 | AxeOS v2.15.4 |
+| Bitaxe Gamma (601) | BM1370 | AxeOS v2.15.4, Lottup AxeOS v2.15.4-lottup.1 |
 
 If you run it on another model, I'd love to hear how it went.
 
@@ -69,7 +63,3 @@ If you run it on another model, I'd love to hear how it went.
 Tuning can get you maybe 10 to 30% more hashrate, or the same hashrate for less power. It won't change the fact that solo mining with a single Bitaxe is a lottery with very long odds. It just gets you a few more tickets.
 
 Overclocking also means more heat, more power and more wear. Use it at your own risk.
-
-## License
-
-[GPL-3.0](LICENSE), same as ESP-Miner.
