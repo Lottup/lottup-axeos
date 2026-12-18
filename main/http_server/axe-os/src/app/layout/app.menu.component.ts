@@ -39,9 +39,6 @@ export class AppMenuComponent implements OnInit {
           { label: 'Settings', icon: 'pi pi-fw pi-cog', routerLink: ['settings'] },
           { label: 'Autotune', icon: 'pi pi-fw pi-sliders-h', routerLink: ['autotune'] },
           { label: 'Update', icon: 'pi pi-fw pi-sync', routerLink: ['update'] },
-          { separator: true },
-
-          { label: 'Whitepaper', icon: 'pi pi-fw pi-bitcoin', command: () => window.open('/bitcoin.pdf', '_blank') },
         ]
       }
     ];

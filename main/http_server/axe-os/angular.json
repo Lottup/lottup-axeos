@@ -33,8 +33,7 @@
             "inlineStyleLanguage": "scss",
             "assets": [
               "src/favicon.ico",
-              "src/assets",
-              "src/bitcoin.pdf"
+              "src/assets"
             ],
             "styles": [
               "src/tailwind.css",

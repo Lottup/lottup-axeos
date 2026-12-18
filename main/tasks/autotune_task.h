@@ -31,6 +31,9 @@ void AUTOTUNE_task(void * pvParameters);
 // ready, ESP_ERR_INVALID_ARG if a limit is out of range.
 esp_err_t AUTOTUNE_start(const autotune_params_t * params);
 void AUTOTUNE_stop(void);
+
+// Call early at boot, before the power management task reads the ASIC settings.
+void AUTOTUNE_recover_after_reboot(void);
 bool AUTOTUNE_is_running(void);
 
 // Caller owns the returned object.

@@ -247,6 +247,7 @@ static void finish(autotune_state_t state, const char * msg, bool restore)
     if (restore) {
         apply_point(at.orig_freq, at.orig_mv);
     }
+    nvs_config_set_bool(NVS_CONFIG_AUTOTUNE_ACTIVE, false);
     xSemaphoreTake(lock, portMAX_DELAY);
     at.state = state;
     at.phase = NULL;
@@ -401,8 +402,34 @@ esp_err_t AUTOTUNE_start(const autotune_params_t * params)
     strlcpy(at.message, "Starting", sizeof(at.message));
     xSemaphoreGive(lock);
 
+    // If the miner restarts mid-run, AUTOTUNE_recover_after_reboot() puts
+    // these back instead of booting on a test point.
+    nvs_config_set_u16(NVS_CONFIG_AUTOTUNE_ORIG_FREQ, at.orig_freq);
+    nvs_config_set_u16(NVS_CONFIG_AUTOTUNE_ORIG_MV, at.orig_mv);
+    nvs_config_set_bool(NVS_CONFIG_AUTOTUNE_ACTIVE, true);
+
     xTaskNotifyGive(task_handle);
     return ESP_OK;
+}
+
+void AUTOTUNE_recover_after_reboot(void)
+{
+    if (!nvs_config_get_bool(NVS_CONFIG_AUTOTUNE_ACTIVE)) return;
+
+    uint16_t freq = nvs_config_get_u16(NVS_CONFIG_AUTOTUNE_ORIG_FREQ);
+    uint16_t mv = nvs_config_get_u16(NVS_CONFIG_AUTOTUNE_ORIG_MV);
+    if (freq > 0 && mv > 0) {
+        apply_point(freq, mv);
+    }
+    nvs_config_set_bool(NVS_CONFIG_AUTOTUNE_ACTIVE, false);
+
+    at.state = STATE_ABORTED;
+    at.orig_freq = freq;
+    at.orig_mv = mv;
+    at.best_index = -1;
+    snprintf(at.message, sizeof(at.message),
+             "The miner restarted during a run. Restored %u MHz / %u mV.", freq, mv);
+    ESP_LOGW(TAG, "%s", at.message);
 }
 
 void AUTOTUNE_stop(void)

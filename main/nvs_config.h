@@ -84,6 +84,11 @@ typedef enum {
     NVS_CONFIG_TPS546_SYNC_CONFIG,
     NVS_CONFIG_TPS546_FREQUENCY,
     NVS_CONFIG_NOMINAL_VOLTAGE,
+
+    // Lottup AxeOS autotune: survives a reboot during a run
+    NVS_CONFIG_AUTOTUNE_ACTIVE,
+    NVS_CONFIG_AUTOTUNE_ORIG_FREQ,
+    NVS_CONFIG_AUTOTUNE_ORIG_MV,
     NVS_CONFIG_COUNT
 } NvsConfigKey;
 
