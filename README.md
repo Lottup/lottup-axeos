@@ -35,6 +35,10 @@ Changed your mind? Download `esp-miner.bin` from the [official ESP-Miner release
 
 If an update ever leaves your Bitaxe unable to start, it can always be recovered over USB with an official factory image. The steps are in [flashing.md](flashing.md).
 
+## Releases
+
+Every new version is published on the [releases page](https://github.com/Lottup/lottup-axeos/releases) with a ready-to-upload `esp-miner.bin`, and listed in the [changelog](CHANGELOG.md).
+
 ## Building it yourself
 
 You'll need [ESP-IDF](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/get-started/) v6.1 and [Node.js](https://nodejs.org/) for the web interface.
