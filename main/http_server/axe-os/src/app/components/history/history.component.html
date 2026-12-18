@@ -20,7 +20,7 @@
       <app-chart [data]="chartData" [options]="chartOptions"></app-chart>
     </div>
 
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-4">
+    <div class="grid grid-cols-2 md:grid-cols-5 gap-4 mt-4">
       <div>
         <div class="text-secondary text-sm">Average hashrate</div>
         <div class="text-xl font-medium">{{ average(history.hashrate) | number: '1.0-0' }} GH/s</div>
@@ -36,6 +36,14 @@
       <div>
         <div class="text-secondary text-sm">Energy used</div>
         <div class="text-xl font-medium">{{ energyKwh | number: '1.2-2' }} kWh</div>
+      </div>
+      <div>
+        <div class="text-secondary text-sm">Electricity cost</div>
+        @if (hasPrices) {
+          <div class="text-xl font-medium">{{ money(cost) }}</div>
+        } @else {
+          <div class="text-sm mt-1"><a class="text-primary" routerLink="/lottup">Set your price</a></div>
+        }
       </div>
     </div>
   } @else {

@@ -15,6 +15,7 @@
 
 #include "lottup_alerts.h"
 #include "lottup_config.h"
+#include "lottup_watchdog.h"
 
 static const char * TAG = "lottup_alerts";
 
@@ -209,6 +210,8 @@ static void monitor_task(void * arg)
         int64_t now = esp_timer_get_time();
         char msg[192], d1[16], d2[16];
 
+        lottup_watchdog_tick(now);
+
         if (sys->block_found > last_blocks) {
             last_blocks = sys->block_found;
             if (lottup_config_get_bool(KEY_ON_BLOCK, true)) {
@@ -280,6 +283,7 @@ static void monitor_task(void * arg)
 void lottup_alerts_start(GlobalState * global_state)
 {
     GLOBAL_STATE = global_state;
+    lottup_watchdog_init(global_state);
     queue = xQueueCreate(8, sizeof(alert_t));
     if (!queue) return;
     // Internal RAM stack: this task reads/writes flash (NVS, SPIFFS), which
@@ -289,7 +293,7 @@ void lottup_alerts_start(GlobalState * global_state)
     }
     // Internal RAM stack: this task reads/writes flash (NVS, SPIFFS), which
     // is not allowed from a task whose stack lives in PSRAM.
-    if (xTaskCreate(monitor_task, "lottup watch", 4096, NULL, 2, NULL) != pdPASS) {
+    if (xTaskCreate(monitor_task, "lottup watch", 5120, NULL, 2, NULL) != pdPASS) {
         ESP_LOGE(TAG, "Error creating alert monitor task");
     }
 }

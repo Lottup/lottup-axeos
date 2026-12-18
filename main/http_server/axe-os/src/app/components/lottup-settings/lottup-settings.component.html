@@ -1,4 +1,4 @@
-@if (settings && alerts && schedule) {
+@if (settings && alerts && schedule && watchdog && electricity) {
   <!-- Security -->
   <div class="card">
     <h2>Payout lock</h2>
@@ -37,6 +37,37 @@
   </div>
 
   <fieldset [disabled]="locked">
+    <!-- Electricity -->
+    <div class="card mt-4">
+      <h2>Electricity</h2>
+      <p class="text-secondary mt-2">
+        Fill in what you pay per kWh to see what mining costs on the Lottery and History pages.
+        On a time-of-use tariff, also fill in the cheap price: the cheap hours are the ones set in the Tariff schedule
+        below (it doesn't need to be switched on for this). Leave the cheap price empty for a single tariff.
+      </p>
+      <div class="flex flex-col gap-3 mt-4">
+        <div class="flex flex-col md:flex-row md:items-center gap-2">
+          <label for="elPrice" class="w-full md:w-3/12 font-medium">Price per kWh</label>
+          <div class="w-full md:w-9/12 flex items-center gap-2">
+            <input id="elPrice" class="input-text w-36" type="number" min="0" max="10" step="0.0001" placeholder="e.g. 0.2000" [(ngModel)]="electricity.price" />
+            <span class="text-secondary">{{ electricity.currency }} (normal or peak hours)</span>
+          </div>
+        </div>
+        <div class="flex flex-col md:flex-row md:items-center gap-2">
+          <label for="elCheap" class="w-full md:w-3/12 font-medium">Cheap hours price</label>
+          <div class="w-full md:w-9/12 flex items-center gap-2">
+            <input id="elCheap" class="input-text w-36" type="number" min="0" max="10" step="0.0001" placeholder="Optional" [(ngModel)]="electricity.cheapPrice" />
+            <span class="text-secondary">{{ electricity.currency }}, from {{ cheapStart }} to {{ cheapEnd }}</span>
+          </div>
+        </div>
+        <div class="flex flex-col md:flex-row md:items-center gap-2">
+          <label for="elCur" class="w-full md:w-3/12 font-medium">Currency</label>
+          <div class="w-full md:w-9/12"><input id="elCur" class="input-text w-24" type="text" maxlength="7" [(ngModel)]="electricity.currency" /></div>
+        </div>
+        <div><button class="btn" [disabled]="busy" (click)="save()">Save</button></div>
+      </div>
+    </div>
+
     <!-- Alerts -->
     <div class="card mt-4">
       <h2>Alerts</h2>
@@ -77,6 +108,31 @@
           <button class="btn btn-secondary" [disabled]="busy" (click)="testAlert()">Send a test alert</button>
         </div>
         <p class="text-secondary text-sm">Save first, then send a test.</p>
+      </div>
+    </div>
+
+    <!-- Watchdog -->
+    <div class="card mt-4">
+      <h2>Hashrate watchdog</h2>
+      <p class="text-secondary mt-2">
+        Keeps an eye on the miner so lottery tickets aren't lost: if the hashrate stays well below what the current
+        frequency should give, or the pool stops accepting shares, you get an alert and mining can be restarted
+        automatically (at most 3 times in 6 hours). It stays quiet during autotune runs and right after a change.
+      </p>
+      <div class="flex flex-col gap-3 mt-4">
+        <label class="flex items-center gap-2"><input type="checkbox" [(ngModel)]="watchdog.enabled" /> Watch the hashrate</label>
+        <div class="flex flex-col md:flex-row md:items-center gap-2">
+          <label class="w-full md:w-3/12 font-medium">Trip when below</label>
+          <div class="w-full md:w-9/12 flex flex-wrap items-center gap-2">
+            <input class="input-text w-24" type="number" min="10" max="95" [(ngModel)]="watchdog.percent" /> % of expected for
+            <input class="input-text w-24" type="number" min="2" max="120" [(ngModel)]="watchdog.minutes" /> minutes
+          </div>
+        </div>
+        <label class="flex items-center gap-2"><input type="checkbox" [(ngModel)]="watchdog.restartMining" /> Restart mining when it trips</label>
+        @if (settings.watchdog.lastEvent) {
+          <p class="text-secondary text-sm">Last: {{ settings.watchdog.lastEvent }}</p>
+        }
+        <div><button class="btn" [disabled]="busy" (click)="save()">Save</button></div>
       </div>
     </div>
 

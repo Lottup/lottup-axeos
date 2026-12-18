@@ -1,6 +1,7 @@
 import { Component, OnDestroy } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Subject, catchError, of, switchMap, takeUntil, timer } from 'rxjs';
+import { ICheapWindow, IElectricity, hasPrices, money, priceAt } from 'src/app/services/lottup-electricity';
 
 // Lottup AxeOS: long-term history (15 minute averages, 30 days, survives restarts).
 
@@ -29,6 +30,8 @@ export class HistoryComponent implements OnDestroy {
   public metric: Metric = 'hashrate';
   public chartData: any;
   public chartOptions: any;
+  public electricity?: IElectricity;
+  private cheapWindow: ICheapWindow = { cheapStart: 1320, cheapEnd: 480 };
 
   public readonly ranges = [
     { label: '24 hours', hours: 24 },
@@ -47,6 +50,11 @@ export class HistoryComponent implements OnDestroy {
   private destroy$ = new Subject<void>();
 
   constructor(private http: HttpClient) {
+    this.http.get<any>('/api/lottup/settings').pipe(catchError(() => of(undefined))).subscribe(s => {
+      if (!s) return;
+      this.electricity = s.electricity;
+      this.cheapWindow = { cheapStart: s.schedule.cheapStart, cheapEnd: s.schedule.cheapEnd };
+    });
     this.reload$.pipe(
       switchMap(() => timer(0, 60000)),
       switchMap(() => this.http.get<IHistory>(`/api/lottup/history?hours=${this.hours}`).pipe(catchError(() => of(undefined)))),
@@ -82,6 +90,27 @@ export class HistoryComponent implements OnDestroy {
   get energyKwh(): number {
     if (!this.history || !this.points) return 0;
     return this.average(this.history.power) * this.points * this.history.intervalSeconds / 3600 / 1000;
+  }
+
+  get hasPrices(): boolean {
+    return hasPrices(this.electricity);
+  }
+
+  /** What the selected range cost, each point priced at the time it happened. */
+  get cost(): number {
+    if (!this.history || !this.electricity) return 0;
+    const h = this.history;
+    let total = 0;
+    for (let i = 0; i < h.timestamp.length; i++) {
+      const kwh = h.power[i] * h.intervalSeconds / 3600 / 1000;
+      const when = h.timestamp[i] ? new Date(h.timestamp[i] * 1000) : new Date();
+      total += kwh * priceAt(when, this.electricity, this.cheapWindow);
+    }
+    return total;
+  }
+
+  money(value: number): string {
+    return money(value, this.electricity?.currency ?? '');
   }
 
   private buildChart() {

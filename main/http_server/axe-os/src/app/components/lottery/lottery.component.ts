@@ -1,11 +1,13 @@
 import { Component, OnDestroy } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Subject, catchError, forkJoin, of, switchMap, takeUntil, timer } from 'rxjs';
+import { ICheapWindow, IElectricity, costOf, hasPrices, money } from 'src/app/services/lottup-electricity';
 
 // Lottup AxeOS: your real odds of finding a block, solo.
 
 interface IInfo {
   hashRate: number;              // GH/s
+  power: number;                 // W
   hashRate_1h?: number;
   networkDifficulty: number;
   bestDiff: number;
@@ -30,10 +32,17 @@ interface IScoreboardEntry {
 export class LotteryComponent implements OnDestroy {
   public info?: IInfo;
   public top: IScoreboardEntry[] = [];
+  public electricity?: IElectricity;
+  private cheapWindow: ICheapWindow = { cheapStart: 1320, cheapEnd: 480 };
 
   private destroy$ = new Subject<void>();
 
   constructor(private http: HttpClient) {
+    this.http.get<any>('/api/lottup/settings').pipe(catchError(() => of(undefined))).subscribe(s => {
+      if (!s) return;
+      this.electricity = s.electricity;
+      this.cheapWindow = { cheapStart: s.schedule.cheapStart, cheapEnd: s.schedule.cheapEnd };
+    });
     timer(0, 10000).pipe(
       switchMap(() => forkJoin({
         info: this.http.get<IInfo>('/api/system/info').pipe(catchError(() => of(undefined))),
@@ -94,6 +103,16 @@ export class LotteryComponent implements OnDestroy {
 
   get lifetimeChance(): number {
     return this.chance(this.info?.totalUptimeSeconds ?? this.info?.uptimeSeconds ?? 0);
+  }
+
+  get hasPrices(): boolean {
+    return hasPrices(this.electricity);
+  }
+
+  /** Electricity cost of running at today's power for `seconds`. */
+  cost(seconds: number): string {
+    if (!this.electricity || !this.info) return '';
+    return money(costOf(this.info.power, seconds, this.electricity, this.cheapWindow), this.electricity.currency);
   }
 
   bigNumber(n: number): string {

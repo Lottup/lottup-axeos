@@ -95,7 +95,7 @@ const routes: Routes = [
       {
         path: 'lottup',
         component: LottupSettingsComponent,
-        title: `${TITLE_PREFIX} Alerts & lock`,
+        title: `${TITLE_PREFIX} Lottup settings`,
       },
       {
         path: 'design',

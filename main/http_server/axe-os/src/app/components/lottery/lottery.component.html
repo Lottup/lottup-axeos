@@ -59,6 +59,25 @@
       That's an average, not a countdown: the next hash is always as likely to win as any other.
     </p>
 
+    <h3 class="mt-6">What it costs</h3>
+    @if (hasPrices) {
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-2">
+        <div><div class="text-secondary text-sm">Per day</div><div class="text-xl font-medium">{{ cost(86400) }}</div></div>
+        <div><div class="text-secondary text-sm">Per month</div><div class="text-xl font-medium">{{ cost(30.44 * 86400) }}</div></div>
+        <div><div class="text-secondary text-sm">Per year</div><div class="text-xl font-medium">{{ cost(365.25 * 86400) }}</div></div>
+        <div><div class="text-secondary text-sm">Power now</div><div class="text-xl font-medium">{{ info.power | number: '1.1-1' }} W</div></div>
+      </div>
+      <p class="text-secondary mt-2">
+        At this rate, finding a block would take on average
+        <span class="text-main font-medium">{{ cost(expectedSeconds) }}</span> of electricity.
+        That's the price of the lottery: most solo miners never get there, and the ones who do get the whole reward.
+      </p>
+    } @else {
+      <p class="text-secondary mt-2">
+        <a class="text-primary" routerLink="/lottup">Set your electricity price</a> to see what mining costs per day, month and year.
+      </p>
+    }
+
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6">
       <div>
         <h3>If you hit one</h3>

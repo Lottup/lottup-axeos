@@ -2,6 +2,7 @@ import { Component, OnDestroy } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Subject, catchError, of, switchMap, takeUntil, timer } from 'rxjs';
 import { ToastrService } from 'ngx-toastr';
+import { IElectricity } from 'src/app/services/lottup-electricity';
 
 // Lottup AxeOS: alerts, tariff schedule and the payout lock.
 
@@ -33,6 +34,14 @@ interface ILottupSettings {
     active: 'cheap' | 'peak' | 'none';
     localTime?: string;
   };
+  electricity: IElectricity;
+  watchdog: {
+    enabled: boolean;
+    percent: number;
+    minutes: number;
+    restartMining: boolean;
+    lastEvent: string;
+  };
 }
 
 @Component({
@@ -44,6 +53,8 @@ export class LottupSettingsComponent implements OnDestroy {
   public settings?: ILottupSettings;
   public alerts?: ILottupSettings['alerts'];
   public schedule?: ILottupSettings['schedule'];
+  public watchdog?: ILottupSettings['watchdog'];
+  public electricity?: IElectricity;
   public cheapStart = '22:00';
   public cheapEnd = '08:00';
   public shareDiffText = '';
@@ -66,6 +77,7 @@ export class LottupSettingsComponent implements OnDestroy {
       this.settings.unlockSecondsLeft = s.unlockSecondsLeft;
       this.settings.hasPassword = s.hasPassword;
       this.settings.schedule.active = s.schedule.active;
+      this.settings.watchdog.lastEvent = s.watchdog.lastEvent;
       this.settings.schedule.localTime = s.schedule.localTime;
     });
   }
@@ -78,6 +90,8 @@ export class LottupSettingsComponent implements OnDestroy {
     this.settings = s;
     this.alerts = { ...s.alerts };
     this.schedule = { ...s.schedule };
+    this.watchdog = { ...s.watchdog };
+    this.electricity = { ...s.electricity };
     this.cheapStart = this.toTime(s.schedule.cheapStart);
     this.cheapEnd = this.toTime(s.schedule.cheapEnd);
     this.shareDiffText = s.alerts.shareDiff ? this.formatDiff(s.alerts.shareDiff) : '';
@@ -117,7 +131,7 @@ export class LottupSettingsComponent implements OnDestroy {
   }
 
   save() {
-    if (!this.alerts || !this.schedule) return;
+    if (!this.alerts || !this.schedule || !this.watchdog || !this.electricity) return;
     const shareDiff = this.parseDiff(this.shareDiffText);
     if (shareDiff === null) {
       this.toastr.error('Share alert: use a number like 500M or 1.5G');
@@ -126,6 +140,12 @@ export class LottupSettingsComponent implements OnDestroy {
     this.busy = true;
     this.http.post<ILottupSettings>('/api/lottup/settings', {
       alerts: { ...this.alerts, shareDiff },
+      watchdog: this.watchdog,
+      electricity: {
+        price: Number(this.electricity.price) || 0,
+        cheapPrice: Number(this.electricity.cheapPrice) || 0,
+        currency: this.electricity.currency,
+      },
       schedule: {
         ...this.schedule,
         cheapStart: this.fromTime(this.cheapStart),

@@ -1,0 +1,23 @@
+#ifndef LOTTUP_WATCHDOG_H_
+#define LOTTUP_WATCHDOG_H_
+
+#include <stdbool.h>
+#include <stdint.h>
+#include "cJSON.h"
+
+typedef struct GlobalState GlobalState;
+
+// Lottup AxeOS: hashrate watchdog. Notices when the miner keeps hashing well
+// below what its frequency should give, or stops getting shares accepted, and
+// alerts (and optionally restarts mining) so lottery tickets aren't lost.
+
+void lottup_watchdog_init(GlobalState * global_state);
+
+// Called every few seconds by the Lottup monitor task.
+void lottup_watchdog_tick(int64_t now_us);
+
+void lottup_watchdog_settings_json(cJSON * root);
+// Returns false if a value was out of range (nothing is saved in that case).
+bool lottup_watchdog_apply_json(cJSON * root);
+
+#endif /* LOTTUP_WATCHDOG_H_ */

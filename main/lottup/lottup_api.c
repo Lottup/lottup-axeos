@@ -6,10 +6,12 @@
 
 #include "http_server.h"
 #include "lottup_alerts.h"
+#include "lottup_config.h"
 #include "lottup_api.h"
 #include "lottup_history.h"
 #include "lottup_schedule.h"
 #include "lottup_security.h"
+#include "lottup_watchdog.h"
 
 static const char * TAG = "lottup_api";
 
@@ -24,7 +26,7 @@ bool lottup_api_reject_if_locked(httpd_req_t * req)
     set_cors_headers(req);
     httpd_resp_set_status(req, "403 Forbidden");
     httpd_resp_set_type(req, "text/plain");
-    httpd_resp_sendstr(req, "Locked. Unlock it on the Alerts & lock page first.");
+    httpd_resp_sendstr(req, "Locked. Unlock it on the Lottup settings page first.");
     return true;
 }
 
@@ -78,6 +80,37 @@ static esp_err_t send_json(httpd_req_t * req, cJSON * root)
     return res;
 }
 
+// Electricity prices are only stored here; the web interface does the maths.
+#define KEY_EL_PRICE    "el_price"      // normal / peak price per kWh
+#define KEY_EL_CHEAP    "el_cheap"      // cheap-hours price per kWh, 0 = single tariff
+#define KEY_EL_CURRENCY "el_cur"
+
+static void electricity_json(cJSON * root)
+{
+    char cur[8];
+    cJSON * e = cJSON_AddObjectToObject(root, "electricity");
+    cJSON_AddNumberToObject(e, "price", lottup_config_get_float(KEY_EL_PRICE, 0));
+    cJSON_AddNumberToObject(e, "cheapPrice", lottup_config_get_float(KEY_EL_CHEAP, 0));
+    lottup_config_get_str(KEY_EL_CURRENCY, cur, sizeof(cur), "€");
+    cJSON_AddStringToObject(e, "currency", cur);
+}
+
+static bool electricity_apply(cJSON * root)
+{
+    cJSON * e = cJSON_GetObjectItem(root, "electricity");
+    if (!cJSON_IsObject(e)) return true;
+    cJSON * price = cJSON_GetObjectItem(e, "price");
+    cJSON * cheap = cJSON_GetObjectItem(e, "cheapPrice");
+    cJSON * cur = cJSON_GetObjectItem(e, "currency");
+    if (cJSON_IsNumber(price) && (price->valuedouble < 0 || price->valuedouble > 10)) return false;
+    if (cJSON_IsNumber(cheap) && (cheap->valuedouble < 0 || cheap->valuedouble > 10)) return false;
+    if (cJSON_IsString(cur) && strlen(cur->valuestring) >= 8) return false;
+    if (cJSON_IsNumber(price)) lottup_config_set_float(KEY_EL_PRICE, (float) price->valuedouble);
+    if (cJSON_IsNumber(cheap)) lottup_config_set_float(KEY_EL_CHEAP, (float) cheap->valuedouble);
+    if (cJSON_IsString(cur)) lottup_config_set_str(KEY_EL_CURRENCY, cur->valuestring[0] ? cur->valuestring : "€");
+    return true;
+}
+
 static cJSON * settings_json(void)
 {
     cJSON * root = cJSON_CreateObject();
@@ -87,6 +120,8 @@ static cJSON * settings_json(void)
     cJSON_AddNumberToObject(root, "unlockSecondsLeft", lottup_security_unlock_seconds_left());
     lottup_alerts_settings_json(root);
     lottup_schedule_settings_json(root);
+    lottup_watchdog_settings_json(root);
+    electricity_json(root);
     return root;
 }
 
@@ -177,6 +212,10 @@ static esp_err_t POST_lottup(httpd_req_t * req)
         if (!lottup_api_reject_if_locked(req)) {
             if (!lottup_schedule_apply_json(body)) {
                 httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "A schedule value is out of range");
+            } else if (!lottup_watchdog_apply_json(body)) {
+                httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Watchdog: use 10-95% and 2-120 minutes");
+            } else if (!electricity_apply(body)) {
+                httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Electricity: prices from 0 to 10 per kWh, currency up to 7 characters");
             } else {
                 lottup_alerts_apply_json(body);
                 res = send_json(req, settings_json());

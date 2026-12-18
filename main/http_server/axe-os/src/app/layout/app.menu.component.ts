@@ -40,7 +40,7 @@ export class AppMenuComponent implements OnInit {
           { label: 'Theme', icon: 'pi pi-fw pi-palette', routerLink: ['design'] },
           { label: 'Settings', icon: 'pi pi-fw pi-cog', routerLink: ['settings'] },
           { label: 'Autotune', icon: 'pi pi-fw pi-sliders-h', routerLink: ['autotune'] },
-          { label: 'Alerts & lock', icon: 'pi pi-fw pi-bell', routerLink: ['lottup'] },
+          { label: 'Lottup settings', icon: 'pi pi-fw pi-bolt', routerLink: ['lottup'] },
           { label: 'Update', icon: 'pi pi-fw pi-sync', routerLink: ['update'] },
         ]
       }
