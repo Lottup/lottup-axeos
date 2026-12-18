@@ -1,0 +1,4 @@
+# Local results (machine-specific data)
+results/
+__pycache__/
+*.py[cod]
