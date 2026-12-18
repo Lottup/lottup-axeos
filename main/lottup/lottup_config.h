@@ -8,6 +8,15 @@
 // Lottup AxeOS settings live in their own NVS namespace, so they never clash
 // with ESP-Miner's settings table.
 
+// Keys shared between modules
+#define LOTTUP_KEY_EL_PRICE     "el_price"   // normal / peak price per kWh
+#define LOTTUP_KEY_EL_CHEAP     "el_cheap"   // cheap-hours price per kWh, 0 = single tariff
+#define LOTTUP_KEY_EL_CURRENCY  "el_cur"
+#define LOTTUP_KEY_CHEAP_START  "sc_start"   // minutes after midnight
+#define LOTTUP_KEY_CHEAP_END    "sc_end"
+#define LOTTUP_DEFAULT_CHEAP_START (22 * 60)
+#define LOTTUP_DEFAULT_CHEAP_END   (8 * 60)
+
 void lottup_config_init(void);
 
 bool lottup_config_get_bool(const char * key, bool fallback);

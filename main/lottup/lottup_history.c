@@ -182,6 +182,31 @@ void lottup_history_start(GlobalState * global_state)
     }
 }
 
+bool lottup_history_stats(time_t since, float (*price_at)(time_t when), lottup_history_stats_t * out)
+{
+    memset(out, 0, sizeof(*out));
+    if (!records || !lock) return false;
+
+    double hr = 0;
+    xSemaphoreTake(lock, portMAX_DELAY);
+    for (int i = 0; i < count; i++) {
+        const record_t * r = ring_get(i);
+        if (!r->timestamp || (time_t) r->timestamp < since) continue;
+        out->records++;
+        double kwh = r->power * RECORD_EVERY_S / 3600.0 / 1000.0;
+        out->kwh += kwh;
+        if (price_at) out->cost += kwh * price_at((time_t) r->timestamp);
+        if (r->hashrate > 0) {
+            out->mining_records++;
+            hr += r->hashrate;
+        }
+    }
+    xSemaphoreGive(lock);
+
+    if (out->mining_records) out->avg_hashrate = hr / out->mining_records;
+    return out->records > 0;
+}
+
 cJSON * lottup_history_json(uint32_t hours, uint32_t max_points)
 {
     cJSON * root = cJSON_CreateObject();

@@ -35,6 +35,7 @@ interface ILottupSettings {
     localTime?: string;
   };
   electricity: IElectricity;
+  summary: { enabled: boolean; time: number };
   watchdog: {
     enabled: boolean;
     percent: number;
@@ -55,6 +56,8 @@ export class LottupSettingsComponent implements OnDestroy {
   public schedule?: ILottupSettings['schedule'];
   public watchdog?: ILottupSettings['watchdog'];
   public electricity?: IElectricity;
+  public summaryEnabled = true;
+  public summaryTime = '09:00';
   public cheapStart = '22:00';
   public cheapEnd = '08:00';
   public shareDiffText = '';
@@ -92,6 +95,8 @@ export class LottupSettingsComponent implements OnDestroy {
     this.schedule = { ...s.schedule };
     this.watchdog = { ...s.watchdog };
     this.electricity = { ...s.electricity };
+    this.summaryEnabled = s.summary.enabled;
+    this.summaryTime = this.toTime(s.summary.time);
     this.cheapStart = this.toTime(s.schedule.cheapStart);
     this.cheapEnd = this.toTime(s.schedule.cheapEnd);
     this.shareDiffText = s.alerts.shareDiff ? this.formatDiff(s.alerts.shareDiff) : '';
@@ -141,6 +146,7 @@ export class LottupSettingsComponent implements OnDestroy {
     this.http.post<ILottupSettings>('/api/lottup/settings', {
       alerts: { ...this.alerts, shareDiff },
       watchdog: this.watchdog,
+      summary: { enabled: this.summaryEnabled, time: this.fromTime(this.summaryTime) },
       electricity: {
         price: Number(this.electricity.price) || 0,
         cheapPrice: Number(this.electricity.cheapPrice) || 0,
@@ -162,6 +168,14 @@ export class LottupSettingsComponent implements OnDestroy {
     this.http.post('/api/lottup/alerts/test', {}).subscribe({
       next: () => { this.busy = false; this.toastr.success('Test alert sent, check your phone'); },
       error: err => this.handleError(err, 'Could not send the test alert'),
+    });
+  }
+
+  testSummary() {
+    this.busy = true;
+    this.http.post('/api/lottup/summary/test', {}).subscribe({
+      next: () => { this.busy = false; this.toastr.success('Summary sent, check your phone'); },
+      error: err => this.handleError(err, 'Could not send the summary'),
     });
   }
 

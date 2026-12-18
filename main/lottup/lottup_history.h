@@ -1,7 +1,9 @@
 #ifndef LOTTUP_HISTORY_H_
 #define LOTTUP_HISTORY_H_
 
+#include <stdbool.h>
 #include <stdint.h>
+#include <time.h>
 #include "cJSON.h"
 
 typedef struct GlobalState GlobalState;
@@ -11,6 +13,17 @@ typedef struct GlobalState GlobalState;
 // survive restarts (saved on the otherwise unused www flash partition).
 
 void lottup_history_start(GlobalState * global_state);
+
+typedef struct {
+    int records;          // 15 minute records in the period
+    int mining_records;   // of which the miner was hashing
+    double avg_hashrate;  // GH/s, over the mining records
+    double kwh;
+    double cost;          // using price_at() for each record, 0 if no price
+} lottup_history_stats_t;
+
+// Totals for records newer than `since` (unix time). Returns false if none.
+bool lottup_history_stats(time_t since, float (*price_at)(time_t when), lottup_history_stats_t * out);
 
 // Returns the last `hours` of history, downsampled to at most `max_points`.
 cJSON * lottup_history_json(uint32_t hours, uint32_t max_points);

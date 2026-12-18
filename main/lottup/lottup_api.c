@@ -12,6 +12,7 @@
 #include "lottup_schedule.h"
 #include "lottup_security.h"
 #include "lottup_watchdog.h"
+#include "lottup_summary.h"
 
 static const char * TAG = "lottup_api";
 
@@ -80,10 +81,9 @@ static esp_err_t send_json(httpd_req_t * req, cJSON * root)
     return res;
 }
 
-// Electricity prices are only stored here; the web interface does the maths.
-#define KEY_EL_PRICE    "el_price"      // normal / peak price per kWh
-#define KEY_EL_CHEAP    "el_cheap"      // cheap-hours price per kWh, 0 = single tariff
-#define KEY_EL_CURRENCY "el_cur"
+#define KEY_EL_PRICE    LOTTUP_KEY_EL_PRICE
+#define KEY_EL_CHEAP    LOTTUP_KEY_EL_CHEAP
+#define KEY_EL_CURRENCY LOTTUP_KEY_EL_CURRENCY
 
 static void electricity_json(cJSON * root)
 {
@@ -122,6 +122,7 @@ static cJSON * settings_json(void)
     lottup_schedule_settings_json(root);
     lottup_watchdog_settings_json(root);
     electricity_json(root);
+    lottup_summary_settings_json(root);
     return root;
 }
 
@@ -170,6 +171,14 @@ static esp_err_t POST_lottup(httpd_req_t * req)
         return send_json(req, settings_json());
     }
 
+    if (path_is(req, "/api/lottup/summary/test")) {
+        if (!lottup_summary_send_now()) {
+            httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "The clock isn't set yet, try again in a minute");
+            return ESP_OK;
+        }
+        return send_json(req, settings_json());
+    }
+
     if (path_is(req, "/api/lottup/alerts/test")) {
         if (!lottup_alerts_test()) {
             httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Set up ntfy or Telegram first");
@@ -214,6 +223,8 @@ static esp_err_t POST_lottup(httpd_req_t * req)
                 httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "A schedule value is out of range");
             } else if (!lottup_watchdog_apply_json(body)) {
                 httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Watchdog: use 10-95% and 2-120 minutes");
+            } else if (!lottup_summary_apply_json(body)) {
+                httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Summary time is out of range");
             } else if (!electricity_apply(body)) {
                 httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Electricity: prices from 0 to 10 per kWh, currency up to 7 characters");
             } else {

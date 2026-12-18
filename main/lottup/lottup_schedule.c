@@ -17,8 +17,8 @@
 static const char * TAG = "lottup_schedule";
 
 #define KEY_ON        "sc_on"
-#define KEY_START     "sc_start"      // minutes after midnight, cheap window start
-#define KEY_END       "sc_end"        // minutes after midnight, cheap window end
+#define KEY_START     LOTTUP_KEY_CHEAP_START
+#define KEY_END       LOTTUP_KEY_CHEAP_END
 #define KEY_CHEAP_F   "sc_cheap_f"
 #define KEY_CHEAP_MV  "sc_cheap_mv"
 #define KEY_PEAK_F    "sc_peak_f"
@@ -26,8 +26,8 @@ static const char * TAG = "lottup_schedule";
 #define KEY_TZ        "sc_tz"
 
 #define DEFAULT_TZ    "WET0WEST,M3.5.0/1,M10.5.0"   // Portugal
-#define DEFAULT_START (22 * 60)
-#define DEFAULT_END   (8 * 60)
+#define DEFAULT_START LOTTUP_DEFAULT_CHEAP_START
+#define DEFAULT_END   LOTTUP_DEFAULT_CHEAP_END
 
 typedef enum { PERIOD_NONE = 0, PERIOD_CHEAP, PERIOD_PEAK } period_t;
 

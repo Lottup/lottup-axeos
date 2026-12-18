@@ -16,6 +16,7 @@
 #include "lottup_alerts.h"
 #include "lottup_config.h"
 #include "lottup_watchdog.h"
+#include "lottup_summary.h"
 
 static const char * TAG = "lottup_alerts";
 
@@ -38,7 +39,7 @@ static const char * TAG = "lottup_alerts";
 typedef struct {
     lottup_alert_priority_t priority;
     char title[64];
-    char body[192];
+    char body[320];
 } alert_t;
 
 static GlobalState * GLOBAL_STATE;
@@ -105,7 +106,7 @@ static bool send_telegram(const alert_t * a)
 
     cJSON * json = cJSON_CreateObject();
     if (!json) return false;
-    char text[280];
+    char text[400];
     snprintf(text, sizeof(text), "%s\n%s", a->title, a->body);
     cJSON_AddStringToObject(json, "chat_id", chat);
     cJSON_AddStringToObject(json, "text", text);
@@ -162,6 +163,7 @@ bool lottup_alerts_test(void)
 
 void lottup_alerts_on_share(double diff)
 {
+    lottup_summary_on_share(diff);
     if (diff > pending_share_diff) pending_share_diff = diff;
 }
 
@@ -211,6 +213,7 @@ static void monitor_task(void * arg)
         char msg[192], d1[16], d2[16];
 
         lottup_watchdog_tick(now);
+        lottup_summary_tick();
 
         if (sys->block_found > last_blocks) {
             last_blocks = sys->block_found;
@@ -284,6 +287,7 @@ void lottup_alerts_start(GlobalState * global_state)
 {
     GLOBAL_STATE = global_state;
     lottup_watchdog_init(global_state);
+    lottup_summary_init(global_state);
     queue = xQueueCreate(8, sizeof(alert_t));
     if (!queue) return;
     // Internal RAM stack: this task reads/writes flash (NVS, SPIFFS), which
@@ -293,7 +297,7 @@ void lottup_alerts_start(GlobalState * global_state)
     }
     // Internal RAM stack: this task reads/writes flash (NVS, SPIFFS), which
     // is not allowed from a task whose stack lives in PSRAM.
-    if (xTaskCreate(monitor_task, "lottup watch", 5120, NULL, 2, NULL) != pdPASS) {
+    if (xTaskCreate(monitor_task, "lottup watch", 6144, NULL, 2, NULL) != pdPASS) {
         ESP_LOGE(TAG, "Error creating alert monitor task");
     }
 }

@@ -102,10 +102,18 @@
         <label class="flex items-center gap-2"><input type="checkbox" [(ngModel)]="alerts.onPoolDown" /> It can't reach a pool</label>
         <label class="flex items-center gap-2"><input type="checkbox" [(ngModel)]="alerts.onPayoutChange" /> Pool or payout settings change</label>
         <label class="flex items-center gap-2"><input type="checkbox" [(ngModel)]="alerts.onAutotune" /> Autotune finishes or adjusts something</label>
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="flex items-center gap-2"><input type="checkbox" [(ngModel)]="summaryEnabled" /> Send a daily summary at</label>
+          <input class="input-text w-32" type="time" [(ngModel)]="summaryTime" />
+        </div>
+        <p class="text-secondary text-sm">
+          The summary covers the last 24 hours: average hashrate, time mining, shares, best share, energy, cost and your odds for the year.
+        </p>
 
         <div class="flex gap-2 mt-2">
           <button class="btn" [disabled]="busy" (click)="save()">Save</button>
           <button class="btn btn-secondary" [disabled]="busy" (click)="testAlert()">Send a test alert</button>
+          <button class="btn btn-secondary" [disabled]="busy" (click)="testSummary()">Send a summary now</button>
         </div>
         <p class="text-secondary text-sm">Save first, then send a test.</p>
       </div>
