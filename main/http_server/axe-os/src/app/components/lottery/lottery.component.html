@@ -1,0 +1,113 @@
+<div class="card">
+  <h2>Lottery</h2>
+  <p class="text-secondary mt-2">
+    Solo mining is a lottery: every hash is a ticket, and the odds only depend on how many hashes your miner makes
+    compared to the whole Bitcoin network. Here are your real numbers.
+  </p>
+
+  @if (info) {
+    @if (info.blockFound > 0) {
+      <div class="mt-4 p-4 rounded-lg border-2 border-green-500">
+        <h3 class="text-green-500">You found {{ info.blockFound }} block{{ info.blockFound > 1 ? 's' : '' }}!</h3>
+      </div>
+    }
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
+      <div>
+        <div class="text-secondary text-sm">Your hashrate</div>
+        <div class="text-2xl font-medium">{{ hashrate(info.hashRate * 1e9) }}</div>
+      </div>
+      <div>
+        <div class="text-secondary text-sm">Bitcoin network</div>
+        <div class="text-2xl font-medium">{{ hashrate(networkHashrate) }}</div>
+      </div>
+      <div>
+        <div class="text-secondary text-sm">Your slice of it</div>
+        <div class="text-2xl font-medium">1 in {{ bigNumber(1 / shareOfNetwork) }}</div>
+      </div>
+    </div>
+
+    <h3 class="mt-6">Chance of finding a block</h3>
+    <div class="mt-2 overflow-x-auto">
+      <table class="w-full">
+        <thead>
+          <tr>
+            <th class="text-secondary font-medium text-left">Within</th>
+            <th class="text-secondary font-medium text-left">Chance</th>
+            <th class="text-secondary font-medium text-left">Or about</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of [
+            { label: 'a day', s: 86400 },
+            { label: 'a week', s: 7 * 86400 },
+            { label: 'a month', s: 30.44 * 86400 },
+            { label: 'a year', s: 365.25 * 86400 },
+            { label: '10 years', s: 3652.5 * 86400 }
+          ]; track row.label) {
+            <tr>
+              <td>{{ row.label }}</td>
+              <td>{{ percent(chance(row.s)) }}</td>
+              <td class="text-secondary">1 in {{ oneIn(row.s) }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="text-secondary mt-2">
+      On average it would take <span class="text-main font-medium">{{ duration(expectedSeconds) }}</span> to find one.
+      That's an average, not a countdown: the next hash is always as likely to win as any other.
+    </p>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6">
+      <div>
+        <h3>If you hit one</h3>
+        <p class="mt-2">
+          The block reward right now is
+          <span class="text-primary font-medium">{{ rewardBtc | number: '1.2-4' }} BTC</span>,
+          all of it yours with a solo pool.
+        </p>
+      </div>
+      <div>
+        <h3>How close you've been</h3>
+        <p class="mt-2">
+          Your best share ever is {{ info.bestDiff | diffSuffix }}. A block needs
+          {{ info.networkDifficulty | diffSuffix }}, so you're
+          <span class="font-medium">{{ timesAway }} times</span> away.
+          This session's best: {{ info.bestSessionDiff | diffSuffix }}.
+        </p>
+      </div>
+    </div>
+
+    @if (top.length) {
+      <h3 class="mt-6">Best shares</h3>
+      <div class="mt-2 overflow-x-auto">
+        <table class="w-full">
+          <thead>
+            <tr>
+              <th class="text-secondary font-medium text-left">Difficulty</th>
+              <th class="text-secondary font-medium text-left">Of a block</th>
+              <th class="text-secondary font-medium text-left">When</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (s of top; track $index) {
+              <tr>
+                <td>{{ s.difficulty | diffSuffix }}</td>
+                <td>{{ percent(s.difficulty / info.networkDifficulty) }}</td>
+                <td class="text-secondary">{{ s.ntime * 1000 | date: 'yyyy-MM-dd HH:mm' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+
+    <p class="text-secondary text-sm mt-6">
+      Odds use your 1 hour average hashrate and the current network difficulty. Over this miner's lifetime so far,
+      at today's numbers, the chance of having found a block would be {{ percent(lifetimeChance) }}.
+    </p>
+  } @else {
+    <p class="mt-4 text-secondary">Loading...</p>
+  }
+</div>

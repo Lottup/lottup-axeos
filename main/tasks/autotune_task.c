@@ -10,6 +10,9 @@
 #include "autotune_task.h"
 #include "global_state.h"
 #include "nvs_config.h"
+#include "lottup_alerts.h"
+#include "lottup_config.h"
+#include "lottup_schedule.h"
 
 static const char * TAG = "autotune";
 
@@ -22,6 +25,15 @@ static const char * TAG = "autotune";
 #define SAMPLE_EVERY_S         5
 #define MIN_ERROR_IMPROVEMENT  0.5f // stop raising voltage below this gain
 #define MAX_RESULTS            48
+
+// Keep-tuned settings (Lottup NVS namespace)
+#define KT_KEY_ON     "kt_on"
+#define KT_KEY_FREQ   "kt_freq"
+#define KT_KEY_MV     "kt_mv"
+#define KT_KEY_TEMP   "kt_temp"
+#define KT_KEY_VR     "kt_vr"
+#define KT_KEY_POWER  "kt_power"
+#define KT_KEY_ERR    "kt_err"
 
 // Bounds for user-supplied limits. The power management task already throttles
 // at 75 °C (ASIC) and 105 °C (VR); the autotune always stays below that.
@@ -248,6 +260,10 @@ static void finish(autotune_state_t state, const char * msg, bool restore)
         apply_point(at.orig_freq, at.orig_mv);
     }
     nvs_config_set_bool(NVS_CONFIG_AUTOTUNE_ACTIVE, false);
+    if (state != STATE_STOPPED && lottup_alerts_autotune_enabled()) {
+        lottup_alerts_send(state == STATE_DONE ? LOTTUP_ALERT_INFO : LOTTUP_ALERT_HIGH,
+                           state == STATE_DONE ? "Autotune finished" : "Autotune aborted", msg);
+    }
     xSemaphoreTake(lock, portMAX_DELAY);
     at.state = state;
     at.phase = NULL;
@@ -353,7 +369,149 @@ static void run(void)
     xSemaphoreTake(lock, portMAX_DELAY);
     at.best_index = best;
     xSemaphoreGive(lock);
+    lottup_config_set_u16(KT_KEY_FREQ, b->freq);
+    lottup_config_set_u16(KT_KEY_MV, b->mv);
+    lottup_config_set_float(KT_KEY_TEMP, at.params.max_temp);
+    lottup_config_set_float(KT_KEY_VR, at.params.max_vr_temp);
+    lottup_config_set_float(KT_KEY_POWER, at.params.max_power);
+    lottup_config_set_float(KT_KEY_ERR, at.params.error_target);
     finish(STATE_DONE, msg, false);
+}
+
+// ---------------------------------------------------------------------------
+// Keep tuned: small corrections between full runs, as the room warms up or
+// cools down. Never goes above the point the last autotune run found.
+// ---------------------------------------------------------------------------
+
+#define KT_TICK_S          10
+#define KT_EVALUATE_S      600     // decide every 10 minutes
+#define KT_COOL_EVALS      6       // an hour of headroom before stepping back up
+#define KT_EXTRA_MV        50      // never more than this above the tuned voltage
+
+static struct {
+    int ticks;
+    int samples;
+    double temp, vr, power, err;
+    int cool_evals;
+    int high_err_evals;
+    uint16_t last_freq, last_mv;   // what keep-tuned last saw or set
+    char last_action[96];
+} kt;
+
+static void kt_reset_window(void)
+{
+    kt.ticks = kt.samples = 0;
+    kt.temp = kt.vr = kt.power = kt.err = 0;
+}
+
+static void kt_set(uint16_t freq, uint16_t mv, const char * why)
+{
+    apply_point(freq, mv);
+    kt.last_freq = freq;
+    kt.last_mv = mv;
+    snprintf(kt.last_action, sizeof(kt.last_action), "%s: now %u MHz / %u mV", why, freq, mv);
+    ESP_LOGI(TAG, "Keep tuned: %s", kt.last_action);
+    if (lottup_alerts_autotune_enabled()) lottup_alerts_send(LOTTUP_ALERT_INFO, "Keep tuned", kt.last_action);
+}
+
+static void keep_tuned_tick(void)
+{
+    if (!lottup_config_get_bool(KT_KEY_ON, false) || lottup_schedule_enabled() || check_health()) {
+        kt_reset_window();
+        kt.last_freq = 0;
+        return;
+    }
+
+    uint16_t cur_freq = (uint16_t) lroundf(nvs_config_get_float(NVS_CONFIG_ASIC_FREQUENCY));
+    uint16_t cur_mv = nvs_config_get_u16(NVS_CONFIG_ASIC_VOLTAGE);
+
+    // A manual change becomes the new tuned point.
+    if (kt.last_freq && (cur_freq != kt.last_freq || cur_mv != kt.last_mv)) {
+        lottup_config_set_u16(KT_KEY_FREQ, cur_freq);
+        lottup_config_set_u16(KT_KEY_MV, cur_mv);
+        snprintf(kt.last_action, sizeof(kt.last_action), "Settings changed by hand, now keeping %u MHz / %u mV", cur_freq, cur_mv);
+        kt_reset_window();
+    }
+    kt.last_freq = cur_freq;
+    kt.last_mv = cur_mv;
+
+    PowerManagementModule * pm = &GLOBAL_STATE->POWER_MANAGEMENT_MODULE;
+    kt.temp += fmaxf(pm->chip_temp_avg, pm->chip_temp2_avg);
+    kt.vr += pm->vr_temp;
+    kt.power += pm->power;
+    kt.err += GLOBAL_STATE->SYSTEM_MODULE.error_percentage;
+    kt.samples++;
+    if (++kt.ticks * KT_TICK_S < KT_EVALUATE_S) return;
+
+    float temp = kt.temp / kt.samples, vr = kt.vr / kt.samples, power = kt.power / kt.samples, err = kt.err / kt.samples;
+    kt_reset_window();
+
+    float max_temp = lottup_config_get_float(KT_KEY_TEMP, 68);
+    float max_vr = lottup_config_get_float(KT_KEY_VR, 80);
+    float max_power = lottup_config_get_float(KT_KEY_POWER, 25);
+    float target = lottup_config_get_float(KT_KEY_ERR, 3);
+    uint16_t tuned_freq = lottup_config_get_u16(KT_KEY_FREQ, cur_freq);
+    uint16_t tuned_mv = lottup_config_get_u16(KT_KEY_MV, cur_mv);
+
+    const AsicConfig * asic = &GLOBAL_STATE->DEVICE_CONFIG.family.asic;
+    uint16_t freq_lo, freq_hi, mv_lo, mv_hi;
+    options_range(asic->frequency_options, &freq_lo, &freq_hi);
+    options_range(asic->voltage_options, &mv_lo, &mv_hi);
+
+    char why[64];
+    if (temp > max_temp - 1 || vr > max_vr - 2 || power > max_power) {
+        kt.cool_evals = 0;
+        if (cur_freq - FREQUENCY_STEP_MHZ >= freq_lo) {
+            snprintf(why, sizeof(why), "Running hot (ASIC %.0f C, VR %.0f C, %.1f W)", temp, vr, power);
+            kt_set(cur_freq - FREQUENCY_STEP_MHZ, cur_mv, why);
+        }
+        return;
+    }
+
+    if (err > target * 2) {
+        if (++kt.high_err_evals >= 2 && cur_mv + VOLTAGE_STEP_MV <= mv_hi && cur_mv + VOLTAGE_STEP_MV <= tuned_mv + KT_EXTRA_MV
+            && power < max_power - 1) {
+            kt.high_err_evals = 0;
+            snprintf(why, sizeof(why), "ASIC errors up to %.1f%%", err);
+            kt_set(cur_freq, cur_mv + VOLTAGE_STEP_MV, why);
+        }
+    } else {
+        kt.high_err_evals = 0;
+    }
+
+    if (cur_freq < tuned_freq && temp < max_temp - 5 && vr < max_vr - 8) {
+        if (++kt.cool_evals >= KT_COOL_EVALS) {
+            kt.cool_evals = 0;
+            uint16_t f = cur_freq + FREQUENCY_STEP_MHZ;
+            if (f > tuned_freq) f = tuned_freq;
+            kt_set(f, cur_mv, "Cooler again");
+        }
+    } else {
+        kt.cool_evals = 0;
+    }
+}
+
+void AUTOTUNE_set_keep_tuned(bool enabled)
+{
+    if (enabled && !lottup_config_get_u16(KT_KEY_FREQ, 0)) {
+        // No autotune run yet: keep the current settings as the tuned point.
+        lottup_config_set_u16(KT_KEY_FREQ, (uint16_t) lroundf(nvs_config_get_float(NVS_CONFIG_ASIC_FREQUENCY)));
+        lottup_config_set_u16(KT_KEY_MV, nvs_config_get_u16(NVS_CONFIG_ASIC_VOLTAGE));
+    }
+    lottup_config_set_bool(KT_KEY_ON, enabled);
+    kt_reset_window();
+    kt.last_freq = 0;
+    snprintf(kt.last_action, sizeof(kt.last_action), enabled ? "Watching" : "Off");
+}
+
+static void keep_tuned_json(cJSON * root)
+{
+    cJSON * k = cJSON_AddObjectToObject(root, "keepTuned");
+    cJSON_AddBoolToObject(k, "enabled", lottup_config_get_bool(KT_KEY_ON, false));
+    cJSON_AddBoolToObject(k, "pausedBySchedule", lottup_schedule_enabled());
+    cJSON_AddNumberToObject(k, "tunedFrequency", lottup_config_get_u16(KT_KEY_FREQ, 0));
+    cJSON_AddNumberToObject(k, "tunedVoltage", lottup_config_get_u16(KT_KEY_MV, 0));
+    cJSON_AddStringToObject(k, "lastAction", kt.last_action);
 }
 
 void AUTOTUNE_task(void * pvParameters)
@@ -363,9 +521,14 @@ void AUTOTUNE_task(void * pvParameters)
     task_handle = xTaskGetCurrentTaskHandle();
 
     while (1) {
-        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
-        stop_requested = false;
-        run();
+        if (ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(KT_TICK_S * 1000))) {
+            stop_requested = false;
+            run();
+            kt_reset_window();
+            kt.last_freq = 0;
+        } else {
+            keep_tuned_tick();
+        }
     }
 }
 
@@ -508,5 +671,6 @@ cJSON * AUTOTUNE_status_json(void)
     }
 
     xSemaphoreGive(lock);
+    keep_tuned_json(root);
     return root;
 }

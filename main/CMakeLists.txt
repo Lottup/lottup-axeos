@@ -49,6 +49,12 @@ SRCS
     "./tasks/hashrate_monitor_task.c"
     "./tasks/fan_controller_task.c"
     "./tasks/autotune_task.c"
+    "./lottup/lottup_config.c"
+    "./lottup/lottup_security.c"
+    "./lottup/lottup_alerts.c"
+    "./lottup/lottup_history.c"
+    "./lottup/lottup_schedule.c"
+    "./lottup/lottup_api.c"
     "./thermal/EMC2101.c"
     "./thermal/EMC2103.c"
     "./thermal/EMC2302.c"
@@ -66,6 +72,7 @@ SRCS
 
 INCLUDE_DIRS
     "."
+    "lottup"
     "tasks"
     "http_server"
     "http_server/axe-os/api/system"
@@ -83,6 +90,8 @@ REQUIRES
     "stratum_v2"
 
 PRIV_REQUIRES
+    "esp_http_client"
+    "mbedtls"
     "app_update"
     "esp_adc"
     "esp_app_format"

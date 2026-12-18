@@ -10,6 +10,9 @@ import { NetworkComponent } from './components/network/network.component';
 import { SwarmComponent } from './components/swarm/swarm.component';
 import { ScoreboardComponent } from './components/scoreboard/scoreboard.component';
 import { AutotuneComponent } from './components/autotune/autotune.component';
+import { LotteryComponent } from './components/lottery/lottery.component';
+import { HistoryComponent } from './components/history/history.component';
+import { LottupSettingsComponent } from './components/lottup-settings/lottup-settings.component';
 import { DesignComponent } from './components/design/design.component';
 import { PoolComponent } from './components/pool/pool.component';
 import { AppLayoutComponent } from './layout/app.layout.component';
@@ -78,6 +81,21 @@ const routes: Routes = [
         path: 'autotune',
         component: AutotuneComponent,
         title: `${TITLE_PREFIX} Autotune`,
+      },
+      {
+        path: 'lottery',
+        component: LotteryComponent,
+        title: `${TITLE_PREFIX} Lottery`,
+      },
+      {
+        path: 'history',
+        component: HistoryComponent,
+        title: `${TITLE_PREFIX} History`,
+      },
+      {
+        path: 'lottup',
+        component: LottupSettingsComponent,
+        title: `${TITLE_PREFIX} Alerts & lock`,
       },
       {
         path: 'design',

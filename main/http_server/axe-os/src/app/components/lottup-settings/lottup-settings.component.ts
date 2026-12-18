@@ -1,0 +1,204 @@
+import { Component, OnDestroy } from '@angular/core';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { Subject, catchError, of, switchMap, takeUntil, timer } from 'rxjs';
+import { ToastrService } from 'ngx-toastr';
+
+// Lottup AxeOS: alerts, tariff schedule and the payout lock.
+
+interface ILottupSettings {
+  hasPassword: boolean;
+  unlocked: boolean;
+  unlockSecondsLeft: number;
+  alerts: {
+    ntfyUrl: string;
+    telegramToken: string;
+    telegramChatId: string;
+    onBlock: boolean;
+    onBestShare: boolean;
+    shareDiff: number;
+    onOverheat: boolean;
+    onPoolDown: boolean;
+    onPayoutChange: boolean;
+    onAutotune: boolean;
+  };
+  schedule: {
+    enabled: boolean;
+    cheapStart: number;
+    cheapEnd: number;
+    cheapFrequency: number;
+    cheapVoltage: number;
+    peakFrequency: number;
+    peakVoltage: number;
+    timezone: string;
+    active: 'cheap' | 'peak' | 'none';
+    localTime?: string;
+  };
+}
+
+@Component({
+  selector: 'app-lottup-settings',
+  templateUrl: './lottup-settings.component.html',
+  standalone: false
+})
+export class LottupSettingsComponent implements OnDestroy {
+  public settings?: ILottupSettings;
+  public alerts?: ILottupSettings['alerts'];
+  public schedule?: ILottupSettings['schedule'];
+  public cheapStart = '22:00';
+  public cheapEnd = '08:00';
+  public shareDiffText = '';
+
+  public unlockPassword = '';
+  public newPassword = '';
+  public busy = false;
+
+  private destroy$ = new Subject<void>();
+
+  constructor(private http: HttpClient, private toastr: ToastrService) {
+    this.load();
+    // Keep the lock countdown fresh without overwriting the forms.
+    timer(15000, 15000).pipe(
+      switchMap(() => this.http.get<ILottupSettings>('/api/lottup/settings').pipe(catchError(() => of(undefined)))),
+      takeUntil(this.destroy$)
+    ).subscribe(s => {
+      if (!s || !this.settings) return;
+      this.settings.unlocked = s.unlocked;
+      this.settings.unlockSecondsLeft = s.unlockSecondsLeft;
+      this.settings.hasPassword = s.hasPassword;
+      this.settings.schedule.active = s.schedule.active;
+      this.settings.schedule.localTime = s.schedule.localTime;
+    });
+  }
+
+  private load() {
+    this.http.get<ILottupSettings>('/api/lottup/settings').subscribe(s => this.setSettings(s));
+  }
+
+  private setSettings(s: ILottupSettings) {
+    this.settings = s;
+    this.alerts = { ...s.alerts };
+    this.schedule = { ...s.schedule };
+    this.cheapStart = this.toTime(s.schedule.cheapStart);
+    this.cheapEnd = this.toTime(s.schedule.cheapEnd);
+    this.shareDiffText = s.alerts.shareDiff ? this.formatDiff(s.alerts.shareDiff) : '';
+  }
+
+  get locked(): boolean {
+    return !!this.settings && !this.settings.unlocked;
+  }
+
+  toTime(minutes: number): string {
+    return `${Math.floor(minutes / 60).toString().padStart(2, '0')}:${(minutes % 60).toString().padStart(2, '0')}`;
+  }
+
+  fromTime(text: string): number {
+    const [h, m] = text.split(':').map(Number);
+    return (h || 0) * 60 + (m || 0);
+  }
+
+  formatDiff(n: number): string {
+    const units: [number, string][] = [[1e12, 'T'], [1e9, 'G'], [1e6, 'M'], [1e3, 'k']];
+    for (const [v, s] of units) if (n >= v) return `${+(n / v).toFixed(2)}${s}`;
+    return `${n}`;
+  }
+
+  /** Accepts "1.5G", "500M", "2000000". Returns null if it can't be read. */
+  parseDiff(text: string): number | null {
+    const m = text.trim().match(/^([\d.]+)\s*([kKmMgGtT]?)$/);
+    if (!text.trim()) return 0;
+    if (!m) return null;
+    const mult: Record<string, number> = { '': 1, k: 1e3, m: 1e6, g: 1e9, t: 1e12 };
+    return parseFloat(m[1]) * mult[m[2].toLowerCase()];
+  }
+
+  private handleError(err: HttpErrorResponse, fallback: string) {
+    this.busy = false;
+    this.toastr.error(typeof err.error === 'string' && err.error ? err.error : fallback);
+  }
+
+  save() {
+    if (!this.alerts || !this.schedule) return;
+    const shareDiff = this.parseDiff(this.shareDiffText);
+    if (shareDiff === null) {
+      this.toastr.error('Share alert: use a number like 500M or 1.5G');
+      return;
+    }
+    this.busy = true;
+    this.http.post<ILottupSettings>('/api/lottup/settings', {
+      alerts: { ...this.alerts, shareDiff },
+      schedule: {
+        ...this.schedule,
+        cheapStart: this.fromTime(this.cheapStart),
+        cheapEnd: this.fromTime(this.cheapEnd),
+      },
+    }).subscribe({
+      next: s => { this.busy = false; this.setSettings(s); this.toastr.success('Saved'); },
+      error: err => this.handleError(err, 'Could not save'),
+    });
+  }
+
+  testAlert() {
+    this.busy = true;
+    this.http.post('/api/lottup/alerts/test', {}).subscribe({
+      next: () => { this.busy = false; this.toastr.success('Test alert sent, check your phone'); },
+      error: err => this.handleError(err, 'Could not send the test alert'),
+    });
+  }
+
+  useCurrent(which: 'cheap' | 'peak') {
+    this.http.get<any>('/api/system/info').subscribe(info => {
+      if (!this.schedule) return;
+      if (which === 'cheap') {
+        this.schedule.cheapFrequency = Math.round(info.frequency);
+        this.schedule.cheapVoltage = info.coreVoltage;
+      } else {
+        this.schedule.peakFrequency = Math.round(info.frequency);
+        this.schedule.peakVoltage = info.coreVoltage;
+      }
+    });
+  }
+
+  unlock() {
+    this.busy = true;
+    this.http.post<ILottupSettings>('/api/lottup/unlock', { password: this.unlockPassword }).subscribe({
+      next: s => { this.busy = false; this.unlockPassword = ''; this.setSettings(s); this.toastr.success('Unlocked for 10 minutes'); },
+      error: err => this.handleError(err, 'Wrong password'),
+    });
+  }
+
+  lock() {
+    this.http.post<ILottupSettings>('/api/lottup/lock', {}).subscribe(s => {
+      if (this.settings) {
+        this.settings.unlocked = s.unlocked;
+        this.settings.unlockSecondsLeft = s.unlockSecondsLeft;
+      }
+      this.toastr.info('Locked');
+    });
+  }
+
+  setPassword(remove = false) {
+    this.busy = true;
+    this.http.post<ILottupSettings>('/api/lottup/password', { password: remove ? '' : this.newPassword }).subscribe({
+      next: s => {
+        this.busy = false;
+        this.newPassword = '';
+        if (this.settings) {
+          this.settings.hasPassword = s.hasPassword;
+          this.settings.unlocked = s.unlocked;
+          this.settings.unlockSecondsLeft = s.unlockSecondsLeft;
+        }
+        this.toastr.success(remove ? 'Password removed' : 'Password set');
+      },
+      error: err => this.handleError(err, 'Could not change the password'),
+    });
+  }
+
+  minutes(seconds: number): number {
+    return Math.ceil(seconds / 60);
+  }
+
+  ngOnDestroy() {
+    this.destroy$.next();
+    this.destroy$.complete();
+  }
+}

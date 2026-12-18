@@ -1,0 +1,210 @@
+#include <ctype.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "esp_log.h"
+
+#include "http_server.h"
+#include "lottup_alerts.h"
+#include "lottup_api.h"
+#include "lottup_history.h"
+#include "lottup_schedule.h"
+#include "lottup_security.h"
+
+static const char * TAG = "lottup_api";
+
+#define MAX_BODY 2048
+#define HISTORY_MAX_POINTS 400
+
+static int prebuffer_len = 512;
+
+bool lottup_api_reject_if_locked(httpd_req_t * req)
+{
+    if (lottup_security_is_unlocked()) return false;
+    set_cors_headers(req);
+    httpd_resp_set_status(req, "403 Forbidden");
+    httpd_resp_set_type(req, "text/plain");
+    httpd_resp_sendstr(req, "Locked. Unlock it on the Lottup page first.");
+    return true;
+}
+
+static bool contains_ci(const char * haystack, const char * needle)
+{
+    size_t n = strlen(needle);
+    for (const char * p = haystack; *p; p++) {
+        if (strncasecmp(p, needle, n) == 0) return true;
+    }
+    return false;
+}
+
+bool lottup_api_touches_payout(const cJSON * root)
+{
+    for (const cJSON * item = root ? root->child : NULL; item; item = item->next) {
+        if (item->string && (contains_ci(item->string, "pool") || contains_ci(item->string, "stratum"))) return true;
+    }
+    return false;
+}
+
+static cJSON * read_json_body(httpd_req_t * req)
+{
+    int total = req->content_len;
+    if (total <= 0 || total > MAX_BODY) return NULL;
+    char * buf = malloc(total + 1);
+    if (!buf) return NULL;
+    int got = 0;
+    while (got < total) {
+        int r = httpd_req_recv(req, buf + got, total - got);
+        if (r <= 0) {
+            free(buf);
+            return NULL;
+        }
+        got += r;
+    }
+    buf[total] = '\0';
+    cJSON * root = cJSON_Parse(buf);
+    free(buf);
+    return root;
+}
+
+static esp_err_t send_json(httpd_req_t * req, cJSON * root)
+{
+    if (!root) {
+        httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Memory allocation failed");
+        return ESP_OK;
+    }
+    httpd_resp_set_type(req, "application/json");
+    esp_err_t res = HTTP_send_json(req, root, &prebuffer_len);
+    cJSON_Delete(root);
+    return res;
+}
+
+static cJSON * settings_json(void)
+{
+    cJSON * root = cJSON_CreateObject();
+    if (!root) return NULL;
+    cJSON_AddBoolToObject(root, "hasPassword", lottup_security_has_password());
+    cJSON_AddBoolToObject(root, "unlocked", lottup_security_is_unlocked());
+    cJSON_AddNumberToObject(root, "unlockSecondsLeft", lottup_security_unlock_seconds_left());
+    lottup_alerts_settings_json(root);
+    lottup_schedule_settings_json(root);
+    return root;
+}
+
+static uint32_t query_u32(httpd_req_t * req, const char * key, uint32_t fallback)
+{
+    char query[64], value[16];
+    if (httpd_req_get_url_query_str(req, query, sizeof(query)) != ESP_OK) return fallback;
+    if (httpd_query_key_value(query, key, value, sizeof(value)) != ESP_OK) return fallback;
+    return (uint32_t) strtoul(value, NULL, 10);
+}
+
+static bool path_is(httpd_req_t * req, const char * path)
+{
+    size_t n = strlen(path);
+    return strncmp(req->uri, path, n) == 0 && (req->uri[n] == '\0' || req->uri[n] == '?');
+}
+
+static esp_err_t GET_lottup(httpd_req_t * req)
+{
+    if (is_network_allowed(req) != ESP_OK) return httpd_resp_send_err(req, HTTPD_401_UNAUTHORIZED, "Unauthorized");
+    if (set_cors_headers(req) != ESP_OK) {
+        httpd_resp_send_500(req);
+        return ESP_OK;
+    }
+
+    if (path_is(req, "/api/lottup/settings")) return send_json(req, settings_json());
+    if (path_is(req, "/api/lottup/history")) {
+        uint32_t hours = query_u32(req, "hours", 168);
+        return send_json(req, lottup_history_json(hours, HISTORY_MAX_POINTS));
+    }
+
+    httpd_resp_send_err(req, HTTPD_404_NOT_FOUND, "Not found");
+    return ESP_OK;
+}
+
+static esp_err_t POST_lottup(httpd_req_t * req)
+{
+    if (is_network_allowed(req) != ESP_OK) return httpd_resp_send_err(req, HTTPD_401_UNAUTHORIZED, "Unauthorized");
+    if (set_cors_headers(req) != ESP_OK) {
+        httpd_resp_send_500(req);
+        return ESP_OK;
+    }
+
+    if (path_is(req, "/api/lottup/lock")) {
+        lottup_security_lock();
+        return send_json(req, settings_json());
+    }
+
+    if (path_is(req, "/api/lottup/alerts/test")) {
+        if (!lottup_alerts_test()) {
+            httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Set up ntfy or Telegram first");
+            return ESP_OK;
+        }
+        return send_json(req, settings_json());
+    }
+
+    cJSON * body = read_json_body(req);
+    if (!body) {
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid JSON");
+        return ESP_OK;
+    }
+
+    esp_err_t res = ESP_OK;
+
+    if (path_is(req, "/api/lottup/unlock")) {
+        cJSON * pw = cJSON_GetObjectItem(body, "password");
+        if (!cJSON_IsString(pw) || !lottup_security_unlock(pw->valuestring)) {
+            ESP_LOGW(TAG, "Wrong unlock password");
+            httpd_resp_set_status(req, "403 Forbidden");
+            httpd_resp_set_type(req, "text/plain");
+            httpd_resp_sendstr(req, "Wrong password");
+        } else {
+            res = send_json(req, settings_json());
+        }
+    } else if (path_is(req, "/api/lottup/password")) {
+        if (!lottup_api_reject_if_locked(req)) {
+            cJSON * pw = cJSON_GetObjectItem(body, "password");
+            if (cJSON_IsString(pw) && strlen(pw->valuestring) > 0 && strlen(pw->valuestring) < 6) {
+                httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Use at least 6 characters");
+            } else if (cJSON_IsString(pw) && strlen(pw->valuestring) > 64) {
+                httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Use at most 64 characters");
+            } else {
+                lottup_security_set_password(cJSON_IsString(pw) ? pw->valuestring : "");
+                res = send_json(req, settings_json());
+            }
+        }
+    } else if (path_is(req, "/api/lottup/settings")) {
+        if (!lottup_api_reject_if_locked(req)) {
+            if (!lottup_schedule_apply_json(body)) {
+                httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "A schedule value is out of range");
+            } else {
+                lottup_alerts_apply_json(body);
+                res = send_json(req, settings_json());
+            }
+        }
+    } else {
+        httpd_resp_send_err(req, HTTPD_404_NOT_FOUND, "Not found");
+    }
+
+    cJSON_Delete(body);
+    return res;
+}
+
+void lottup_api_register(httpd_handle_t server, void * user_ctx)
+{
+    httpd_uri_t get_uri = {
+        .uri = "/api/lottup/*",
+        .method = HTTP_GET,
+        .handler = GET_lottup,
+        .user_ctx = user_ctx,
+    };
+    httpd_register_uri_handler(server, &get_uri);
+
+    httpd_uri_t post_uri = {
+        .uri = "/api/lottup/*",
+        .method = HTTP_POST,
+        .handler = POST_lottup,
+        .user_ctx = user_ctx,
+    };
+    httpd_register_uri_handler(server, &post_uri);
+}

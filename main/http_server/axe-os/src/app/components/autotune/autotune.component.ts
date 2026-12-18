@@ -32,6 +32,13 @@ export interface IAutotuneStatus {
   phase?: 'settling' | 'measuring';
   phaseSecondsLeft?: number;
   results: IAutotuneResult[];
+  keepTuned?: {
+    enabled: boolean;
+    pausedBySchedule: boolean;
+    tunedFrequency: number;
+    tunedVoltage: number;
+    lastAction: string;
+  };
 }
 
 @Component({
@@ -101,6 +108,16 @@ export class AutotuneComponent implements OnDestroy {
         this.busy = false;
         this.toastr.error('Could not stop the autotune');
       }
+    });
+  }
+
+  setKeepTuned(enabled: boolean) {
+    this.http.post<IAutotuneStatus>('/api/autotune', { action: 'keepTuned', enabled }).subscribe({
+      next: status => {
+        this.status = status;
+        this.toastr.success(enabled ? 'Keep tuned is on' : 'Keep tuned is off');
+      },
+      error: () => this.toastr.error('Could not change Keep tuned'),
     });
   }
 

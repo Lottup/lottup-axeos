@@ -26,6 +26,8 @@
 #include "system.h"
 #include "connect.h"
 #include "nvs_config.h"
+#include "lottup_alerts.h"
+#include "lottup_security.h"
 #include "display.h"
 #include "input.h"
 #include "screen.h"
@@ -338,6 +340,14 @@ void SYSTEM_init_versions(GlobalState * GLOBAL_STATE)
     ESP_LOGI(TAG, "AxeOS Version: %s", GLOBAL_STATE->SYSTEM_MODULE.axeOSVersion);
 }
 
+// Lottup AxeOS: a long press also opens the password lock for a while, so a
+// forgotten password can be reset by someone standing at the miner.
+static void on_long_press(void)
+{
+    lottup_security_physical_unlock();
+    toggle_wifi_softap();
+}
+
 esp_err_t SYSTEM_init_peripherals(GlobalState * GLOBAL_STATE) {
     esp_err_t ret = gpio_install_isr_service(0);
     if (ret != ESP_OK) {
@@ -354,7 +364,7 @@ esp_err_t SYSTEM_init_peripherals(GlobalState * GLOBAL_STATE) {
     }
 
     if (!GLOBAL_STATE->SELF_TEST_MODULE.is_active) {
-        ret = input_init(screen_button_press, toggle_wifi_softap);
+        ret = input_init(screen_button_press, on_long_press);
     } else {
         ret = input_init(NULL, self_test_reset);
     }
@@ -497,6 +507,8 @@ void SYSTEM_notify_new_ntime(GlobalState * GLOBAL_STATE, uint32_t ntime)
 void SYSTEM_notify_found_nonce(GlobalState * GLOBAL_STATE, double diff, uint32_t target)
 {
     SystemModule * module = &GLOBAL_STATE->SYSTEM_MODULE;
+
+    lottup_alerts_on_share(diff);
 
     if ((uint64_t) diff > module->best_session_nonce_diff) {
         module->best_session_nonce_diff = (uint64_t) diff;

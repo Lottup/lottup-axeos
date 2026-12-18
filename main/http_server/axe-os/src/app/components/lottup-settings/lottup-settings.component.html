@@ -1,0 +1,132 @@
+@if (settings && alerts && schedule) {
+  <!-- Security -->
+  <div class="card">
+    <h2>Payout lock</h2>
+    <p class="text-secondary mt-2">
+      With a password set, nobody on your network can change your pools or payout address, update the firmware or
+      change these Lottup settings without it. Forgot it? Hold the BOOT button on the miner: that unlocks it for
+      10 minutes so you can set a new one.
+    </p>
+
+    @if (!settings.hasPassword) {
+      <p class="mt-3"><i class="pi pi-lock-open text-yellow-500"></i> No password set. Anyone on your network can change your payout address.</p>
+    } @else if (settings.unlocked) {
+      <p class="mt-3"><i class="pi pi-lock-open text-green-500"></i> Unlocked for about {{ minutes(settings.unlockSecondsLeft) }} more minutes.</p>
+    } @else {
+      <p class="mt-3"><i class="pi pi-lock text-primary"></i> Locked.</p>
+    }
+
+    @if (locked) {
+      <div class="flex flex-col md:flex-row gap-2 mt-3">
+        <input class="input-text md:w-80" type="password" placeholder="Password" [(ngModel)]="unlockPassword" (keyup.enter)="unlock()" />
+        <button class="btn" [disabled]="busy || !unlockPassword" (click)="unlock()">Unlock</button>
+      </div>
+    } @else {
+      <div class="flex flex-col md:flex-row gap-2 mt-3">
+        <input class="input-text md:w-80" type="password" autocomplete="new-password"
+          [placeholder]="settings.hasPassword ? 'New password' : 'Choose a password (6+ characters)'" [(ngModel)]="newPassword" />
+        <button class="btn" [disabled]="busy || newPassword.length < 6" (click)="setPassword()">
+          {{ settings.hasPassword ? 'Change password' : 'Set password' }}
+        </button>
+        @if (settings.hasPassword) {
+          <button class="btn btn-secondary" [disabled]="busy" (click)="setPassword(true)">Remove password</button>
+          <button class="btn btn-secondary" (click)="lock()">Lock now</button>
+        }
+      </div>
+    }
+  </div>
+
+  <fieldset [disabled]="locked">
+    <!-- Alerts -->
+    <div class="card mt-4">
+      <h2>Alerts</h2>
+      <p class="text-secondary mt-2">
+        Get a notification on your phone. The easiest is <a class="text-primary" href="https://ntfy.sh" target="_blank" rel="noopener">ntfy</a>:
+        install the app, subscribe to a topic name only you know, and paste its address below
+        (for example <code>https://ntfy.sh/my-secret-miner-topic</code>). Telegram works too.
+      </p>
+
+      <div class="flex flex-col gap-3 mt-4">
+        <div class="flex flex-col md:flex-row md:items-center gap-2">
+          <label for="ntfyUrl" class="w-full md:w-3/12 font-medium">ntfy address</label>
+          <div class="w-full md:w-9/12"><input id="ntfyUrl" class="input-text" type="url" placeholder="https://ntfy.sh/your-topic" [(ngModel)]="alerts.ntfyUrl" /></div>
+        </div>
+        <div class="flex flex-col md:flex-row md:items-center gap-2">
+          <label for="tgToken" class="w-full md:w-3/12 font-medium">Telegram bot token</label>
+          <div class="w-full md:w-9/12"><input id="tgToken" class="input-text" type="password" autocomplete="off" placeholder="Optional" [(ngModel)]="alerts.telegramToken" /></div>
+        </div>
+        <div class="flex flex-col md:flex-row md:items-center gap-2">
+          <label for="tgChat" class="w-full md:w-3/12 font-medium">Telegram chat ID</label>
+          <div class="w-full md:w-9/12"><input id="tgChat" class="input-text" type="text" placeholder="Optional" [(ngModel)]="alerts.telegramChatId" /></div>
+        </div>
+
+        <div class="font-medium mt-2">Tell me when</div>
+        <label class="flex items-center gap-2"><input type="checkbox" [(ngModel)]="alerts.onBlock" /> A block is found</label>
+        <label class="flex items-center gap-2"><input type="checkbox" [(ngModel)]="alerts.onBestShare" /> There's a new best share ever</label>
+        <div class="flex flex-col md:flex-row md:items-center gap-2">
+          <label for="shareDiff" class="w-full md:w-3/12">A share is bigger than</label>
+          <div class="w-full md:w-9/12"><input id="shareDiff" class="input-text" type="text" placeholder="Off (e.g. 500M or 1G)" [(ngModel)]="shareDiffText" /></div>
+        </div>
+        <label class="flex items-center gap-2"><input type="checkbox" [(ngModel)]="alerts.onOverheat" /> The miner overheats</label>
+        <label class="flex items-center gap-2"><input type="checkbox" [(ngModel)]="alerts.onPoolDown" /> It can't reach a pool</label>
+        <label class="flex items-center gap-2"><input type="checkbox" [(ngModel)]="alerts.onPayoutChange" /> Pool or payout settings change</label>
+        <label class="flex items-center gap-2"><input type="checkbox" [(ngModel)]="alerts.onAutotune" /> Autotune finishes or adjusts something</label>
+
+        <div class="flex gap-2 mt-2">
+          <button class="btn" [disabled]="busy" (click)="save()">Save</button>
+          <button class="btn btn-secondary" [disabled]="busy" (click)="testAlert()">Send a test alert</button>
+        </div>
+        <p class="text-secondary text-sm">Save first, then send a test.</p>
+      </div>
+    </div>
+
+    <!-- Schedule -->
+    <div class="card mt-4">
+      <h2>Tariff schedule</h2>
+      <p class="text-secondary mt-2">
+        On a time-of-use tariff? Run harder when electricity is cheap and gentler when it's expensive.
+        The switch happens at the start and end of the cheap window, so a manual change stays until the next one.
+        While this is on, Keep tuned is paused.
+      </p>
+
+      <div class="flex flex-col gap-3 mt-4">
+        <label class="flex items-center gap-2"><input type="checkbox" [(ngModel)]="schedule.enabled" /> Use the schedule</label>
+        <div class="flex flex-col md:flex-row md:items-center gap-2">
+          <label class="w-full md:w-3/12 font-medium">Cheap hours</label>
+          <div class="w-full md:w-9/12 flex items-center gap-2">
+            <input class="input-text w-32" type="time" [(ngModel)]="cheapStart" /> to
+            <input class="input-text w-32" type="time" [(ngModel)]="cheapEnd" />
+          </div>
+        </div>
+        <div class="flex flex-col md:flex-row md:items-center gap-2">
+          <label class="w-full md:w-3/12 font-medium">During cheap hours</label>
+          <div class="w-full md:w-9/12 flex flex-wrap items-center gap-2">
+            <input class="input-text w-28" type="number" [(ngModel)]="schedule.cheapFrequency" /> MHz
+            <input class="input-text w-28" type="number" [(ngModel)]="schedule.cheapVoltage" /> mV
+            <button class="btn btn-secondary text-sm" (click)="useCurrent('cheap')">Use current</button>
+          </div>
+        </div>
+        <div class="flex flex-col md:flex-row md:items-center gap-2">
+          <label class="w-full md:w-3/12 font-medium">The rest of the day</label>
+          <div class="w-full md:w-9/12 flex flex-wrap items-center gap-2">
+            <input class="input-text w-28" type="number" [(ngModel)]="schedule.peakFrequency" /> MHz
+            <input class="input-text w-28" type="number" [(ngModel)]="schedule.peakVoltage" /> mV
+            <button class="btn btn-secondary text-sm" (click)="useCurrent('peak')">Use current</button>
+          </div>
+        </div>
+        <div class="flex flex-col md:flex-row md:items-center gap-2">
+          <label for="tz" class="w-full md:w-3/12 font-medium">Time zone</label>
+          <div class="w-full md:w-9/12"><input id="tz" class="input-text" type="text" [(ngModel)]="schedule.timezone" /></div>
+        </div>
+        <p class="text-secondary text-sm">
+          The time zone uses the POSIX format. The default is Portugal (<code>WET0WEST,M3.5.0/1,M10.5.0</code>).
+          @if (settings.schedule.localTime) { Miner time now: {{ settings.schedule.localTime }}. }
+          @if (settings.schedule.enabled && settings.schedule.active !== 'none') { Running the {{ settings.schedule.active }} hours settings. }
+        </p>
+        <div><button class="btn" [disabled]="busy" (click)="save()">Save</button></div>
+      </div>
+    </div>
+  </fieldset>
+} @else {
+  <div class="card"><p class="text-secondary">Loading...</p></div>
+}

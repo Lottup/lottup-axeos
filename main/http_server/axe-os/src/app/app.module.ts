@@ -36,6 +36,9 @@ import { SettingsComponent } from './components/settings/settings.component';
 import { SwarmComponent } from './components/swarm/swarm.component';
 import { ScoreboardComponent } from './components/scoreboard/scoreboard.component';
 import { AutotuneComponent } from './components/autotune/autotune.component';
+import { LotteryComponent } from './components/lottery/lottery.component';
+import { HistoryComponent } from './components/history/history.component';
+import { LottupSettingsComponent } from './components/lottup-settings/lottup-settings.component';
 import { ThemeConfigComponent } from './components/design/theme-config.component';
 import { DesignComponent } from './components/design/design.component';
 import { AppLayoutModule } from './layout/app.layout.module';
@@ -71,6 +74,9 @@ const components = [
     SwarmComponent,
     ScoreboardComponent,
     AutotuneComponent,
+    LotteryComponent,
+    HistoryComponent,
+    LottupSettingsComponent,
     ThemeConfigComponent,
     DesignComponent,
     DialogListComponent

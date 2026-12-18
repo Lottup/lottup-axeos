@@ -27,7 +27,9 @@ export class AppMenuComponent implements OnInit {
         label: 'Menu',
         items: [
           { label: 'Dashboard', icon: 'pi pi-fw pi-home', routerLink: ['/'] },
+          { label: 'Lottery', icon: 'pi pi-fw pi-ticket', routerLink: ['lottery'] },
           { label: 'Scoreboard', icon: 'pi pi-fw pi-trophy', routerLink: ['scoreboard'] },
+          { label: 'History', icon: 'pi pi-fw pi-chart-line', routerLink: ['history'] },
           { label: 'Swarm', icon: 'pi pi-fw pi-sitemap', routerLink: ['swarm'] },
           { label: 'Logs', icon: 'pi pi-fw pi-list', routerLink: ['logs'] },
           { label: 'System', icon: 'pi pi-fw pi-wave-pulse', routerLink: ['system'] },
@@ -38,6 +40,7 @@ export class AppMenuComponent implements OnInit {
           { label: 'Theme', icon: 'pi pi-fw pi-palette', routerLink: ['design'] },
           { label: 'Settings', icon: 'pi pi-fw pi-cog', routerLink: ['settings'] },
           { label: 'Autotune', icon: 'pi pi-fw pi-sliders-h', routerLink: ['autotune'] },
+          { label: 'Alerts & lock', icon: 'pi pi-fw pi-bell', routerLink: ['lottup'] },
           { label: 'Update', icon: 'pi pi-fw pi-sync', routerLink: ['update'] },
         ]
       }

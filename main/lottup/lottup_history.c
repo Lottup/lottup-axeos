@@ -1,0 +1,228 @@
+#include <stdio.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <time.h>
+
+#include "esp_heap_caps.h"
+#include "esp_log.h"
+#include "esp_spiffs.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
+#include "freertos/task.h"
+
+#include "global_state.h"
+#include "lottup_history.h"
+
+static const char * TAG = "lottup_history";
+
+#define RECORD_EVERY_S   (15 * 60)
+#define SAMPLE_EVERY_S   10
+#define MAX_RECORDS      (30 * 24 * 4)   // 30 days
+#define OWN_MOUNT        "/lottup"
+#define FILE_NAME        "/lottup_hist.bin"
+#define RECORD_VERSION   1
+
+typedef struct __attribute__((packed)) {
+    uint32_t timestamp;     // unix time, 0 if the clock wasn't set yet
+    float hashrate;         // GH/s
+    float error_pct;
+    float temp;             // ASIC °C
+    float vr_temp;          // °C
+    float power;            // W
+    uint8_t fan_pct;
+    uint8_t version;
+    uint16_t reserved;
+} record_t;
+
+static GlobalState * GLOBAL_STATE;
+static SemaphoreHandle_t lock;
+static record_t * records;      // ring buffer in PSRAM
+static int count;
+static int head;                // next write position
+static char path[48];
+static bool persistent;
+
+static void ring_push(const record_t * r)
+{
+    records[head] = *r;
+    head = (head + 1) % MAX_RECORDS;
+    if (count < MAX_RECORDS) count++;
+}
+
+static const record_t * ring_get(int i)  // 0 = oldest
+{
+    int start = (head - count + MAX_RECORDS) % MAX_RECORDS;
+    return &records[(start + i) % MAX_RECORDS];
+}
+
+static void mount_storage(void)
+{
+    if (GLOBAL_STATE->filesystem_is_available) {
+        // AxeOS already mounted the www partition at "/" for a custom web UI.
+        snprintf(path, sizeof(path), "%s", FILE_NAME);
+        persistent = true;
+        return;
+    }
+    esp_vfs_spiffs_conf_t conf = {
+        .base_path = OWN_MOUNT,
+        .partition_label = NULL,
+        .max_files = 2,
+        .format_if_mount_failed = false,
+    };
+    esp_err_t err = esp_vfs_spiffs_register(&conf);
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "No flash storage for history (%s), keeping it in memory only", esp_err_to_name(err));
+        return;
+    }
+    snprintf(path, sizeof(path), OWN_MOUNT "%s", FILE_NAME);
+    persistent = true;
+}
+
+static void load(void)
+{
+    FILE * f = fopen(path, "rb");
+    if (!f) return;
+    record_t r;
+    while (fread(&r, sizeof(r), 1, f) == 1) {
+        if (r.version == RECORD_VERSION) ring_push(&r);
+    }
+    fclose(f);
+    ESP_LOGI(TAG, "Loaded %d history records", count);
+}
+
+static void save(const record_t * r)
+{
+    if (!persistent) return;
+
+    struct stat st;
+    bool too_big = stat(path, &st) == 0 && st.st_size >= (long) (sizeof(record_t) * MAX_RECORDS * 3 / 2);
+
+    if (too_big) {
+        // Rewrite with just the records in memory (the last 30 days).
+        FILE * f = fopen(path, "wb");
+        if (!f) return;
+        for (int i = 0; i < count; i++) fwrite(ring_get(i), sizeof(record_t), 1, f);
+        fclose(f);
+        return;
+    }
+
+    FILE * f = fopen(path, "ab");
+    if (!f) {
+        ESP_LOGW(TAG, "Could not open %s for writing", path);
+        return;
+    }
+    fwrite(r, sizeof(*r), 1, f);
+    fclose(f);
+}
+
+static void history_task(void * arg)
+{
+    mount_storage();
+    xSemaphoreTake(lock, portMAX_DELAY);
+    load();
+    xSemaphoreGive(lock);
+
+    double hr = 0, err = 0, temp = 0, vr = 0, power = 0, fan = 0;
+    int samples = 0;
+    int elapsed = 0;
+
+    while (1) {
+        vTaskDelay(pdMS_TO_TICKS(SAMPLE_EVERY_S * 1000));
+        elapsed += SAMPLE_EVERY_S;
+
+        PowerManagementModule * pm = &GLOBAL_STATE->POWER_MANAGEMENT_MODULE;
+        if (GLOBAL_STATE->ASIC_initalized && pm->chip_temp_avg > 0) {
+            hr += GLOBAL_STATE->SYSTEM_MODULE.current_hashrate;
+            err += GLOBAL_STATE->SYSTEM_MODULE.error_percentage;
+            temp += pm->chip_temp_avg;
+            vr += pm->vr_temp;
+            power += pm->power;
+            fan += pm->fan_perc;
+            samples++;
+        }
+
+        if (elapsed < RECORD_EVERY_S) continue;
+        elapsed = 0;
+
+        record_t r = {
+            .timestamp = time(NULL) > 1600000000 ? (uint32_t) time(NULL) : 0,
+            .version = RECORD_VERSION,
+        };
+        if (samples > 0) {
+            r.hashrate = hr / samples;
+            r.error_pct = err / samples;
+            r.temp = temp / samples;
+            r.vr_temp = vr / samples;
+            r.power = power / samples;
+            r.fan_pct = (uint8_t) (fan / samples);
+        }
+        hr = err = temp = vr = power = fan = 0;
+        samples = 0;
+
+        xSemaphoreTake(lock, portMAX_DELAY);
+        ring_push(&r);
+        save(&r);
+        xSemaphoreGive(lock);
+    }
+}
+
+void lottup_history_start(GlobalState * global_state)
+{
+    GLOBAL_STATE = global_state;
+    lock = xSemaphoreCreateMutex();
+    records = heap_caps_calloc(MAX_RECORDS, sizeof(record_t), MALLOC_CAP_SPIRAM);
+    if (!lock || !records) {
+        ESP_LOGE(TAG, "Out of memory");
+        return;
+    }
+    if (xTaskCreateWithCaps(history_task, "lottup history", 4096, NULL, 1, NULL, MALLOC_CAP_SPIRAM) != pdPASS) {
+        ESP_LOGE(TAG, "Error creating history task");
+    }
+}
+
+cJSON * lottup_history_json(uint32_t hours, uint32_t max_points)
+{
+    cJSON * root = cJSON_CreateObject();
+    if (!root) return NULL;
+    if (!records || !lock) return root;
+
+    xSemaphoreTake(lock, portMAX_DELAY);
+
+    int wanted = (int) (hours * 3600 / RECORD_EVERY_S);
+    if (wanted <= 0 || wanted > count) wanted = count;
+    int first = count - wanted;
+    int step = max_points > 0 && (uint32_t) wanted > max_points ? (wanted + max_points - 1) / max_points : 1;
+
+    cJSON_AddNumberToObject(root, "intervalSeconds", RECORD_EVERY_S * step);
+    cJSON_AddBoolToObject(root, "persistent", persistent);
+    cJSON * ts = cJSON_AddArrayToObject(root, "timestamp");
+    cJSON * hr = cJSON_AddArrayToObject(root, "hashrate");
+    cJSON * er = cJSON_AddArrayToObject(root, "errorPercentage");
+    cJSON * tp = cJSON_AddArrayToObject(root, "temp");
+    cJSON * vr = cJSON_AddArrayToObject(root, "vrTemp");
+    cJSON * pw = cJSON_AddArrayToObject(root, "power");
+    cJSON * fn = cJSON_AddArrayToObject(root, "fanspeed");
+
+    for (int i = first; i < count; i += step) {
+        int n = 0;
+        double a_hr = 0, a_er = 0, a_tp = 0, a_vr = 0, a_pw = 0, a_fn = 0;
+        uint32_t t = 0;
+        for (int j = i; j < i + step && j < count; j++) {
+            const record_t * r = ring_get(j);
+            t = r->timestamp;
+            a_hr += r->hashrate; a_er += r->error_pct; a_tp += r->temp;
+            a_vr += r->vr_temp; a_pw += r->power; a_fn += r->fan_pct;
+            n++;
+        }
+        cJSON_AddItemToArray(ts, cJSON_CreateNumber(t));
+        cJSON_AddItemToArray(hr, cJSON_CreateNumber((int) (a_hr / n * 10) / 10.0));
+        cJSON_AddItemToArray(er, cJSON_CreateNumber((int) (a_er / n * 100) / 100.0));
+        cJSON_AddItemToArray(tp, cJSON_CreateNumber((int) (a_tp / n * 10) / 10.0));
+        cJSON_AddItemToArray(vr, cJSON_CreateNumber((int) (a_vr / n * 10) / 10.0));
+        cJSON_AddItemToArray(pw, cJSON_CreateNumber((int) (a_pw / n * 10) / 10.0));
+        cJSON_AddItemToArray(fn, cJSON_CreateNumber((int) (a_fn / n)));
+    }
+
+    xSemaphoreGive(lock);
+    return root;
+}

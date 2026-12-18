@@ -38,6 +38,7 @@
 #include "mdns.h"
 #include "http_server.h"
 #include "autotune_task.h"
+#include "lottup_api.h"
 #include "embedded_web_ui.h"
 #include "websocket.h"
 #include "websocket_log.h"
@@ -1072,6 +1073,12 @@ static esp_err_t PATCH_update_settings(httpd_req_t * req)
         return ESP_OK;
     }
 
+    // Lottup AxeOS: pool and stratum settings are behind the optional password
+    if (lottup_api_touches_payout(root) && lottup_api_reject_if_locked(req)) {
+        cJSON_Delete(root);
+        return ESP_OK;
+    }
+
     cJSON *hostname_item = cJSON_GetObjectItem(root, "hostname");
     char *current_hostname = cJSON_IsString(hostname_item) ? nvs_config_get_string(NVS_CONFIG_HOSTNAME) : NULL;
     bool hostname_changed = cJSON_IsString(hostname_item) &&
@@ -1226,6 +1233,8 @@ static esp_err_t POST_autotune(httpd_req_t * req)
 
     if (cJSON_IsString(action) && strcmp(action->valuestring, "stop") == 0) {
         AUTOTUNE_stop();
+    } else if (cJSON_IsString(action) && strcmp(action->valuestring, "keepTuned") == 0) {
+        AUTOTUNE_set_keep_tuned(cJSON_IsTrue(cJSON_GetObjectItem(root, "enabled")));
     } else if (cJSON_IsString(action) && strcmp(action->valuestring, "start") == 0) {
         cJSON * profile = cJSON_GetObjectItem(root, "profile");
         autotune_params_t params = {
@@ -1338,6 +1347,11 @@ static esp_err_t PUT_system_pool(httpd_req_t *req)
         return httpd_resp_send_err(req, HTTPD_401_UNAUTHORIZED, "Unauthorized");
     }
 
+    // Lottup AxeOS: protected by the optional password
+    if (lottup_api_reject_if_locked(req)) {
+        return ESP_OK;
+    }
+
     if (set_cors_headers(req) != ESP_OK) {
         httpd_resp_send_500(req);
         return ESP_OK;
@@ -1390,6 +1404,11 @@ static esp_err_t DELETE_system_pool(httpd_req_t *req)
 {
     if (is_network_allowed(req) != ESP_OK) {
         return httpd_resp_send_err(req, HTTPD_401_UNAUTHORIZED, "Unauthorized");
+    }
+
+    // Lottup AxeOS: protected by the optional password
+    if (lottup_api_reject_if_locked(req)) {
+        return ESP_OK;
     }
 
     if (set_cors_headers(req) != ESP_OK) {
@@ -1765,6 +1784,11 @@ esp_err_t POST_WWW_update(httpd_req_t * req)
         return httpd_resp_send_err(req, HTTPD_401_UNAUTHORIZED, "Unauthorized");
     }
 
+    // Lottup AxeOS: protected by the optional password
+    if (lottup_api_reject_if_locked(req)) {
+        return ESP_OK;
+    }
+
     wifi_mode_t mode;
     esp_wifi_get_mode(&mode);
     if (mode == WIFI_MODE_AP || mode == WIFI_MODE_APSTA)
@@ -1849,6 +1873,11 @@ esp_err_t POST_OTA_update(httpd_req_t * req)
 {
     if (is_network_allowed(req) != ESP_OK) {
         return httpd_resp_send_err(req, HTTPD_401_UNAUTHORIZED, "Unauthorized");
+    }
+
+    // Lottup AxeOS: protected by the optional password
+    if (lottup_api_reject_if_locked(req)) {
+        return ESP_OK;
     }
 
     wifi_mode_t mode;
@@ -1956,7 +1985,7 @@ esp_err_t start_rest_server(GlobalState * global_state)
     config.uri_match_fn = httpd_uri_match_wildcard;
     config.stack_size = 8192;
     config.max_open_sockets = 20;
-    config.max_uri_handlers = 30;
+    config.max_uri_handlers = 32;
     config.close_fn = websocket_close_fn;
     config.lru_purge_enable = true;
     config.keep_alive_enable = true;
@@ -2070,6 +2099,8 @@ esp_err_t start_rest_server(GlobalState * global_state)
         .user_ctx = rest_context
     };
     httpd_register_uri_handler(server, &autotune_post_uri);
+
+    lottup_api_register(server, rest_context);
 
     httpd_uri_t system_restart_uri = {
         .uri = "/api/system/restart", .method = HTTP_POST, 

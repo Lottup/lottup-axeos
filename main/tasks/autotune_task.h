@@ -36,6 +36,9 @@ void AUTOTUNE_stop(void);
 void AUTOTUNE_recover_after_reboot(void);
 bool AUTOTUNE_is_running(void);
 
+// Small automatic corrections between full runs (heat, ASIC errors).
+void AUTOTUNE_set_keep_tuned(bool enabled);
+
 // Caller owns the returned object.
 cJSON * AUTOTUNE_status_json(void);
 

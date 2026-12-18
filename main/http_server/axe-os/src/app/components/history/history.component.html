@@ -1,0 +1,53 @@
+<div class="card">
+  <h2>History</h2>
+  <p class="text-secondary mt-2">
+    Averages every 15 minutes, kept for 30 days. Unlike the dashboard chart, this survives restarts and updates.
+  </p>
+
+  <div class="flex flex-wrap gap-2 mt-4">
+    @for (r of ranges; track r.hours) {
+      <button class="btn text-sm" [class.btn-secondary]="hours !== r.hours" (click)="setRange(r.hours)">{{ r.label }}</button>
+    }
+  </div>
+  <div class="flex flex-wrap gap-2 mt-2">
+    @for (m of metrics; track m.key) {
+      <button class="btn text-sm" [class.btn-secondary]="metric !== m.key" (click)="setMetric(m.key)">{{ m.label }}</button>
+    }
+  </div>
+
+  @if (history && points > 1) {
+    <div class="mt-4" style="height: 320px">
+      <app-chart [data]="chartData" [options]="chartOptions"></app-chart>
+    </div>
+
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-4">
+      <div>
+        <div class="text-secondary text-sm">Average hashrate</div>
+        <div class="text-xl font-medium">{{ average(history.hashrate) | number: '1.0-0' }} GH/s</div>
+      </div>
+      <div>
+        <div class="text-secondary text-sm">Average ASIC temperature</div>
+        <div class="text-xl font-medium">{{ average(history.temp) | number: '1.1-1' }} °C</div>
+      </div>
+      <div>
+        <div class="text-secondary text-sm">Average power</div>
+        <div class="text-xl font-medium">{{ average(history.power) | number: '1.1-1' }} W</div>
+      </div>
+      <div>
+        <div class="text-secondary text-sm">Energy used</div>
+        <div class="text-xl font-medium">{{ energyKwh | number: '1.2-2' }} kWh</div>
+      </div>
+    </div>
+  } @else {
+    <p class="mt-4 text-secondary">
+      Not enough data yet. The first point appears 15 minutes after the miner starts, and the chart fills in from there.
+    </p>
+  }
+
+  @if (history && !history.persistent) {
+    <p class="text-secondary text-sm mt-4">
+      <i class="pi pi-exclamation-triangle"></i>
+      No flash storage was available, so this history only lasts until the next restart.
+    </p>
+  }
+</div>

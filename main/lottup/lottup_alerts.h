@@ -1,0 +1,35 @@
+#ifndef LOTTUP_ALERTS_H_
+#define LOTTUP_ALERTS_H_
+
+#include <stdbool.h>
+#include "cJSON.h"
+
+typedef struct GlobalState GlobalState;
+
+// Lottup AxeOS: push alerts through ntfy and/or Telegram for the things worth
+// waking up for: a found block, a big share, overheating, losing the pool,
+// changed payout settings and finished autotune runs.
+
+typedef enum {
+    LOTTUP_ALERT_INFO = 0,
+    LOTTUP_ALERT_HIGH,
+    LOTTUP_ALERT_URGENT,
+} lottup_alert_priority_t;
+
+void lottup_alerts_start(GlobalState * global_state);
+
+// Queue an alert. Safe to call from any task; drops the alert if the queue is full.
+void lottup_alerts_send(lottup_alert_priority_t priority, const char * title, const char * body);
+
+// Called for every share the ASIC finds (cheap; does the filtering itself).
+void lottup_alerts_on_share(double diff);
+
+// Sends a test alert. Returns false if no channel is configured.
+bool lottup_alerts_test(void);
+
+void lottup_alerts_settings_json(cJSON * root);
+void lottup_alerts_apply_json(cJSON * root);
+
+bool lottup_alerts_autotune_enabled(void);
+
+#endif /* LOTTUP_ALERTS_H_ */

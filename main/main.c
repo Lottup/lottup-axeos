@@ -9,6 +9,10 @@
 #include "asic_result_task.h"
 #include "create_jobs_task.h"
 #include "autotune_task.h"
+#include "lottup_alerts.h"
+#include "lottup_config.h"
+#include "lottup_history.h"
+#include "lottup_schedule.h"
 #include "hashrate_monitor_task.h"
 #include "fan_controller_task.h"
 #include "statistics_task.h"
@@ -104,6 +108,8 @@ void app_main(void)
 
     // Check firmware version migration (resets useCustomWWW on update/downgrade)
     SYSTEM_check_firmware_migration();
+
+    lottup_config_init();
 
     // Undo a test point left behind by an autotune run cut short by a restart
     AUTOTUNE_recover_after_reboot();
@@ -245,6 +251,9 @@ void app_main(void)
             if (xTaskCreateWithCaps(AUTOTUNE_task, "autotune", 6144, (void *) &GLOBAL_STATE, 4, NULL, MALLOC_CAP_SPIRAM) != pdPASS) {
                 ESP_LOGE(TAG, "Error creating autotune task");
             }
+            lottup_alerts_start(&GLOBAL_STATE);
+            lottup_history_start(&GLOBAL_STATE);
+            lottup_schedule_start(&GLOBAL_STATE);
         }
     }
 
