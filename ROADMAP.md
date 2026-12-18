@@ -16,9 +16,9 @@ What's planned for Lottup AxeOS. Ticked items are done and tested on a real Bita
 - [x] Automatic rollback to the previous firmware after three crashes in a row
 
 ### To do
-1. [ ] **Hashrate watchdog**: alert, and optionally restart mining, when the hashrate stays below about 70% of what's expected for 10 minutes
-2. [ ] **Electricity cost**: price per kWh (cheap and peak), cost per day, month and year on the History and Lottery pages
-3. [ ] **Daily summary alert**: best share of the day, average hashrate, uptime, kWh and cost
+1. [x] **Hashrate watchdog**: alert, and optionally restart mining, when the hashrate stays below about 70% of what's expected for 10 minutes
+2. [x] **Electricity cost**: price per kWh (cheap and peak), cost per day, month and year on the History and Lottery pages
+3. [x] **Daily summary alert**: best share of the day, average hashrate, uptime, kWh and cost
 4. [ ] **Settings backup**: export and import pools, Wi-Fi, tuning, alerts and schedule as a file
 5. [ ] **Update from GitHub**: a "Check for updates" button that finds and installs the latest Lottup AxeOS release
 6. [ ] Update the README and changelog for everything above
