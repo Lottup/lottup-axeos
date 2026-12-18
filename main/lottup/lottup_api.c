@@ -24,7 +24,7 @@ bool lottup_api_reject_if_locked(httpd_req_t * req)
     set_cors_headers(req);
     httpd_resp_set_status(req, "403 Forbidden");
     httpd_resp_set_type(req, "text/plain");
-    httpd_resp_sendstr(req, "Locked. Unlock it on the Lottup page first.");
+    httpd_resp_sendstr(req, "Locked. Unlock it on the Alerts & lock page first.");
     return true;
 }
 

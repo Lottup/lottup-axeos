@@ -12,6 +12,7 @@
 #include "lottup_alerts.h"
 #include "lottup_config.h"
 #include "lottup_history.h"
+#include "lottup_rollback.h"
 #include "lottup_schedule.h"
 #include "hashrate_monitor_task.h"
 #include "fan_controller_task.h"
@@ -66,6 +67,9 @@ static void cjson_free_psram(void *ptr)
 
 void app_main(void)
 {
+    // Lottup AxeOS: go back to the previous firmware if this one keeps crashing
+    lottup_rollback_check();
+
     ESP_ERROR_CHECK(heap_caps_register_failed_alloc_callback(heap_alloc_failed_hook));
 
     cJSON_Hooks hooks = {
@@ -248,7 +252,9 @@ void app_main(void)
             if (xTaskCreateWithCaps(statistics_task, "statistics", 8192, (void *) &GLOBAL_STATE, 3, NULL, MALLOC_CAP_SPIRAM) != pdPASS) {
                 ESP_LOGE(TAG, "Error creating statistics task");
             }
-            if (xTaskCreateWithCaps(AUTOTUNE_task, "autotune", 6144, (void *) &GLOBAL_STATE, 4, NULL, MALLOC_CAP_SPIRAM) != pdPASS) {
+    // Internal RAM stack: this task reads/writes flash (NVS, SPIFFS), which
+    // is not allowed from a task whose stack lives in PSRAM.
+            if (xTaskCreate(AUTOTUNE_task, "autotune", 6144, (void *) &GLOBAL_STATE, 4, NULL) != pdPASS) {
                 ESP_LOGE(TAG, "Error creating autotune task");
             }
             lottup_alerts_start(&GLOBAL_STATE);

@@ -282,10 +282,14 @@ void lottup_alerts_start(GlobalState * global_state)
     GLOBAL_STATE = global_state;
     queue = xQueueCreate(8, sizeof(alert_t));
     if (!queue) return;
-    if (xTaskCreateWithCaps(sender_task, "lottup alerts", 8192, NULL, 2, NULL, MALLOC_CAP_SPIRAM) != pdPASS) {
+    // Internal RAM stack: this task reads/writes flash (NVS, SPIFFS), which
+    // is not allowed from a task whose stack lives in PSRAM.
+    if (xTaskCreate(sender_task, "lottup alerts", 8192, NULL, 2, NULL) != pdPASS) {
         ESP_LOGE(TAG, "Error creating alert sender task");
     }
-    if (xTaskCreateWithCaps(monitor_task, "lottup watch", 4096, NULL, 2, NULL, MALLOC_CAP_SPIRAM) != pdPASS) {
+    // Internal RAM stack: this task reads/writes flash (NVS, SPIFFS), which
+    // is not allowed from a task whose stack lives in PSRAM.
+    if (xTaskCreate(monitor_task, "lottup watch", 4096, NULL, 2, NULL) != pdPASS) {
         ESP_LOGE(TAG, "Error creating alert monitor task");
     }
 }

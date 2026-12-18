@@ -94,7 +94,9 @@ static void schedule_task(void * arg)
 void lottup_schedule_start(GlobalState * global_state)
 {
     GLOBAL_STATE = global_state;
-    if (xTaskCreateWithCaps(schedule_task, "lottup schedule", 4096, NULL, 2, NULL, MALLOC_CAP_SPIRAM) != pdPASS) {
+    // Internal RAM stack: this task reads/writes flash (NVS, SPIFFS), which
+    // is not allowed from a task whose stack lives in PSRAM.
+    if (xTaskCreate(schedule_task, "lottup schedule", 3072, NULL, 2, NULL) != pdPASS) {
         ESP_LOGE(TAG, "Error creating schedule task");
     }
 }

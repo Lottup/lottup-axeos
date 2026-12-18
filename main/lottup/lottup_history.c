@@ -175,7 +175,9 @@ void lottup_history_start(GlobalState * global_state)
         ESP_LOGE(TAG, "Out of memory");
         return;
     }
-    if (xTaskCreateWithCaps(history_task, "lottup history", 4096, NULL, 1, NULL, MALLOC_CAP_SPIRAM) != pdPASS) {
+    // Internal RAM stack: this task reads/writes flash (NVS, SPIFFS), which
+    // is not allowed from a task whose stack lives in PSRAM.
+    if (xTaskCreate(history_task, "lottup history", 4096, NULL, 1, NULL) != pdPASS) {
         ESP_LOGE(TAG, "Error creating history task");
     }
 }

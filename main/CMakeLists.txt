@@ -55,6 +55,7 @@ SRCS
     "./lottup/lottup_history.c"
     "./lottup/lottup_schedule.c"
     "./lottup/lottup_api.c"
+    "./lottup/lottup_rollback.c"
     "./thermal/EMC2101.c"
     "./thermal/EMC2103.c"
     "./thermal/EMC2302.c"
