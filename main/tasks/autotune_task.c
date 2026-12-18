@@ -296,8 +296,11 @@ static void run(void)
             if (outcome == STEP_ABORT) {
                 char msg[96];
                 snprintf(msg, sizeof(msg), "Aborted: %s", r->note);
-                bool user_changed = strcmp(r->note, "settings changed by the user") == 0;
-                finish(STATE_ABORTED, msg, !user_changed);
+                // Leave the settings alone if the user changed them, or if the
+                // firmware's own protection (overheat, fault) has taken over.
+                bool restore = strcmp(r->note, "mining was paused") == 0
+                            || strcmp(r->note, "no samples") == 0;
+                finish(STATE_ABORTED, msg, restore);
                 return;
             }
             if (outcome == STEP_LIMIT) {
