@@ -171,6 +171,18 @@ export class LottupSettingsComponent implements OnDestroy {
     });
   }
 
+  testWatchdog() {
+    this.busy = true;
+    this.http.post<ILottupSettings>('/api/lottup/watchdog/test', {}).subscribe({
+      next: s => {
+        this.busy = false;
+        if (this.settings) this.settings.watchdog.lastEvent = s.watchdog.lastEvent;
+        this.toastr.success('Watchdog test sent');
+      },
+      error: err => this.handleError(err, 'Could not run the watchdog test'),
+    });
+  }
+
   testSummary() {
     this.busy = true;
     this.http.post('/api/lottup/summary/test', {}).subscribe({

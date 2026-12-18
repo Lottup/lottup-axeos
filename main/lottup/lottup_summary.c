@@ -90,8 +90,13 @@ static void build_and_send(bool reset)
     double avg = have_history && st.mining_records ? st.avg_hashrate : sys->hashrate_1h;
     format_hashrate(avg, hr, sizeof(hr));
     if (have_history) {
-        double mining_pct = fmin(100.0, 100.0 * st.mining_records / (DAY_S / 900.0));
-        snprintf(part, sizeof(part), "%s average, mining %.0f%% of the time. ", hr, mining_pct);
+        double mining_pct = 100.0 * st.mining_records / st.records;
+        if (st.records < 96) {
+            snprintf(part, sizeof(part), "%s average, mining %.0f%% of the time (only %.0f hours of history so far). ",
+                     hr, mining_pct, st.records / 4.0);
+        } else {
+            snprintf(part, sizeof(part), "%s average, mining %.0f%% of the time. ", hr, mining_pct);
+        }
     } else {
         snprintf(part, sizeof(part), "%s average. ", hr);
     }

@@ -137,10 +137,14 @@
           </div>
         </div>
         <label class="flex items-center gap-2"><input type="checkbox" [(ngModel)]="watchdog.restartMining" /> Restart mining when it trips</label>
+        <p class="text-secondary text-sm">"Test watchdog" sends an alert and, if the box above is ticked, restarts mining once (about 10 seconds without hashing).</p>
         @if (settings.watchdog.lastEvent) {
           <p class="text-secondary text-sm">Last: {{ settings.watchdog.lastEvent }}</p>
         }
-        <div><button class="btn" [disabled]="busy" (click)="save()">Save</button></div>
+        <div class="flex gap-2">
+          <button class="btn" [disabled]="busy" (click)="save()">Save</button>
+          <button class="btn btn-secondary" [disabled]="busy" (click)="testWatchdog()">Test watchdog</button>
+        </div>
       </div>
     </div>
 

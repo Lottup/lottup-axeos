@@ -171,6 +171,11 @@ static esp_err_t POST_lottup(httpd_req_t * req)
         return send_json(req, settings_json());
     }
 
+    if (path_is(req, "/api/lottup/watchdog/test")) {
+        lottup_watchdog_test();
+        return send_json(req, settings_json());
+    }
+
     if (path_is(req, "/api/lottup/summary/test")) {
         if (!lottup_summary_send_now()) {
             httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "The clock isn't set yet, try again in a minute");

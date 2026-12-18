@@ -2,6 +2,7 @@
 #include <string.h>
 
 #include "esp_log.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
@@ -162,6 +163,19 @@ void lottup_watchdog_tick(int64_t now)
         char problem[160];
         snprintf(problem, sizeof(problem), "No share has been accepted by the pool for %d minutes.", NO_SHARES_MIN);
         trip(now, "No shares", problem);
+    }
+}
+
+void lottup_watchdog_test(void)
+{
+    bool restart = lottup_config_get_bool(KEY_RESTART, true);
+    lottup_alerts_send(LOTTUP_ALERT_INFO, "Watchdog test",
+                       restart ? "This is how a watchdog alert looks. Mining will restart now, as it would for real."
+                               : "This is how a watchdog alert looks. Restarting mining is switched off.");
+    snprintf(wd.last_event, sizeof(wd.last_event), "Test%s.", restart ? ", restarted mining" : "");
+    if (restart) {
+        restart_mining();
+        reset_timers(esp_timer_get_time());
     }
 }
 

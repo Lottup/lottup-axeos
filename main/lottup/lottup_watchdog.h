@@ -16,6 +16,9 @@ void lottup_watchdog_init(GlobalState * global_state);
 // Called every few seconds by the Lottup monitor task.
 void lottup_watchdog_tick(int64_t now_us);
 
+// Sends a test alert and, if enabled, restarts mining once (not counted as a real trip).
+void lottup_watchdog_test(void);
+
 void lottup_watchdog_settings_json(cJSON * root);
 // Returns false if a value was out of range (nothing is saved in that case).
 bool lottup_watchdog_apply_json(cJSON * root);
