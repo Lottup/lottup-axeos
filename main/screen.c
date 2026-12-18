@@ -393,6 +393,9 @@ static lv_obj_t * create_scr_connection(const char * ssid, const char * ap_ssid)
     return scr;
 }
 
+#define LOTTUP_SPLASH_LINE1 "Lottup"
+#define LOTTUP_SPLASH_LINE2 "AxeOS"
+
 static lv_obj_t * create_scr_bitaxe_logo(const char * name, const char * board_version) {
     lv_obj_t * scr = lv_obj_create(NULL);
     apply_screen_padding(scr);
@@ -408,11 +411,11 @@ static lv_obj_t * create_scr_bitaxe_logo(const char * name, const char * board_v
     }
 
     lv_obj_t *label1 = lv_label_create(scr);
-    lv_label_set_text(label1, name);
+    lv_label_set_text(label1, LOTTUP_SPLASH_LINE1);
     lv_obj_align(label1, LV_ALIGN_RIGHT_MID, -8, is_large_display() ? -18 : -12);
 
     lv_obj_t *label2 = lv_label_create(scr);
-    lv_label_set_text(label2, board_version);
+    lv_label_set_text(label2, LOTTUP_SPLASH_LINE2);
     lv_obj_align(label2, LV_ALIGN_RIGHT_MID, -8, is_large_display() ? 2 : -4);
 
     return scr;
