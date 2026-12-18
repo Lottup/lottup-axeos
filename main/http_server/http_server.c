@@ -37,6 +37,7 @@
 #include "display.h"
 #include "mdns.h"
 #include "http_server.h"
+#include "autotune_task.h"
 #include "embedded_web_ui.h"
 #include "websocket.h"
 #include "websocket_log.h"
@@ -1154,6 +1155,109 @@ static esp_err_t POST_identify(httpd_req_t * req)
     return res;
 }
 
+static esp_err_t GET_autotune(httpd_req_t * req)
+{
+    if (is_network_allowed(req) != ESP_OK) {
+        return httpd_resp_send_err(req, HTTPD_401_UNAUTHORIZED, "Unauthorized");
+    }
+
+    if (set_cors_headers(req) != ESP_OK) {
+        httpd_resp_send_500(req);
+        return ESP_OK;
+    }
+
+    httpd_resp_set_type(req, "application/json");
+
+    cJSON * root = AUTOTUNE_status_json();
+    if (root == NULL) {
+        httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Memory allocation failed");
+        return ESP_OK;
+    }
+
+    esp_err_t res = HTTP_send_json(req, root, &api_common_prebuffer_len);
+    cJSON_Delete(root);
+    return res;
+}
+
+static double json_number_or(cJSON * root, const char * key, double fallback)
+{
+    cJSON * item = cJSON_GetObjectItem(root, key);
+    return cJSON_IsNumber(item) ? item->valuedouble : fallback;
+}
+
+// Lottup AxeOS: {"action":"start","profile":"max"|"efficiency","maxTemp":68,
+// "maxVrTemp":80,"maxPower":25,"errorTarget":3} or {"action":"stop"}
+static esp_err_t POST_autotune(httpd_req_t * req)
+{
+    if (is_network_allowed(req) != ESP_OK) {
+        return httpd_resp_send_err(req, HTTPD_401_UNAUTHORIZED, "Unauthorized");
+    }
+
+    if (set_cors_headers(req) != ESP_OK) {
+        httpd_resp_send_500(req);
+        return ESP_OK;
+    }
+
+    int total_len = req->content_len;
+    char * buf = ((rest_server_context_t *) (req->user_ctx))->scratch;
+    if (total_len <= 0 || total_len >= SCRATCH_BUFSIZE) {
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid body");
+        return ESP_OK;
+    }
+    int cur_len = 0;
+    while (cur_len < total_len) {
+        int received = httpd_req_recv(req, buf + cur_len, total_len - cur_len);
+        if (received <= 0) {
+            httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Failed to read body");
+            return ESP_OK;
+        }
+        cur_len += received;
+    }
+    buf[total_len] = '\0';
+
+    cJSON * root = cJSON_Parse(buf);
+    if (root == NULL) {
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid JSON");
+        return ESP_OK;
+    }
+
+    cJSON * action = cJSON_GetObjectItem(root, "action");
+    esp_err_t err = ESP_OK;
+
+    if (cJSON_IsString(action) && strcmp(action->valuestring, "stop") == 0) {
+        AUTOTUNE_stop();
+    } else if (cJSON_IsString(action) && strcmp(action->valuestring, "start") == 0) {
+        cJSON * profile = cJSON_GetObjectItem(root, "profile");
+        autotune_params_t params = {
+            .profile = (cJSON_IsString(profile) && strcmp(profile->valuestring, "efficiency") == 0)
+                           ? AUTOTUNE_PROFILE_EFFICIENCY : AUTOTUNE_PROFILE_MAX_HASHRATE,
+            .max_temp = json_number_or(root, "maxTemp", 68),
+            .max_vr_temp = json_number_or(root, "maxVrTemp", 80),
+            .max_power = json_number_or(root, "maxPower", 25),
+            .error_target = json_number_or(root, "errorTarget", 3),
+        };
+        err = AUTOTUNE_start(&params);
+    } else {
+        cJSON_Delete(root);
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "action must be \"start\" or \"stop\"");
+        return ESP_OK;
+    }
+    cJSON_Delete(root);
+
+    if (err == ESP_ERR_INVALID_ARG) {
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "A limit is out of range");
+        return ESP_OK;
+    }
+    if (err != ESP_OK) {
+        httpd_resp_set_status(req, "409 Conflict");
+        httpd_resp_set_type(req, "text/plain");
+        httpd_resp_sendstr(req, "Autotune is already running or the miner is not ready");
+        return ESP_OK;
+    }
+
+    return GET_autotune(req);
+}
+
 static esp_err_t POST_restart(httpd_req_t * req)
 {
     if (is_network_allowed(req) != ESP_OK) {
@@ -1852,7 +1956,7 @@ esp_err_t start_rest_server(GlobalState * global_state)
     config.uri_match_fn = httpd_uri_match_wildcard;
     config.stack_size = 8192;
     config.max_open_sockets = 20;
-    config.max_uri_handlers = 25;
+    config.max_uri_handlers = 30;
     config.close_fn = websocket_close_fn;
     config.lru_purge_enable = true;
     config.keep_alive_enable = true;
@@ -1950,6 +2054,22 @@ esp_err_t start_rest_server(GlobalState * global_state)
         .user_ctx = rest_context
     };
     httpd_register_uri_handler(server, &system_identify_uri);
+
+    httpd_uri_t autotune_get_uri = {
+        .uri = "/api/autotune",
+        .method = HTTP_GET,
+        .handler = GET_autotune,
+        .user_ctx = rest_context
+    };
+    httpd_register_uri_handler(server, &autotune_get_uri);
+
+    httpd_uri_t autotune_post_uri = {
+        .uri = "/api/autotune",
+        .method = HTTP_POST,
+        .handler = POST_autotune,
+        .user_ctx = rest_context
+    };
+    httpd_register_uri_handler(server, &autotune_post_uri);
 
     httpd_uri_t system_restart_uri = {
         .uri = "/api/system/restart", .method = HTTP_POST, 

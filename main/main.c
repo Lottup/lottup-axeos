@@ -8,6 +8,7 @@
 
 #include "asic_result_task.h"
 #include "create_jobs_task.h"
+#include "autotune_task.h"
 #include "hashrate_monitor_task.h"
 #include "fan_controller_task.h"
 #include "statistics_task.h"
@@ -237,6 +238,9 @@ void app_main(void)
             }
             if (xTaskCreateWithCaps(statistics_task, "statistics", 8192, (void *) &GLOBAL_STATE, 3, NULL, MALLOC_CAP_SPIRAM) != pdPASS) {
                 ESP_LOGE(TAG, "Error creating statistics task");
+            }
+            if (xTaskCreateWithCaps(AUTOTUNE_task, "autotune", 6144, (void *) &GLOBAL_STATE, 4, NULL, MALLOC_CAP_SPIRAM) != pdPASS) {
+                ESP_LOGE(TAG, "Error creating autotune task");
             }
         }
     }

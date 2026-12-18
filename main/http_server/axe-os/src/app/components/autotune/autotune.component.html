@@ -1,0 +1,127 @@
+<div class="card">
+  <h2>Autotune</h2>
+
+  <p class="text-secondary mt-2">
+    Finds the best frequency and core voltage for your chip. It steps through operating points, measures hashrate,
+    ASIC errors, temperature and power at each one, and applies the best point for the profile you pick.
+    A full run takes about one to two hours and the miner keeps mining the whole time.
+  </p>
+
+  @if (!running) {
+    <div class="flex flex-col gap-3 mt-4">
+      <div class="flex flex-col md:flex-row md:items-center gap-2">
+        <label for="autotuneProfile" class="w-full md:w-3/12 font-medium">Profile</label>
+        <div class="w-full md:w-9/12">
+          <select id="autotuneProfile" class="input-text" [(ngModel)]="profile">
+            <option value="max">Max hashrate</option>
+            <option value="efficiency">Max efficiency (J/TH)</option>
+          </select>
+        </div>
+      </div>
+      <div class="flex flex-col md:flex-row md:items-center gap-2">
+        <label for="autotuneMaxTemp" class="w-full md:w-3/12 font-medium">Max ASIC temperature (°C)</label>
+        <div class="w-full md:w-9/12">
+          <input id="autotuneMaxTemp" class="input-text" type="number" min="45" max="70" [(ngModel)]="maxTemp" />
+        </div>
+      </div>
+      <div class="flex flex-col md:flex-row md:items-center gap-2">
+        <label for="autotuneMaxVrTemp" class="w-full md:w-3/12 font-medium">Max regulator temperature (°C)</label>
+        <div class="w-full md:w-9/12">
+          <input id="autotuneMaxVrTemp" class="input-text" type="number" min="50" max="90" [(ngModel)]="maxVrTemp" />
+        </div>
+      </div>
+      <div class="flex flex-col md:flex-row md:items-center gap-2">
+        <label for="autotuneMaxPower" class="w-full md:w-3/12 font-medium">Max power (W)</label>
+        <div class="w-full md:w-9/12">
+          <input id="autotuneMaxPower" class="input-text" type="number" min="5" [(ngModel)]="maxPower" />
+        </div>
+      </div>
+      <div class="flex flex-col md:flex-row md:items-center gap-2">
+        <label for="autotuneErrorTarget" class="w-full md:w-3/12 font-medium">ASIC error target (%)</label>
+        <div class="w-full md:w-9/12">
+          <input id="autotuneErrorTarget" class="input-text" type="number" min="0.5" max="10" step="0.5" [(ngModel)]="errorTarget" />
+        </div>
+      </div>
+      <div>
+        <button class="btn" [disabled]="busy" (click)="start()">Start autotune</button>
+      </div>
+    </div>
+  }
+
+  @if (status && status.state !== 'idle') {
+    <div class="mt-5">
+      <div class="flex flex-wrap items-center gap-3">
+        <span class="font-medium">
+          @switch (status.state) {
+            @case ('running') { <i class="pi pi-spin pi-spinner text-primary"></i> Running }
+            @case ('done') { <i class="pi pi-check-circle text-green-500"></i> Done }
+            @case ('stopped') { <i class="pi pi-stop-circle"></i> Stopped }
+            @case ('aborted') { <i class="pi pi-exclamation-triangle text-red-500"></i> Aborted }
+          }
+        </span>
+        <span class="text-secondary">{{ status.message }}</span>
+        @if (running) {
+          <button class="btn btn-secondary text-sm ml-auto" [disabled]="busy" (click)="stop()">Stop and restore</button>
+        }
+      </div>
+
+      @if (running) {
+        <p class="text-secondary mt-2">
+          {{ status.frequency }} MHz / {{ status.voltage }} mV,
+          {{ status.phase }} ({{ formatDuration(status.phaseSecondsLeft) }} left).
+          Running for {{ formatDuration(status.elapsedSeconds) }}.
+          Original settings: {{ status.originalFrequency }} MHz / {{ status.originalVoltage }} mV.
+        </p>
+      }
+
+      @if (status.results.length) {
+        <div class="mt-4 overflow-x-auto">
+          <table class="w-full">
+            <thead>
+              <tr>
+                <th class="text-secondary font-medium text-left">MHz</th>
+                <th class="text-secondary font-medium text-left">mV</th>
+                <th class="text-secondary font-medium text-left">GH/s</th>
+                <th class="text-secondary font-medium text-left">Error</th>
+                <th class="text-secondary font-medium text-left">Valid GH/s</th>
+                <th class="text-secondary font-medium text-left">Power</th>
+                <th class="text-secondary font-medium text-left">J/TH</th>
+                <th class="text-secondary font-medium text-left">ASIC</th>
+                <th class="text-secondary font-medium text-left">VR</th>
+                <th class="text-secondary font-medium text-left"></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of status.results; track $index) {
+                <tr [class.text-primary]="r.applied">
+                  <td>{{ r.frequency }}</td>
+                  <td>{{ r.voltage }}</td>
+                  @if (r.ok) {
+                    <td>{{ r.hashrate | number: '1.0-0' }}</td>
+                    <td>{{ r.errorPercentage | number: '1.1-1' }}%</td>
+                    <td>{{ r.validHashrate | number: '1.0-0' }}</td>
+                    <td>{{ r.power | number: '1.1-1' }} W</td>
+                    <td>{{ r.joulesPerTh | number: '1.1-1' }}</td>
+                    <td>{{ r.temp | number: '1.0-0' }} °C</td>
+                    <td>{{ r.vrTemp | number: '1.0-0' }} °C</td>
+                  } @else {
+                    <td colspan="7" class="text-secondary">not measured</td>
+                  }
+                  <td class="text-secondary text-sm">
+                    @if (r.applied) { <i class="pi pi-check"></i> applied }
+                    {{ r.note }}
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+  }
+
+  <p class="text-secondary text-sm mt-5">
+    "Valid GH/s" is an estimate: hashrate minus the share of work the chip got wrong.
+    The firmware's own overheat protection stays active underneath the autotune.
+  </p>
+</div>

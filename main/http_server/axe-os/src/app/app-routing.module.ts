@@ -9,6 +9,7 @@ import { SettingsComponent } from './components/settings/settings.component';
 import { NetworkComponent } from './components/network/network.component';
 import { SwarmComponent } from './components/swarm/swarm.component';
 import { ScoreboardComponent } from './components/scoreboard/scoreboard.component';
+import { AutotuneComponent } from './components/autotune/autotune.component';
 import { DesignComponent } from './components/design/design.component';
 import { PoolComponent } from './components/pool/pool.component';
 import { AppLayoutComponent } from './layout/app.layout.component';
@@ -72,6 +73,11 @@ const routes: Routes = [
         path: 'scoreboard',
         component: ScoreboardComponent,
         title: `${TITLE_PREFIX} Scoreboard`,
+      },
+      {
+        path: 'autotune',
+        component: AutotuneComponent,
+        title: `${TITLE_PREFIX} Autotune`,
       },
       {
         path: 'design',
