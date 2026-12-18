@@ -391,7 +391,7 @@ static void run(void)
 static struct {
     int ticks;
     int samples;
-    double temp, vr, power, err;
+    double temp, vr, power, err, fan;
     int cool_evals;
     int high_err_evals;
     uint16_t last_freq, last_mv;   // what keep-tuned last saw or set
@@ -401,7 +401,7 @@ static struct {
 static void kt_reset_window(void)
 {
     kt.ticks = kt.samples = 0;
-    kt.temp = kt.vr = kt.power = kt.err = 0;
+    kt.temp = kt.vr = kt.power = kt.err = kt.fan = 0;
 }
 
 static void kt_set(uint16_t freq, uint16_t mv, const char * why)
@@ -440,10 +440,12 @@ static void keep_tuned_tick(void)
     kt.vr += pm->vr_temp;
     kt.power += pm->power;
     kt.err += GLOBAL_STATE->SYSTEM_MODULE.error_percentage;
+    kt.fan += pm->fan_perc;
     kt.samples++;
     if (++kt.ticks * KT_TICK_S < KT_EVALUATE_S) return;
 
     float temp = kt.temp / kt.samples, vr = kt.vr / kt.samples, power = kt.power / kt.samples, err = kt.err / kt.samples;
+    float fan = kt.fan / kt.samples;
     kt_reset_window();
 
     float max_temp = lottup_config_get_float(KT_KEY_TEMP, 68);
@@ -458,11 +460,15 @@ static void keep_tuned_tick(void)
     options_range(asic->frequency_options, &freq_lo, &freq_hi);
     options_range(asic->voltage_options, &mv_lo, &mv_hi);
 
+    // The fan holds the ASIC near its target temperature, so temperature alone
+    // says little: it's only "hot" past the limit, or near it with the fan
+    // nearly flat out.
     char why[64];
-    if (temp > max_temp - 1 || vr > max_vr - 2 || power > max_power) {
+    bool hot = temp > max_temp || vr > max_vr - 2 || power > max_power || (temp > max_temp - 1 && fan > 95);
+    if (hot) {
         kt.cool_evals = 0;
         if (cur_freq - FREQUENCY_STEP_MHZ >= freq_lo) {
-            snprintf(why, sizeof(why), "Running hot (ASIC %.0f C, VR %.0f C, %.1f W)", temp, vr, power);
+            snprintf(why, sizeof(why), "Running hot (ASIC %.0f C, VR %.0f C, fan %.0f%%, %.1f W)", temp, vr, fan, power);
             kt_set(cur_freq - FREQUENCY_STEP_MHZ, cur_mv, why);
         }
         return;
@@ -479,7 +485,7 @@ static void keep_tuned_tick(void)
         kt.high_err_evals = 0;
     }
 
-    if (cur_freq < tuned_freq && temp < max_temp - 5 && vr < max_vr - 8) {
+    if (cur_freq < tuned_freq && temp < max_temp - 1 && vr < max_vr - 8 && fan < 80 && power < max_power - 1) {
         if (++kt.cool_evals >= KT_COOL_EVALS) {
             kt.cool_evals = 0;
             uint16_t f = cur_freq + FREQUENCY_STEP_MHZ;
