@@ -260,7 +260,7 @@ def main():
     orig_freq = int(round(d["frequency"]))
     orig_mv = int(d["coreVoltage"])
 
-    log(f"Bitaxe {asic.get('deviceModel')} ({asic.get('ASICModel')}) at {args.host} — AxeOS {d.get('version')}")
+    log(f"Bitaxe {asic.get('deviceModel')} ({asic.get('ASICModel')}) at {args.host}, AxeOS {d.get('version')}")
     log(f"Current: {orig_freq} MHz / {orig_mv} mV | {d.get('hashRate', 0):.0f} GH/s | error {d.get('errorPercentage', 0):.2f}% | "
         f"ASIC {d.get('temp')} °C | VR {d.get('vrTemp')} °C | {d.get('power', 0):.1f} W | fan {d.get('fanspeed', 0):.0f}%")
     log(f"Limits: ASIC ≤ {args.max_temp} °C, VR ≤ {args.max_vr_temp} °C, power ≤ {args.max_power} W, "
