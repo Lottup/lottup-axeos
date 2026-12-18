@@ -1,0 +1,14 @@
+# Local autotune results (machine-specific data)
+autotune/results/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Editors / OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
