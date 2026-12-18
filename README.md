@@ -6,14 +6,13 @@ It's built on top of [ESP-Miner](https://github.com/bitaxeorg/ESP-Miner), the op
 
 ## What's different
 
-Right now it's early days:
-
+* **Autotune, built in.** Open the Autotune page, pick max hashrate or max efficiency, set your limits and press start. The miner steps through frequency and voltage points on its own, measures each one and applies the best. No computer needed. On a Bitaxe Gamma it took the ASIC error rate from around 10% down to 2.5% and gave about 15% more useful hashrate.
 * **Lottup AxeOS branding** in the web interface and on the device screen at boot.
-* **An autotune tool** in [`autotune/`](autotune/) that finds the best frequency and voltage for your particular chip. On a Bitaxe Gamma it took the ASIC error rate from around 10% down to 2.5% and gave about 15% more useful hashrate.
+* **The original autotune script** is still in [`autotune/`](autotune/) if you'd rather run it from your computer, or against a Bitaxe on stock firmware.
 
 What's coming next:
 
-* The autotune built into the firmware itself, with its own page in the web interface, so it can keep tuning while your computer is off.
+* Automatic re-tuning when the room gets warmer or cooler.
 * A "lottery" page with your real odds of finding a block, and a history of your best shares.
 * Alerts for a big share, a found block, overheating or the miner going offline.
 
