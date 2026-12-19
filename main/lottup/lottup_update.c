@@ -82,9 +82,21 @@ static char * https_get(const char * url, int max, int * status_out)
     esp_http_client_set_header(client, "Accept", "application/vnd.github+json");
 
     char * buf = NULL;
-    if (esp_http_client_open(client, 0) == ESP_OK) {
+    bool opened = false;
+    // Release downloads redirect to GitHub's file servers; open/read doesn't
+    // follow redirects by itself (only perform() does), so do it here.
+    for (int hop = 0; hop < 5; hop++) {
+        if (esp_http_client_open(client, 0) != ESP_OK) break;
         esp_http_client_fetch_headers(client);
         *status_out = esp_http_client_get_status_code(client);
+        if (*status_out >= 300 && *status_out < 400 && esp_http_client_set_redirection(client) == ESP_OK) {
+            esp_http_client_close(client);
+            continue;
+        }
+        opened = true;
+        break;
+    }
+    if (opened) {
         buf = heap_caps_malloc(max + 1, MALLOC_CAP_SPIRAM);
         int len = 0;
         while (buf && len < max) {

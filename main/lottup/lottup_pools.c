@@ -34,7 +34,6 @@ static const struct { const char * host; uint16_t port; const char * fee; } KNOW
     { "public-pool.io",    3333, "0%" },
     { "solo.ckpool.org",   3333, "2%" },
     { "eusolo.ckpool.org", 3333, "2%" },
-    { "ussolo.ckpool.org", 3333, "2%" },
 };
 
 static GlobalState * GLOBAL_STATE;
