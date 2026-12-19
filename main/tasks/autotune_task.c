@@ -26,6 +26,11 @@ static const char * TAG = "autotune";
 #define SAMPLE_EVERY_S         5
 #define MIN_ERROR_IMPROVEMENT  0.5f // stop raising voltage below this gain
 #define MAX_RESULTS            48
+#define REFINE_STEP_MHZ        6    // the PLL rounds to the nearest reachable step
+#define REFINE_STEPS           3
+#define REFINE_STEP_MV         12
+#define CONFIRM_S              480  // longer measurement of the final point
+#define MAX_SAMPLES            (CONFIRM_S / SAMPLE_EVERY_S)
 
 // Keep-tuned settings (Lottup NVS namespace)
 #define KT_KEY_ON     "kt_on"
@@ -164,7 +169,7 @@ static const char * check_health(void)
     return NULL;
 }
 
-static step_outcome_t run_point(uint16_t freq, uint16_t mv, autotune_result_t * r)
+static step_outcome_t run_point(uint16_t freq, uint16_t mv, int measure_s, autotune_result_t * r)
 {
     memset(r, 0, sizeof(*r));
     r->freq = freq;
@@ -181,11 +186,12 @@ static step_outcome_t run_point(uint16_t freq, uint16_t mv, autotune_result_t * 
     snprintf(msg, sizeof(msg), "Testing %u MHz / %u mV", freq, mv);
     set_message(msg);
 
-    float hr_sum[MEASURE_S / SAMPLE_EVERY_S], err_sum[MEASURE_S / SAMPLE_EVERY_S], pw_sum[MEASURE_S / SAMPLE_EVERY_S];
+    float hr_sum[MAX_SAMPLES], err_sum[MAX_SAMPLES], pw_sum[MAX_SAMPLES];
+    if (measure_s > CONFIRM_S) measure_s = CONFIRM_S;
     int samples = 0;
 
     for (int phase = 0; phase < 2; phase++) {
-        int duration = phase == 0 ? SETTLE_S : MEASURE_S;
+        int duration = phase == 0 ? SETTLE_S : measure_s;
 
         xSemaphoreTake(lock, portMAX_DELAY);
         at.phase = phase == 0 ? "settling" : "measuring";
@@ -217,7 +223,7 @@ static step_outcome_t run_point(uint16_t freq, uint16_t mv, autotune_result_t * 
                 PowerManagementModule * pm = &GLOBAL_STATE->POWER_MANAGEMENT_MODULE;
                 r->temp = fmaxf(r->temp, fmaxf(pm->chip_temp_avg, pm->chip_temp2_avg));
                 r->vr_temp = fmaxf(r->vr_temp, pm->vr_temp);
-                if (s % SAMPLE_EVERY_S == 0 && samples < MEASURE_S / SAMPLE_EVERY_S) {
+                if (s % SAMPLE_EVERY_S == 0 && samples < MAX_SAMPLES) {
                     hr_sum[samples] = GLOBAL_STATE->SYSTEM_MODULE.current_hashrate;
                     err_sum[samples] = GLOBAL_STATE->SYSTEM_MODULE.error_percentage;
                     pw_sum[samples] = pm->power;
@@ -273,6 +279,43 @@ static void finish(autotune_state_t state, const char * msg, bool restore)
     ESP_LOGI(TAG, "%s", msg);
 }
 
+// Runs one extra point (refine or confirm) and records it. Returns false if the
+// run has ended (stopped or aborted); *out gets the result index or -1.
+static bool extra_point(uint16_t freq, uint16_t mv, int measure_s, const char * label, int * out, step_outcome_t * outcome)
+{
+    *out = -1;
+    autotune_result_t * r = add_result();
+    if (!r) {
+        *outcome = STEP_LIMIT;
+        return true;
+    }
+    *outcome = run_point(freq, mv, measure_s, r);
+    if (!r->note[0] && label) strlcpy(r->note, label, sizeof(r->note));
+    xSemaphoreTake(lock, portMAX_DELAY);
+    at.result_count++;
+    xSemaphoreGive(lock);
+    *out = at.result_count - 1;
+
+    if (*outcome == STEP_STOP) {
+        finish(STATE_STOPPED, "Stopped. Original settings restored.", true);
+        return false;
+    }
+    if (*outcome == STEP_ABORT) {
+        char msg[96];
+        snprintf(msg, sizeof(msg), "Aborted: %s", r->note);
+        bool restore = strcmp(r->note, "mining was paused") == 0 || strcmp(r->note, "no samples") == 0;
+        finish(STATE_ABORTED, msg, restore);
+        return false;
+    }
+    return true;
+}
+
+static bool better(const autotune_result_t * a, const autotune_result_t * b)
+{
+    return at.params.profile == AUTOTUNE_PROFILE_EFFICIENCY ? joules_per_th(a) < joules_per_th(b)
+                                                           : valid_hashrate(a) > valid_hashrate(b);
+}
+
 static void run(void)
 {
     const AsicConfig * asic = &GLOBAL_STATE->DEVICE_CONFIG.family.asic;
@@ -301,7 +344,7 @@ static void run(void)
                 break;
             }
 
-            step_outcome_t outcome = run_point(freq, mv, r);
+            step_outcome_t outcome = run_point(freq, mv, MEASURE_S, r);
 
             xSemaphoreTake(lock, portMAX_DELAY);
             at.result_count++;
@@ -347,18 +390,51 @@ static void run(void)
     for (int i = 0; i < at.result_count; i++) {
         const autotune_result_t * r = &at.results[i];
         if (!r->ok) continue;
-        if (best < 0) {
-            best = i;
-        } else if (at.params.profile == AUTOTUNE_PROFILE_EFFICIENCY) {
-            if (joules_per_th(r) < joules_per_th(&at.results[best])) best = i;
-        } else {
-            if (valid_hashrate(r) > valid_hashrate(&at.results[best])) best = i;
-        }
+        if (best < 0 || better(r, &at.results[best])) best = i;
     }
 
     if (best < 0) {
         finish(STATE_DONE, "No usable point found. Original settings restored.", true);
         return;
+    }
+    int coarse_best = best;
+
+    // Refine: small steps around the best point.
+    step_outcome_t outcome;
+    int idx;
+    // (Refining stops by itself at the first limit or error.)
+    {
+        if (at.params.profile == AUTOTUNE_PROFILE_EFFICIENCY) {
+            // A little less voltage at the same frequency
+            for (int i = 1; i <= 2; i++) {
+                uint16_t v = at.results[best].mv - REFINE_STEP_MV;
+                if (v < mv_lo) break;
+                if (!extra_point(at.results[best].freq, v, MEASURE_S, "fine tuning", &idx, &outcome)) return;
+                if (outcome != STEP_OK || at.results[idx].error_pct > at.params.error_target) break;
+                if (better(&at.results[idx], &at.results[best])) best = idx; else break;
+            }
+        } else {
+            // A little more frequency at the same voltage
+            for (int i = 1; i <= REFINE_STEPS; i++) {
+                uint16_t f = at.results[best].freq + REFINE_STEP_MHZ;
+                if (f > freq_hi) break;
+                if (!extra_point(f, at.results[best].mv, MEASURE_S, "fine tuning", &idx, &outcome)) return;
+                if (outcome != STEP_OK || at.results[idx].error_pct > at.params.error_target) break;
+                if (better(&at.results[idx], &at.results[best])) best = idx; else break;
+            }
+        }
+    }
+
+    // Confirm the winner with a longer measurement before settling on it.
+    set_message("Confirming the best point with a longer measurement");
+    if (!extra_point(at.results[best].freq, at.results[best].mv, CONFIRM_S, "confirmation", &idx, &outcome)) return;
+    bool confirmed = outcome == STEP_OK && at.results[idx].ok
+                  && at.results[idx].error_pct <= fmaxf(at.params.error_target * 1.5f, at.results[best].error_pct + 1.0f);
+    if (confirmed) {
+        best = idx;
+    } else {
+        strlcpy(at.results[idx].note, "not confirmed", sizeof(at.results[idx].note));
+        best = coarse_best;
     }
 
     const autotune_result_t * b = &at.results[best];
