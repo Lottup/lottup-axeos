@@ -24,10 +24,11 @@ What's planned for Lottup AxeOS. Ticked items are done and tested on a real Bita
 6. [x] Update the README and changelog for everything above
 
 ## Later
-- [ ] Quiet mode: a fan speed cap, with the frequency lowered to stay within temperature
-- [ ] Lottup page on the miner's own screen: best share, yearly odds, autotune state
-- [ ] Finer autotune: 6.25 MHz steps, longer final measurement, quick re-tune from the last best point
-- [ ] Network context: block reward in euros, next difficulty change, recent solo blocks
-- [ ] Home Assistant integration over MQTT
-- [ ] Bring in ESP-Miner v2.16
+- [x] Quiet mode: a fan speed cap, with the frequency lowered to stay within temperature
+- [x] Lottup page on the miner's own screen: best share, yearly odds, autotune state
+- [x] Finer autotune: about 6 MHz steps around the best point and a longer final measurement
+- [ ] Quick re-tune that starts from the last best point instead of from scratch
+- [x] Network context: block value in your currency, next difficulty change
+- [x] Home Assistant integration (REST, documented in doc/home-assistant.md; MQTT left out to save memory)
+- [ ] Bring in ESP-Miner v2.16 (waiting for the stable release)
 - [ ] Multi-miner dashboard, if more Bitaxes join

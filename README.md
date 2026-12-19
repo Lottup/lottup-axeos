@@ -9,6 +9,7 @@ It's built on top of [ESP-Miner](https://github.com/bitaxeorg/ESP-Miner), the op
 **Get more out of your chip**
 * **Autotune, built in.** Pick max hashrate or max efficiency, set your limits and press start. The miner steps through frequency and voltage points on its own, measures each one and applies the best. No computer needed. On a Bitaxe Gamma it took the ASIC error rate from around 10% down to under 1% and gave about 27% more useful hashrate than stock.
 * **Keep tuned.** Between runs, the miner makes small corrections on its own as the room warms up or cools down, and never goes past the point the autotune found.
+* **Quiet mode.** Cap the fan all the time or just at night; the frequency comes down a little if needed and goes back up afterwards.
 * **Tariff schedule.** On a time-of-use tariff, run one setting during the cheap hours and another the rest of the day.
 
 **Know what's going on**
@@ -17,6 +18,9 @@ It's built on top of [ESP-Miner](https://github.com/bitaxeorg/ESP-Miner), the op
 * **Electricity cost.** Enter what you pay per kWh (with a cheaper rate for off-peak hours if you have one) and see the cost per day, month and year.
 * **Alerts on your phone** through [ntfy](https://ntfy.sh) or Telegram: a found block, a new best share, a share above your own threshold, overheating, losing the pool, changed payout settings, and autotune news. Plus a daily summary with the last 24 hours at a glance.
 * **Hashrate watchdog.** If the hashrate stays well below what it should be, or the pool stops accepting shares, you get told and mining can restart on its own.
+* **Network context.** The Bitcoin price, what a block is worth and the next difficulty change, on the Lottery page (optional, loaded from mempool.space).
+* **On the miner's screen.** A Lottup page with your best share, the odds for the year and what the autotune is doing.
+* **Home Assistant.** Ready-to-paste sensors, controls and automations in [doc/home-assistant.md](doc/home-assistant.md).
 
 **Stay safe**
 * **Payout lock.** An optional password protects your pools and payout address, firmware updates and these settings. Forgot it? Hold the BOOT button on the miner.
@@ -77,6 +81,7 @@ The original ESP-Miner documentation, including Docker builds and bitaxetool, li
 | `main/tasks/autotune_task.c` | The on-device autotune and Keep tuned |
 | `main/http_server/axe-os/` | The web interface (Angular) |
 | `autotune/` | The autotune tool that runs on your computer |
+| `doc/home-assistant.md` | Using Lottup AxeOS from Home Assistant |
 | `doc/ESP-Miner.md` | The original ESP-Miner readme |
 
 ## A word of honesty
