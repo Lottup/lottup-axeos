@@ -7,6 +7,8 @@
 #include "lvgl__lvgl/src/misc/cache/instance/lv_image_cache.h"
 #include "esp_lvgl_port.h"
 #include "global_state.h"
+#include "autotune_task.h"
+#include <math.h>
 #include "screen.h"
 #include "nvs_config.h"
 #include "display.h"
@@ -26,6 +28,7 @@ typedef enum {
     SCR_STATS,
     SCR_MINING,
     SCR_WIFI,
+    SCR_LOTTUP,
     MAX_SCREENS,
 } screen_t;
 
@@ -101,6 +104,11 @@ static lv_obj_t *stats_logo_label;
 static lv_obj_t *wifi_rssi_value_label;
 static lv_obj_t *wifi_signal_strength_label;
 static lv_obj_t *wifi_uptime_label;
+
+// Lottup AxeOS screen
+static lv_obj_t *lottup_best_label;
+static lv_obj_t *lottup_odds_label;
+static lv_obj_t *lottup_tune_label;
 
 static lv_obj_t *notification_label;
 static lv_obj_t *identify_image;
@@ -533,6 +541,53 @@ static lv_obj_t * create_scr_wifi() {
     return scr;
 }
 
+// Lottup AxeOS: best share, yearly odds and what the autotune is doing.
+static lv_obj_t * create_scr_lottup() {
+    lv_obj_t * scr = create_flex_screen(4);
+
+    lv_obj_t * title = lv_label_create(scr);
+    lv_label_set_text(title, "Lottup AxeOS");
+
+    lottup_best_label = lv_label_create(scr);
+    lv_label_set_text(lottup_best_label, "Best: --");
+
+    lottup_odds_label = lv_label_create(scr);
+    lv_label_set_text(lottup_odds_label, "Odds/yr: --");
+
+    lottup_tune_label = lv_label_create(scr);
+    lv_label_set_text(lottup_tune_label, "--");
+
+    return scr;
+}
+
+static void update_lottup_screen(void)
+{
+    if (!lottup_best_label) return;
+    SystemModule * module = &GLOBAL_STATE->SYSTEM_MODULE;
+
+    lv_label_set_text_fmt(lottup_best_label, "Best: %s", module->best_diff_string);
+
+    double hashrate = module->hashrate_1h > 0 ? module->hashrate_1h : module->current_hashrate;  // GH/s
+    double hashes_per_block = (double) GLOBAL_STATE->network_nonce_diff * 4294967296.0;
+    if (hashrate > 0 && hashes_per_block > 0) {
+        double expected_s = hashes_per_block / (hashrate * 1e9);
+        double p = -expm1(-365.25 * 86400.0 / expected_s);
+        double n = p > 0 ? 1.0 / p : 0;
+        if (n >= 1e6) lv_label_set_text_fmt(lottup_odds_label, "Odds/yr: 1:%.1fM", n / 1e6);
+        else if (n >= 1e3) lv_label_set_text_fmt(lottup_odds_label, "Odds/yr: 1:%.1fk", n / 1e3);
+        else if (n > 0) lv_label_set_text_fmt(lottup_odds_label, "Odds/yr: 1:%.0f", n);
+    } else {
+        lv_label_set_text(lottup_odds_label, "Odds/yr: --");
+    }
+
+    if (AUTOTUNE_is_running()) {
+        lv_label_set_text(lottup_tune_label, "Autotune running");
+    } else {
+        PowerManagementModule * pm = &GLOBAL_STATE->POWER_MANAGEMENT_MODULE;
+        lv_label_set_text_fmt(lottup_tune_label, "%.0f MHz %.2f V", pm->frequency_value, pm->core_voltage / 1000.0f);
+    }
+}
+
 static void scr_create_overlay()
 {
     identify_image = lv_img_create(lv_layer_top());
@@ -929,6 +984,12 @@ void screen_button_press()
 
 static void uptime_update_cb(lv_timer_t * timer)
 {
+    static int lottup_ticks;
+    if (++lottup_ticks >= 5) {   // every few seconds is plenty
+        lottup_ticks = 0;
+        update_lottup_screen();
+    }
+
     if (wifi_uptime_label) {
         uint32_t uptime_seconds = (esp_timer_get_time() - GLOBAL_STATE->SYSTEM_MODULE.start_time_us) / 1000000;
 
@@ -980,6 +1041,7 @@ esp_err_t screen_start(GlobalState * global_state)
             screens[SCR_STATS] = create_scr_stats();
             screens[SCR_MINING] = create_scr_mining();
             screens[SCR_WIFI] = create_scr_wifi();
+            screens[SCR_LOTTUP] = create_scr_lottup();
 
             scr_create_overlay();
 
