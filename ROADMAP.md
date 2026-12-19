@@ -19,9 +19,9 @@ What's planned for Lottup AxeOS. Ticked items are done and tested on a real Bita
 1. [x] **Hashrate watchdog**: alert, and optionally restart mining, when the hashrate stays below about 70% of what's expected for 10 minutes
 2. [x] **Electricity cost**: price per kWh (cheap and peak), cost per day, month and year on the History and Lottery pages
 3. [x] **Daily summary alert**: best share of the day, average hashrate, uptime, kWh and cost
-4. [ ] **Settings backup**: export and import pools, Wi-Fi, tuning, alerts and schedule as a file
-5. [ ] **Update from GitHub**: a "Check for updates" button that finds and installs the latest Lottup AxeOS release
-6. [ ] Update the README and changelog for everything above
+4. [x] **Settings backup**: export and import pools, Wi-Fi, tuning, alerts and schedule as a file
+5. [x] **Update from GitHub**: a "Check for updates" button that finds and installs the latest Lottup AxeOS release
+6. [x] Update the README and changelog for everything above
 
 ## Later
 - [ ] Quiet mode: a fan speed cap, with the frequency lowered to stay within temperature

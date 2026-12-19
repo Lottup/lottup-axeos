@@ -4,10 +4,25 @@ Every Lottup AxeOS release is listed here, newest first. Versions follow the ESP
 
 Downloads are on the [releases page](https://github.com/Lottup/lottup-axeos/releases).
 
-## Unreleased
+## Unreleased (v2.15.4-lottup.3)
 
-* **Autotune survives a restart.** If the miner restarts in the middle of an autotune run (a power cut, an update), it now boots back on your original settings instead of the point that was being tested, and the Autotune page tells you what happened.
-* Removed the Whitepaper link from the menu, along with the PDF it opened. The firmware is about 180 KB smaller.
+A big one. New pages: **Lottery**, **History** and **Lottup settings**.
+
+* **Lottery page.** Real odds of finding a block per day, week, month, year and ten years, the average time to a block, the current reward, your best shares and how close they came.
+* **History page.** 15 minute averages of hashrate, ASIC and regulator temperature, power, fan and ASIC errors, kept for 30 days on flash so they survive restarts and updates.
+* **Electricity cost.** Normal and cheap-hours prices per kWh. The Lottery page shows the cost per day, month and year, and what finding a block would cost on average; the History page shows what each period actually cost.
+* **Alerts** through ntfy and Telegram: block found, new best share, a share above your threshold, overheating, pool unreachable and back, pool or payout settings changed, autotune finished or adjusted.
+* **Daily summary** at a time you choose: average hashrate, time mining, shares, best share, energy, cost and the odds for the year.
+* **Hashrate watchdog.** Alerts, and optionally restarts mining, when the hashrate stays below a share of what's expected or the pool stops accepting shares. At most three restarts in six hours. Includes a test button.
+* **Keep tuned.** Small automatic corrections between autotune runs: a step down when it runs hot, a little more voltage when ASIC errors creep up, and back up when there's room again. Judges heat by fan headroom, since the fan holds the temperature steady.
+* **Tariff schedule.** One frequency and voltage for cheap hours, another for the rest of the day, with a time zone setting (Portugal by default).
+* **Payout lock.** Optional password for pool and payout settings, firmware updates and the Lottup settings. A long press on the BOOT button opens it for 10 minutes. Five wrong tries block unlocking for a minute.
+* **Backup and restore.** One file with all settings, including pools and alert settings. Wi-Fi is never touched on restore.
+* **Updates from the miner.** "Check for updates" on the Update page finds the latest Lottup AxeOS release on GitHub and installs it, after checking the download against its published SHA-256.
+* **Automatic rollback.** Three crashes in a row shortly after boot switch the miner back to the previous firmware.
+* **Autotune survives a restart.** If the miner restarts in the middle of a run, it boots back on your original settings and the Autotune page tells you what happened.
+* Removed the Whitepaper link and its PDF. The firmware is about 180 KB smaller.
+* New API under `/api/lottup/`: `settings`, `history`, `backup`, `unlock`, `lock`, `password`, `alerts/test`, `summary/test`, `watchdog/test`, `update/check`, `update/install`, `update/status`. `POST /api/autotune` also takes `{"action":"keepTuned","enabled":true}`.
 
 ## v2.15.4-lottup.2 (2026-12-18)
 

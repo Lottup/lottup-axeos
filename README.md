@@ -6,15 +6,25 @@ It's built on top of [ESP-Miner](https://github.com/bitaxeorg/ESP-Miner), the op
 
 ## What's different
 
-* **Autotune, built in.** Open the Autotune page, pick max hashrate or max efficiency, set your limits and press start. The miner steps through frequency and voltage points on its own, measures each one and applies the best. No computer needed. On a Bitaxe Gamma it took the ASIC error rate from around 10% down to 2.5% and gave about 15% more useful hashrate.
-* **Lottup AxeOS branding** in the web interface and on the device screen at boot.
-* **The original autotune script** is still in [`autotune/`](autotune/) if you'd rather run it from your computer, or against a Bitaxe on stock firmware.
+**Get more out of your chip**
+* **Autotune, built in.** Pick max hashrate or max efficiency, set your limits and press start. The miner steps through frequency and voltage points on its own, measures each one and applies the best. No computer needed. On a Bitaxe Gamma it took the ASIC error rate from around 10% down to under 1% and gave about 27% more useful hashrate than stock.
+* **Keep tuned.** Between runs, the miner makes small corrections on its own as the room warms up or cools down, and never goes past the point the autotune found.
+* **Tariff schedule.** On a time-of-use tariff, run one setting during the cheap hours and another the rest of the day.
 
-What's coming next:
+**Know what's going on**
+* **Lottery page.** Your real odds of finding a block per day, month and year, how close your best shares came, and what a block would pay.
+* **History.** 15 minute averages of hashrate, temperature, power and errors, kept for 30 days and surviving restarts.
+* **Electricity cost.** Enter what you pay per kWh (with a cheaper rate for off-peak hours if you have one) and see the cost per day, month and year.
+* **Alerts on your phone** through [ntfy](https://ntfy.sh) or Telegram: a found block, a new best share, a share above your own threshold, overheating, losing the pool, changed payout settings, and autotune news. Plus a daily summary with the last 24 hours at a glance.
+* **Hashrate watchdog.** If the hashrate stays well below what it should be, or the pool stops accepting shares, you get told and mining can restart on its own.
 
-* Automatic re-tuning when the room gets warmer or cooler.
-* A "lottery" page with your real odds of finding a block, and a history of your best shares.
-* Alerts for a big share, a found block, overheating or the miner going offline.
+**Stay safe**
+* **Payout lock.** An optional password protects your pools and payout address, firmware updates and these settings. Forgot it? Hold the BOOT button on the miner.
+* **Automatic rollback.** If a new firmware keeps crashing right after boot, the miner goes back to the previous one by itself.
+* **Backup and restore** of all your settings in one file.
+* **Updates from the miner.** Check for a new Lottup AxeOS and install it from the Update page. Every download is checked against its published checksum before the miner boots it.
+
+The original autotune script is still in [`autotune/`](autotune/) if you'd rather run it from your computer, or against a Bitaxe on stock firmware.
 
 ## Installing
 
@@ -24,7 +34,7 @@ You don't need any cables. If your Bitaxe already runs AxeOS, you can update it 
 2. Open your Bitaxe in the browser and go to **Update**.
 3. Upload the file under **Firmware** and wait for the device to restart.
 
-Your Wi-Fi, pools and tuning settings stay as they were.
+Your Wi-Fi, pools and tuning settings stay as they were. Once you're on Lottup AxeOS 3 or later, future updates can be installed straight from the **Update** page.
 
 So far it has been tested on a **Bitaxe Gamma (601, BM1370)**. Other ESP32-S3 based Bitaxes running AxeOS 2.15 should work too, but I haven't tried them yet. If you do, please open an issue and tell me how it went.
 
@@ -63,13 +73,15 @@ The original ESP-Miner documentation, including Docker builds and bitaxetool, li
 | Path | What it is |
 |---|---|
 | `main/`, `components/` | The firmware, from ESP-Miner |
+| `main/lottup/` | Everything Lottup adds to the firmware: alerts, history, watchdog, schedule, lock, backup, updates |
+| `main/tasks/autotune_task.c` | The on-device autotune and Keep tuned |
 | `main/http_server/axe-os/` | The web interface (Angular) |
 | `autotune/` | The autotune tool that runs on your computer |
 | `doc/ESP-Miner.md` | The original ESP-Miner readme |
 
 ## A word of honesty
 
-No firmware can make the ASIC hash faster than the hardware allows. Tuning gets you a bit more out of your chip, but solo mining with a single Bitaxe is still a lottery with very long odds. Lottup AxeOS just tries to make sure you're holding as many tickets as your miner can give you, at a sensible power cost.
+No firmware can make the ASIC hash faster than the hardware allows. Tuning gets you a bit more out of your chip, but solo mining with a single Bitaxe is still a lottery with very long odds: at about 1.2 TH/s that's roughly a 1 in 15,000 chance per year at today's network difficulty. Lottup AxeOS just tries to make sure you're holding as many tickets as your miner can give you, at a sensible power cost.
 
 Running at higher voltage or frequency means more heat and more wear. Use it at your own risk.
 
