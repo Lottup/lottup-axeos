@@ -277,6 +277,44 @@
       </div>
     }
 
+    <!-- Screen at night -->
+    <div class="card mt-4">
+      <h2>Screen at night</h2>
+      <p class="text-secondary mt-2">
+        Turns the miner's small screen off during the hours you choose. It's an OLED, and a screen that's always lit
+        slowly wears in. Mining carries on as usual, and a press on the BOOT button still shows it for a few seconds.
+      </p>
+      <div class="flex flex-col gap-3 mt-4">
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="flex items-start gap-2 leading-snug"><input class="shrink-0 mt-1" type="checkbox" [(ngModel)]="screenNightOff" /> Screen off from</label>
+          <input class="input-text w-32" type="time" [(ngModel)]="screenStart" /> to
+          <input class="input-text w-32" type="time" [(ngModel)]="screenEnd" />
+        </div>
+        @if (settings.screen?.offNow) {
+          <p class="text-secondary text-sm flex items-center gap-2"><span class="lt-led info"></span> The screen is off right now.</p>
+        }
+        <div><button class="btn" [disabled]="busy" (click)="save()">Save</button></div>
+      </div>
+    </div>
+
+    <!-- Bitcoin network -->
+    @if (network) {
+      <div class="card mt-4">
+        <h2>Bitcoin network</h2>
+        <p class="text-secondary mt-2">
+          Every 20 minutes the miner asks <span class="font-medium">mempool.space</span> about the latest blocks and the next
+          difficulty change. That's what powers the network calendar and the last solo win on the Lottery page.
+        </p>
+        <div class="flex flex-col gap-3 mt-4">
+          <label class="flex items-start gap-2 leading-snug"><input class="shrink-0 mt-1" type="checkbox" [(ngModel)]="network.enabled" /> Follow the Bitcoin network</label>
+          <label class="flex items-start gap-2 leading-snug"><input class="shrink-0 mt-1" type="checkbox" [(ngModel)]="network.soloAlerts" [disabled]="!network.enabled" /> Alert me when a solo miner finds a block</label>
+          <label class="flex items-start gap-2 leading-snug"><input class="shrink-0 mt-1" type="checkbox" [(ngModel)]="network.dateAlerts" [disabled]="!network.enabled" /> Alert me before and after each difficulty change, and as the halving gets close</label>
+          <label class="flex items-start gap-2 leading-snug"><input class="shrink-0 mt-1" type="checkbox" [(ngModel)]="achievementAlerts" /> Alert me when I unlock an achievement</label>
+          <div><button class="btn" [disabled]="busy" (click)="save()">Save</button></div>
+        </div>
+      </div>
+    }
+
     <!-- Backup -->
     <div class="card mt-4">
       <h2>Backup</h2>

@@ -38,6 +38,27 @@ const NETWORK_INFO_KEY = 'LOTTUP_NETWORK_INFO';
 const SEEN_CLOSEST_KEY = 'LOTTUP_SEEN_CLOSEST';
 const MEMPOOL = 'https://mempool.space/api/v1';
 
+/** Bitcoin network as the miner sees it (GET /api/lottup/network). */
+interface INetwatch {
+  enabled: boolean;
+  known: boolean;
+  error?: string;
+  height?: number;
+  difficulty?: { expectedChange: number; previousChange: number; remainingBlocks: number; retargetHeight: number; retargetTime: number };
+  halving?: { height: number; blocksLeft: number; estimatedTime: number; subsidyAfter: number };
+  lastSoloWin?: { height: number; pool: string; time: number; reward: number };
+}
+
+interface IAchievement {
+  id: string;
+  title: string;
+  description: string;
+  kind: 'best' | 'near' | 'uptime' | 'hashes' | 'flag';
+  target: number;
+  value: number;
+  unlocked: number;   // unix time, 0 = not yet
+}
+
 interface IScoreboardEntry {
   difficulty: number;
   ntime: number;
@@ -60,6 +81,8 @@ export class LotteryComponent implements OnDestroy {
   public networkInfo = false;
   public prices?: IPrices;
   public adjustment?: IDifficultyAdjustment;
+  public net?: INetwatch;
+  public achievements: IAchievement[] = [];
 
   private destroy$ = new Subject<void>();
   private network$ = new Subject<void>();
@@ -75,6 +98,17 @@ export class LotteryComponent implements OnDestroy {
     });
     try { this.networkInfo = localStorage.getItem(NETWORK_INFO_KEY) === 'on'; } catch { }
     if (this.networkInfo) this.startNetworkInfo();
+
+    timer(0, 60000).pipe(
+      switchMap(() => forkJoin({
+        net: this.http.get<INetwatch>('/api/lottup/network').pipe(catchError(() => of(undefined))),
+        achievements: this.http.get<IAchievement[]>('/api/lottup/achievements').pipe(catchError(() => of([] as IAchievement[]))),
+      })),
+      takeUntil(this.destroy$)
+    ).subscribe(({ net, achievements }) => {
+      this.net = net;
+      this.achievements = achievements || [];
+    });
 
     timer(0, 10000).pipe(
       switchMap(() => forkJoin({
@@ -292,6 +326,53 @@ export class LotteryComponent implements OnDestroy {
     const e = this.expectedSeconds * (1 + this.adjustment.difficultyChange / 100);
     const p = -Math.expm1(-365.25 * 86400 / e);
     return p > 0 ? this.bigNumber(1 / p) : '';
+  }
+
+  /** "1 in N" odds for a year with the network difficulty scaled by `factor`. */
+  oneInYearAt(factor: number): string {
+    if (!isFinite(this.expectedSeconds)) return '';
+    const p = -Math.expm1(-365.25 * 86400 / (this.expectedSeconds * factor));
+    return p > 0 ? this.bigNumber(1 / p) : '';
+  }
+
+  get unlockedCount(): number {
+    return this.achievements.filter(a => a.unlocked).length;
+  }
+
+  /** 0..1 towards an achievement (log scale for the big numbers). */
+  progress(a: IAchievement): number {
+    if (a.unlocked) return 1;
+    const v = a.value;
+    let p = 0;
+    if (a.kind === 'best' || a.kind === 'hashes') p = v > 1 ? Math.log10(v) / Math.log10(a.target) : 0;
+    else if (a.kind === 'near') p = v > 1 ? Math.log10(a.target) / Math.log10(v) : 0;
+    else if (a.kind === 'uptime') p = v / a.target;
+    return Math.max(0, Math.min(1, p));
+  }
+
+  progressText(a: IAchievement): string {
+    switch (a.kind) {
+      case 'best': return `${this.shortDiff(a.value)} of ${this.shortDiff(a.target)}`;
+      case 'near': return a.value > 0 ? `Closest so far: 1/${this.bigNumber(a.value)}` : 'No near miss yet';
+      case 'uptime': return `${this.duration(a.value)} of ${this.duration(a.target)}`;
+      case 'hashes': return `${this.shortDiff(a.value)} of ${this.shortDiff(a.target)}`;
+      default: return '';
+    }
+  }
+
+  icon(a: IAchievement): string {
+    const byId: Record<string, string> = { tuned: 'pi-sliders-h', block: 'pi-trophy' };
+    const byKind: Record<string, string> = { best: 'pi-star', near: 'pi-bolt', uptime: 'pi-clock', hashes: 'pi-microchip' };
+    return byId[a.id] ?? byKind[a.kind] ?? 'pi-star';
+  }
+
+  /** 915 M, 1 G, 1.2 E: the suffixes AxeOS uses for difficulty. */
+  shortDiff(n: number): string {
+    const units = ['', ' k', ' M', ' G', ' T', ' P', ' E', ' Z'];
+    let i = 0;
+    while (n >= 1000 && i < units.length - 1) { n /= 1000; i++; }
+    const digits = n >= 100 || i === 0 ? 0 : n >= 10 ? 1 : 2;
+    return `${Number(n.toFixed(digits))}${units[i]}`;
   }
 
   bigNumber(n: number): string {

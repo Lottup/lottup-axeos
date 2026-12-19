@@ -16,6 +16,13 @@ interface ICheck {
   error?: string;
 }
 
+interface IAutoUpdates {
+  autoCheck: boolean;
+  autoInstall: boolean;
+  installTime: number;
+  pending?: string;
+}
+
 interface IStatus {
   state: 'idle' | 'downloading' | 'verifying' | 'done' | 'error';
   progress: number;
@@ -31,11 +38,39 @@ export class LottupUpdateComponent implements OnDestroy {
   public check?: ICheck;
   public status?: IStatus;
   public checking = false;
+  public auto?: IAutoUpdates;
+  public installTime = '04:00';
+  public savingAuto = false;
 
   private poll?: Subscription;
   private destroy$ = new Subject<void>();
 
-  constructor(private http: HttpClient, private toastr: ToastrService) {}
+  constructor(private http: HttpClient, private toastr: ToastrService) {
+    this.http.get<{ updates?: IAutoUpdates }>('/api/lottup/settings').subscribe({
+      next: s => { if (s.updates) this.setAuto(s.updates); },
+      error: () => {},
+    });
+  }
+
+  private setAuto(u: IAutoUpdates) {
+    this.auto = { ...u };
+    this.installTime = `${String(Math.floor(u.installTime / 60)).padStart(2, '0')}:${String(u.installTime % 60).padStart(2, '0')}`;
+  }
+
+  saveAuto() {
+    if (!this.auto) return;
+    const [h, m] = (this.installTime || '04:00').split(':').map(Number);
+    this.savingAuto = true;
+    this.http.post<{ updates?: IAutoUpdates }>('/api/lottup/settings', {
+      updates: { autoCheck: this.auto.autoCheck, autoInstall: this.auto.autoCheck && this.auto.autoInstall, installTime: (h || 0) * 60 + (m || 0) },
+    }).subscribe({
+      next: s => { this.savingAuto = false; if (s.updates) this.setAuto(s.updates); this.toastr.success('Saved'); },
+      error: (err: HttpErrorResponse) => {
+        this.savingAuto = false;
+        this.toastr.error(typeof err.error === 'string' && err.error ? err.error : 'Could not save');
+      },
+    });
+  }
 
   get installing(): boolean {
     return this.status?.state === 'downloading' || this.status?.state === 'verifying' || this.status?.state === 'done';

@@ -16,7 +16,11 @@
 #include "psa/crypto.h"
 #include "freertos/task.h"
 
+#include "autotune_task.h"
+#include "lottup_alerts.h"
+#include "lottup_config.h"
 #include "lottup_update.h"
+#include <time.h>
 
 static const char * TAG = "lottup_update";
 
@@ -353,4 +357,94 @@ cJSON * lottup_update_status(void)
     cJSON_AddNumberToObject(out, "progress", up.progress);
     cJSON_AddStringToObject(out, "message", up.message);
     return out;
+}
+
+// ---------------------------------------------------------------------------
+// Automatic updates
+// ---------------------------------------------------------------------------
+
+#define KEY_AUTO_CHECK   "au_chk"
+#define KEY_AUTO_INSTALL "au_inst"
+#define KEY_INSTALL_TIME "au_time"    // minutes after midnight
+#define KEY_CHECK_DAY    "au_day"     // year * 1000 + day of year of the last check
+#define KEY_SEEN         "au_seen"    // newest version already announced
+#define DEFAULT_INSTALL_TIME (4 * 60)
+#define INSTALL_WINDOW_MIN   120
+
+static char pending[32];   // a newer release waiting for the install window
+
+static int today_code(const struct tm * local)
+{
+    return (local->tm_year % 100) * 1000 + local->tm_yday;
+}
+
+void lottup_update_daily(void)
+{
+    if (!lottup_config_get_bool(KEY_AUTO_CHECK, true)) return;
+    time_t now = time(NULL);
+    if (now < 1600000000) return;
+    struct tm local;
+    localtime_r(&now, &local);
+    int minute = local.tm_hour * 60 + local.tm_min;
+    bool auto_install = lottup_config_get_bool(KEY_AUTO_INSTALL, false);
+    int at = lottup_config_get_u16(KEY_INSTALL_TIME, DEFAULT_INSTALL_TIME);
+    int since = (minute - at + 1440) % 1440;
+    bool in_window = since < INSTALL_WINDOW_MIN;
+
+    // Once a day, and again at the start of the install window
+    if (lottup_config_get_u16(KEY_CHECK_DAY, 0) != today_code(&local) || (auto_install && in_window && !pending[0])) {
+        lottup_config_set_u16(KEY_CHECK_DAY, today_code(&local));
+        cJSON * r = do_check();
+        cJSON * newer = r ? cJSON_GetObjectItem(r, "newer") : NULL;
+        cJSON * latest = r ? cJSON_GetObjectItem(r, "latest") : NULL;
+        if (cJSON_IsTrue(newer) && cJSON_IsString(latest)) {
+            strlcpy(pending, latest->valuestring, sizeof(pending));
+            char seen[32];
+            lottup_config_get_str(KEY_SEEN, seen, sizeof(seen), "");
+            if (strcmp(seen, pending) != 0) {
+                lottup_config_set_str(KEY_SEEN, pending);
+                char msg[200];
+                if (auto_install) {
+                    snprintf(msg, sizeof(msg), "Lottup AxeOS %s is out. It will install itself tonight at %02d:%02d.", pending, at / 60, at % 60);
+                } else {
+                    snprintf(msg, sizeof(msg), "Lottup AxeOS %s is out. Open Update > Check for updates on your miner to install it.", pending);
+                }
+                lottup_alerts_send(LOTTUP_ALERT_INFO, "Update available", msg);
+            }
+        } else if (r && !cJSON_GetObjectItem(r, "error")) {
+            pending[0] = '\0';
+        }
+        cJSON_Delete(r);
+    }
+
+    if (auto_install && in_window && pending[0] && !AUTOTUNE_is_running() && up.known && strcmp(up.latest, pending) == 0) {
+        ESP_LOGI(TAG, "Installing %s automatically", pending);
+        char msg[120];
+        snprintf(msg, sizeof(msg), "Installing Lottup AxeOS %s now. The miner restarts when it's done.", pending);
+        lottup_alerts_send(LOTTUP_ALERT_INFO, "Updating", msg);
+        vTaskDelay(pdMS_TO_TICKS(3000));   // let the alert go out first
+        if (lottup_update_install()) pending[0] = '\0';
+    }
+}
+
+void lottup_update_settings_json(cJSON * root)
+{
+    cJSON * s = cJSON_AddObjectToObject(root, "updates");
+    cJSON_AddBoolToObject(s, "autoCheck", lottup_config_get_bool(KEY_AUTO_CHECK, true));
+    cJSON_AddBoolToObject(s, "autoInstall", lottup_config_get_bool(KEY_AUTO_INSTALL, false));
+    cJSON_AddNumberToObject(s, "installTime", lottup_config_get_u16(KEY_INSTALL_TIME, DEFAULT_INSTALL_TIME));
+    if (pending[0]) cJSON_AddStringToObject(s, "pending", pending);
+}
+
+bool lottup_update_apply_json(cJSON * root)
+{
+    cJSON * s = cJSON_GetObjectItem(root, "updates");
+    if (!cJSON_IsObject(s)) return true;
+    cJSON * t = cJSON_GetObjectItem(s, "installTime");
+    if (cJSON_IsNumber(t) && (t->valueint < 0 || t->valueint >= 1440)) return false;
+    if (cJSON_IsNumber(t)) lottup_config_set_u16(KEY_INSTALL_TIME, t->valueint);
+    cJSON * v;
+    if (cJSON_IsBool(v = cJSON_GetObjectItem(s, "autoCheck"))) lottup_config_set_bool(KEY_AUTO_CHECK, cJSON_IsTrue(v));
+    if (cJSON_IsBool(v = cJSON_GetObjectItem(s, "autoInstall"))) lottup_config_set_bool(KEY_AUTO_INSTALL, cJSON_IsTrue(v));
+    return true;
 }

@@ -8,6 +8,7 @@
 #include "esp_lvgl_port.h"
 #include "global_state.h"
 #include "autotune_task.h"
+#include "lottup_screen.h"
 #include <math.h>
 #include "screen.h"
 #include "nvs_config.h"
@@ -754,6 +755,12 @@ static void screen_update_cb(lv_timer_t * timer)
         if (inactive_time < display_timeout || current_screen < SCR_CAROUSEL_START || is_identify_mode) {
             enable_display = true;
         }
+    }
+
+    // Lottup AxeOS: night schedule (a button press still wakes it briefly)
+    if (enable_display && lottup_screen_night() && current_screen >= SCR_CAROUSEL_START &&
+        !is_identify_mode && inactive_time >= BUTTON_WAKE_MS) {
+        enable_display = false;
     }
 
     display_on(enable_display);

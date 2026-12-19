@@ -107,7 +107,7 @@
           The average reward is the odds times the prize. In practice you get either nothing or the whole block.
         </p>
       }
-      @if (adjustment) {
+      @if (adjustment && !net?.known) {
         <p class="mt-3">
           Next difficulty change in about {{ adjustment.remainingBlocks }} blocks
           ({{ adjustment.estimatedRetargetDate | date: 'EEE d MMM' }}), expected
@@ -122,6 +122,56 @@
         <p class="text-secondary mt-2">Loading from mempool.space...</p>
       }
       <button class="btn btn-secondary text-sm mt-2" (click)="disableNetworkInfo()">Hide network info</button>
+    }
+
+    <h3 class="mt-6">Bitcoin calendar</h3>
+    @if (net?.known) {
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-2">
+        @if (net?.difficulty; as d) {
+          <div class="lt-stat">
+            <div class="lt-stat-label">Next difficulty change</div>
+            <div class="lt-stat-value" [class.text-green-500]="d.expectedChange < 0" [class.text-red-500]="d.expectedChange > 0">
+              {{ d.expectedChange > 0 ? '+' : '' }}{{ d.expectedChange | number: '1.1-1' }}%
+            </div>
+            <div class="text-secondary text-sm">
+              {{ d.retargetTime * 1000 | date: 'EEE d MMM' }}, in {{ d.remainingBlocks }} blocks.
+              @if (oneInYearAt(1 + d.expectedChange / 100)) {
+                Yearly odds 1 in {{ oneInYearAt(1) }} → 1 in {{ oneInYearAt(1 + d.expectedChange / 100) }}.
+              }
+            </div>
+          </div>
+        }
+        @if (net?.halving; as h) {
+          <div class="lt-stat">
+            <div class="lt-stat-label">Next halving</div>
+            <div class="lt-stat-value">{{ h.estimatedTime * 1000 | date: 'MMM yyyy' }}</div>
+            <div class="text-secondary text-sm">
+              Block {{ h.height | number }}, in {{ h.blocksLeft | number }} blocks (about {{ h.blocksLeft / 144 | number: '1.0-0' }} days).
+              Then a block pays {{ h.subsidyAfter }} BTC plus fees.
+            </div>
+          </div>
+        }
+        <div class="lt-stat">
+          <div class="lt-stat-label">Last solo win</div>
+          @if (net?.lastSoloWin; as w) {
+            <div class="lt-stat-value text-primary">{{ w.reward / 1e8 | number: '1.2-2' }} BTC</div>
+            <div class="text-secondary text-sm">
+              Block <a class="text-primary" [href]="'https://mempool.space/block/' + w.height" target="_blank" rel="noopener">{{ w.height | number }}</a>,
+              {{ w.pool }}, {{ w.time * 1000 | date: 'd MMM yyyy' }}.
+            </div>
+          } @else {
+            <div class="lt-stat-value">-</div>
+            <div class="text-secondary text-sm">None seen yet. The miner looks at every new block from now on.</div>
+          }
+        </div>
+      </div>
+    } @else if (net && !net.enabled) {
+      <p class="text-secondary mt-2">
+        Turned off. <a class="text-primary" routerLink="/lottup">Follow the Bitcoin network</a> to see the next difficulty change,
+        the halving countdown and the latest solo wins.
+      </p>
+    } @else {
+      <p class="text-secondary mt-2">{{ net?.error || 'The miner is asking mempool.space, this takes a couple of minutes after a restart.' }}</p>
     }
 
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6">
@@ -169,6 +219,30 @@
         on {{ closestCall.time * 1000 | date: 'yyyy-MM-dd HH:mm' }}:
         1/{{ bigNumber(info.networkDifficulty / closestCall.difficulty) }} of a block.
       </p>
+    }
+
+    @if (achievements.length) {
+      <div class="flex flex-wrap items-baseline gap-x-3 mt-6">
+        <h3 class="m-0">Achievements</h3>
+        <span class="text-secondary text-sm">{{ unlockedCount }} of {{ achievements.length }}</span>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 mt-3">
+        @for (a of achievements; track a.id) {
+          <div class="lt-badge" [class.lt-badge-on]="a.unlocked">
+            <i class="pi {{ icon(a) }} lt-badge-icon"></i>
+            <div class="min-w-0 flex-1">
+              <div class="font-semibold">{{ a.title }}</div>
+              <div class="text-secondary text-sm">{{ a.description }}</div>
+              @if (a.unlocked) {
+                <div class="text-sm mt-1 text-primary">Unlocked {{ a.unlocked * 1000 | date: 'd MMM yyyy' }}</div>
+              } @else if (a.kind !== 'flag') {
+                <div class="lt-badge-bar"><div [style.width.%]="progress(a) * 100"></div></div>
+                <div class="text-secondary text-xs mt-1">{{ progressText(a) }}</div>
+              }
+            </div>
+          </div>
+        }
+      </div>
     }
 
     @if (top.length) {

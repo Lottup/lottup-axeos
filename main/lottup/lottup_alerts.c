@@ -15,6 +15,8 @@
 #include "nvs_config.h"
 #include "utils.h"
 
+#include "lottup_netwatch.h"
+#include "lottup_achievements.h"
 #include "lottup_alerts.h"
 #include "lottup_config.h"
 #include "lottup_watchdog.h"
@@ -227,6 +229,8 @@ static void monitor_task(void * arg)
         lottup_quiet_tick(now);
         lottup_payout_tick(now);
         lottup_health_tick(now);
+        lottup_netwatch_tick(now);
+        lottup_achievements_tick();
 
         if (sys->block_found > last_blocks) {
             last_blocks = sys->block_found;
@@ -323,6 +327,8 @@ void lottup_alerts_start(GlobalState * global_state)
     lottup_quiet_init(global_state);
     lottup_payout_init(global_state);
     lottup_health_init(global_state);
+    lottup_netwatch_init(global_state);
+    lottup_achievements_init(global_state);
     lottup_pools_init(global_state);
     queue = xQueueCreate(8, sizeof(alert_t));
     if (!queue) return;

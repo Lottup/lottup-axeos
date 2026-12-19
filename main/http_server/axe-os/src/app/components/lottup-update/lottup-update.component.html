@@ -49,4 +49,29 @@
       }
     </div>
   }
+
+  @if (auto) {
+    <div class="mt-6 pt-5" style="border-top: 1px solid var(--lt-line)">
+      <h3 class="mt-0">Automatic updates</h3>
+      <p class="text-secondary text-sm">
+        Only Lottup AxeOS releases from the address above, never the official ESP-Miner ones.
+        Each new version is announced once through your alerts.
+      </p>
+      <div class="flex flex-col gap-3 mt-3">
+        <label class="flex items-start gap-2 leading-snug"><input class="shrink-0 mt-1" type="checkbox" [(ngModel)]="auto.autoCheck" /> Check for a new version once a day</label>
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="flex items-start gap-2 leading-snug"><input class="shrink-0 mt-1" type="checkbox" [(ngModel)]="auto.autoInstall" [disabled]="!auto.autoCheck" /> Install it by itself at night, from</label>
+          <input class="input-text w-32" type="time" [(ngModel)]="installTime" [disabled]="!auto.autoCheck || !auto.autoInstall" />
+        </div>
+        <p class="text-secondary text-sm">
+          The miner installs within two hours of that time, never during an autotune run, and checks the download
+          before it boots it. If a new version keeps crashing, it goes back to the previous one by itself.
+        </p>
+        @if (auto.pending) {
+          <p class="text-sm flex items-center gap-2"><span class="lt-led warn"></span> {{ auto.pending }} is waiting to be installed.</p>
+        }
+        <div><button class="btn" [disabled]="savingAuto" (click)="saveAuto()">Save</button></div>
+      </div>
+    </div>
+  }
 </div>

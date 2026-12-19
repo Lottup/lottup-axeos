@@ -23,6 +23,9 @@
 #include "lottup_payout.h"
 #include "lottup_health.h"
 #include "lottup_pools.h"
+#include "lottup_netwatch.h"
+#include "lottup_achievements.h"
+#include "lottup_screen.h"
 
 static const char * TAG = "lottup_api";
 
@@ -136,6 +139,10 @@ static cJSON * settings_json(void)
     lottup_quiet_settings_json(root);
     lottup_payout_settings_json(root);
     lottup_health_settings_json(root);
+    lottup_netwatch_settings_json(root);
+    lottup_achievements_settings_json(root);
+    lottup_screen_settings_json(root);
+    lottup_update_settings_json(root);
     return root;
 }
 
@@ -193,6 +200,10 @@ static cJSON * backup_json(void)
     lottup_quiet_settings_json(lottup);
     lottup_payout_settings_json(lottup);
     lottup_health_settings_json(lottup);
+    lottup_netwatch_settings_json(lottup);
+    lottup_achievements_settings_json(lottup);
+    lottup_screen_settings_json(lottup);
+    lottup_update_settings_json(lottup);
     char token[96];
     lottup_alerts_get_telegram_token(token, sizeof(token));
     cJSON * alerts = cJSON_GetObjectItem(lottup, "alerts");
@@ -209,6 +220,10 @@ static cJSON * backup_json(void)
     cJSON_DeleteItemFromObject(lottup, "closestCall");
     cJSON * hl = cJSON_GetObjectItem(lottup, "health");
     if (hl) { cJSON_DeleteItemFromObject(hl, "lastEvent"); cJSON_DeleteItemFromObject(hl, "cooling"); }
+    cJSON * scr = cJSON_GetObjectItem(lottup, "screen");
+    if (scr) cJSON_DeleteItemFromObject(scr, "offNow");
+    cJSON * upd = cJSON_GetObjectItem(lottup, "updates");
+    if (upd) cJSON_DeleteItemFromObject(upd, "pending");
 
     cJSON * status = AUTOTUNE_status_json();
     cJSON * kt = status ? cJSON_GetObjectItem(status, "keepTuned") : NULL;
@@ -247,6 +262,8 @@ static esp_err_t GET_lottup(httpd_req_t * req)
     }
     if (path_is(req, "/api/lottup/update/check")) return send_json(req, lottup_update_check());
     if (path_is(req, "/api/lottup/update/status")) return send_json(req, lottup_update_status());
+    if (path_is(req, "/api/lottup/network")) return send_json(req, lottup_netwatch_json());
+    if (path_is(req, "/api/lottup/achievements")) return send_json(req, lottup_achievements_json());
     if (path_is(req, "/api/lottup/history")) {
         uint32_t hours = query_u32(req, "hours", 168);
         return send_json(req, lottup_history_json(hours, HISTORY_MAX_POINTS));
@@ -357,10 +374,16 @@ static esp_err_t POST_lottup(httpd_req_t * req)
                 httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Quiet mode: fan cap 20-100%");
             } else if (!lottup_summary_apply_json(body)) {
                 httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Summary time is out of range");
+            } else if (!lottup_screen_apply_json(body)) {
+                httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Screen schedule: times must be within the day");
+            } else if (!lottup_update_apply_json(body)) {
+                httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Automatic updates: install time must be within the day");
             } else if (!electricity_apply(body)) {
                 httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Electricity: prices from 0 to 10 per kWh, currency up to 7 characters");
             } else {
                 lottup_alerts_apply_json(body);
+                lottup_netwatch_apply_json(body);
+                lottup_achievements_apply_json(body);
                 res = send_json(req, settings_json());
             }
         }

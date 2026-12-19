@@ -40,6 +40,9 @@ interface ILottupSettings {
   payout: { enabled: boolean; minPercent: number; pauseOnFail: boolean; state: string; detail: string; pool: string };
   health: { enabled: boolean; lastEvent: string; cooling: { ready: boolean; effortVsBest: number; averageFan: number } };
   quiet: { enabled: boolean; fanCap: number; scheduled: boolean; start: number; end: number; active: boolean; lastEvent: string };
+  network: { enabled: boolean; soloAlerts: boolean; dateAlerts: boolean };
+  achievements: { alerts: boolean };
+  screen: { nightOff: boolean; start: number; end: number; offNow: boolean };
   watchdog: {
     enabled: boolean;
     percent: number;
@@ -72,6 +75,11 @@ export class LottupSettingsComponent implements OnDestroy {
   public cheapStart = '22:00';
   public cheapEnd = '08:00';
   public shareDiffText = '';
+  public network?: ILottupSettings['network'];
+  public achievementAlerts = true;
+  public screenNightOff = false;
+  public screenStart = '23:00';
+  public screenEnd = '08:00';
 
   public unlockPassword = '';
   public newPassword = '';
@@ -116,6 +124,13 @@ export class LottupSettingsComponent implements OnDestroy {
     this.quiet = { ...s.quiet };
     this.payout = { ...s.payout };
     this.healthEnabled = s.health.enabled;
+    this.network = s.network ? { ...s.network } : undefined;
+    this.achievementAlerts = s.achievements?.alerts ?? true;
+    if (s.screen) {
+      this.screenNightOff = s.screen.nightOff;
+      this.screenStart = this.toTime(s.screen.start);
+      this.screenEnd = this.toTime(s.screen.end);
+    }
     this.quietStart = this.toTime(s.quiet.start);
     this.quietEnd = this.toTime(s.quiet.end);
     this.cheapStart = this.toTime(s.schedule.cheapStart);
@@ -170,6 +185,9 @@ export class LottupSettingsComponent implements OnDestroy {
       summary: { enabled: this.summaryEnabled, time: this.fromTime(this.summaryTime) },
       payout: this.payout ? { enabled: this.payout.enabled, minPercent: Number(this.payout.minPercent), pauseOnFail: this.payout.pauseOnFail } : undefined,
       health: { enabled: this.healthEnabled },
+      network: this.network,
+      achievements: { alerts: this.achievementAlerts },
+      screen: { nightOff: this.screenNightOff, start: this.fromTime(this.screenStart), end: this.fromTime(this.screenEnd) },
       quiet: this.quiet ? {
         enabled: this.quiet.enabled,
         fanCap: Number(this.quiet.fanCap),

@@ -428,3 +428,54 @@ button:focus:not(:focus-visible) {
 .btn:not(.btn-secondary):not(.btn-danger) {
   color: var(--color-primary-text);
 }
+
+/* Achievement badge: dim until unlocked */
+.lt-badge {
+  display: flex;
+  gap: 0.85rem;
+  align-items: flex-start;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--lt-line);
+  border-radius: var(--lt-radius-control);
+  background: var(--lt-field-bg);
+
+  .lt-badge-icon {
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 50%;
+    font-size: 1rem;
+    color: var(--color-text-secondary);
+    background: var(--color-bg-hover);
+    border: 1px solid var(--lt-line);
+  }
+
+  &:not(.lt-badge-on) .font-semibold { color: var(--color-text-secondary); }
+
+  &.lt-badge-on {
+    border-color: color-mix(in oklab, var(--color-primary) 45%, transparent);
+    background: var(--lt-primary-faint);
+
+    .lt-badge-icon {
+      color: var(--color-primary-text);
+      background: var(--color-primary);
+      border-color: var(--color-primary);
+    }
+  }
+}
+
+.lt-badge-bar {
+  height: 4px;
+  margin-top: 0.5rem;
+  border-radius: 999px;
+  background: var(--color-bg-hover);
+  overflow: hidden;
+
+  > div {
+    height: 100%;
+    border-radius: 999px;
+    background: var(--color-primary);
+  }
+}

@@ -9,6 +9,7 @@
 #include "asic_result_task.h"
 #include "create_jobs_task.h"
 #include "autotune_task.h"
+#include "lottup_screen.h"
 #include "lottup_alerts.h"
 #include "lottup_config.h"
 #include "lottup_history.h"
@@ -114,6 +115,7 @@ void app_main(void)
     SYSTEM_check_firmware_migration();
 
     lottup_config_init();
+    lottup_screen_init();
 
     // Undo a test point left behind by an autotune run cut short by a restart
     AUTOTUNE_recover_after_reboot();
