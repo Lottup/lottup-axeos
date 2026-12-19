@@ -60,6 +60,8 @@ SRCS
     "./lottup/lottup_summary.c"
     "./lottup/lottup_update.c"
     "./lottup/lottup_quiet.c"
+    "./lottup/lottup_payout.c"
+    "./lottup/lottup_health.c"
     "./thermal/EMC2101.c"
     "./thermal/EMC2103.c"
     "./thermal/EMC2302.c"

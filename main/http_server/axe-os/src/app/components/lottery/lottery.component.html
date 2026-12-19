@@ -119,6 +119,11 @@
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6">
       <div>
         <h3>If you hit one</h3>
+        @if (payout?.state === 'ok') {
+          <p class="mt-2 text-sm"><i class="pi pi-check-circle text-green-500"></i> Payout check: {{ payout?.detail }}.</p>
+        } @else if (payout?.state === 'fail') {
+          <p class="mt-2 text-sm text-red-500"><i class="pi pi-exclamation-triangle"></i> Payout check: {{ payout?.detail }}! See Lottup settings.</p>
+        }
         <p class="mt-2">
           The block reward right now is
           <span class="text-primary font-medium">{{ rewardBtc | number: '1.2-4' }} BTC</span>,

@@ -24,6 +24,15 @@ What's planned for Lottup AxeOS. Ticked items are done and tested on a real Bita
 6. [x] Update the README and changelog for everything above
 
 ## Later
+- [x] Payout check: make sure a block found on a solo pool would pay your address
+- [x] Hardware health alerts: fan, power supply, Wi-Fi
+- [ ] Cooling getting worse over weeks (time to clean the heatsink)
+- [ ] Lifetime lottery stats and "near miss" celebrations
+- [ ] Pool advisor: latency and fees of the solo pools
+- [ ] Share card image for social media
+- [ ] Web interface in Portuguese
+- [ ] Install as an app on the phone (PWA)
+- [ ] Optional password for the whole web interface
 - [x] Quiet mode: a fan speed cap, with the frequency lowered to stay within temperature
 - [x] Lottup page on the miner's own screen: best share, yearly odds, autotune state
 - [x] Finer autotune: about 6 MHz steps around the best point and a longer final measurement

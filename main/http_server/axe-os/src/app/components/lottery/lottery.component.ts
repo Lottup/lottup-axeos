@@ -47,6 +47,7 @@ export class LotteryComponent implements OnDestroy {
   public info?: IInfo;
   public top: IScoreboardEntry[] = [];
   public electricity?: IElectricity;
+  public payout?: { state: string; detail: string };
   private cheapWindow: ICheapWindow = { cheapStart: 1320, cheapEnd: 480 };
 
   public networkInfo = false;
@@ -60,6 +61,7 @@ export class LotteryComponent implements OnDestroy {
     this.http.get<any>('/api/lottup/settings').pipe(catchError(() => of(undefined))).subscribe(s => {
       if (!s) return;
       this.electricity = s.electricity;
+      this.payout = s.payout;
       this.cheapWindow = { cheapStart: s.schedule.cheapStart, cheapEnd: s.schedule.cheapEnd };
     });
     try { this.networkInfo = localStorage.getItem(NETWORK_INFO_KEY) === 'on'; } catch { }

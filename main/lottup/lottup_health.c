@@ -1,0 +1,110 @@
+#include <stdio.h>
+#include <string.h>
+
+#include "esp_log.h"
+
+#include "connect.h"
+#include "global_state.h"
+
+#include "lottup_alerts.h"
+#include "lottup_config.h"
+#include "lottup_health.h"
+
+static const char * TAG = "lottup_health";
+
+#define KEY_ON          "hl_on"
+
+#define FAN_MIN_PERC    25        // only judge the fan when it's asked to spin
+#define FAN_MIN_RPM     500
+#define FAN_AFTER_S     60
+#define VIN_LOW_RATIO   0.96f     // 4.8 V on a 5 V board
+#define VIN_AFTER_S     120
+#define RSSI_WEAK       -78       // dBm
+#define RSSI_AFTER_S    600
+#define REALERT_S       (6 * 3600)
+
+typedef struct {
+    int64_t since;        // when the problem started, 0 if fine
+    int64_t last_alert;
+    bool alerted;
+} problem_t;
+
+static GlobalState * GLOBAL_STATE;
+static problem_t fan, vin, wifi;
+static char last_event[96];
+
+void lottup_health_init(GlobalState * global_state)
+{
+    GLOBAL_STATE = global_state;
+}
+
+// Tracks one condition; sends the alert once it has lasted `after_s`, and an
+// all-clear when it goes away.
+static void track(problem_t * p, bool bad, int64_t now, int after_s, const char * title, const char * msg, const char * ok_msg)
+{
+    if (!bad) {
+        if (p->alerted) {
+            lottup_alerts_send(LOTTUP_ALERT_INFO, title, ok_msg);
+            snprintf(last_event, sizeof(last_event), "%s: back to normal", title);
+        }
+        p->since = 0;
+        p->alerted = false;
+        return;
+    }
+    if (!p->since) p->since = now;
+    if (now - p->since < (int64_t) after_s * 1000000) return;
+    if (p->alerted && now - p->last_alert < (int64_t) REALERT_S * 1000000) return;
+
+    p->alerted = true;
+    p->last_alert = now;
+    lottup_alerts_send(LOTTUP_ALERT_HIGH, title, msg);
+    snprintf(last_event, sizeof(last_event), "%s", title);
+    ESP_LOGW(TAG, "%s: %s", title, msg);
+}
+
+void lottup_health_tick(int64_t now)
+{
+    if (!GLOBAL_STATE || !lottup_config_get_bool(KEY_ON, true)) return;
+    PowerManagementModule * pm = &GLOBAL_STATE->POWER_MANAGEMENT_MODULE;
+    char msg[192];
+
+    // Fan asked to spin but not turning
+    // Only once a tachometer reading has been seen: some boards don't report RPM.
+    static bool has_tach;
+    if (pm->fan_rpm > 0) has_tach = true;
+    bool fan_bad = has_tach && pm->fan_perc >= FAN_MIN_PERC && pm->fan_rpm < FAN_MIN_RPM;
+    snprintf(msg, sizeof(msg), "The fan is set to %.0f%% but reads %u RPM. It may be stuck, unplugged or failing. Without it the chip will overheat.",
+             pm->fan_perc, pm->fan_rpm);
+    track(&fan, fan_bad, now, FAN_AFTER_S, "Fan problem", msg, "The fan is spinning normally again.");
+
+    // Input voltage sagging (weak power supply or thin cable)
+    float nominal_mv = GLOBAL_STATE->DEVICE_CONFIG.family.nominal_voltage * 1000.0f;
+    bool vin_bad = nominal_mv > 0 && pm->voltage > 1000 && pm->voltage < nominal_mv * VIN_LOW_RATIO;
+    snprintf(msg, sizeof(msg), "Input voltage is %.2f V, below the %.1f V it should be. A weak power supply or a thin cable causes errors and restarts.",
+             pm->voltage / 1000.0f, nominal_mv / 1000.0f);
+    track(&vin, vin_bad, now, VIN_AFTER_S, "Power supply low", msg, "Input voltage is back to normal.");
+
+    // Weak Wi-Fi
+    int8_t rssi = 0;
+    bool have_rssi = GLOBAL_STATE->SYSTEM_MODULE.is_connected && get_wifi_current_rssi(&rssi) == ESP_OK && rssi < 0;
+    bool wifi_bad = have_rssi && rssi < RSSI_WEAK;
+    snprintf(msg, sizeof(msg), "Wi-Fi signal is weak (%d dBm) and has been for a while. That can cost shares and connections; try moving the miner or the router closer.",
+             rssi);
+    track(&wifi, wifi_bad, now, RSSI_AFTER_S, "Weak Wi-Fi", msg, "Wi-Fi signal is fine again.");
+}
+
+void lottup_health_settings_json(cJSON * root)
+{
+    cJSON * h = cJSON_AddObjectToObject(root, "health");
+    cJSON_AddBoolToObject(h, "enabled", lottup_config_get_bool(KEY_ON, true));
+    cJSON_AddStringToObject(h, "lastEvent", last_event);
+}
+
+bool lottup_health_apply_json(cJSON * root)
+{
+    cJSON * h = cJSON_GetObjectItem(root, "health");
+    if (!cJSON_IsObject(h)) return true;
+    cJSON * on = cJSON_GetObjectItem(h, "enabled");
+    if (cJSON_IsBool(on)) lottup_config_set_bool(KEY_ON, cJSON_IsTrue(on));
+    return true;
+}

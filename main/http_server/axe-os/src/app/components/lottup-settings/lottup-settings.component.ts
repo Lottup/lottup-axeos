@@ -36,6 +36,8 @@ interface ILottupSettings {
   };
   electricity: IElectricity;
   summary: { enabled: boolean; time: number };
+  payout: { enabled: boolean; minPercent: number; pauseOnFail: boolean; state: string; detail: string; pool: string };
+  health: { enabled: boolean; lastEvent: string };
   quiet: { enabled: boolean; fanCap: number; scheduled: boolean; start: number; end: number; active: boolean; lastEvent: string };
   watchdog: {
     enabled: boolean;
@@ -60,6 +62,8 @@ export class LottupSettingsComponent implements OnDestroy {
   public summaryEnabled = true;
   public summaryTime = '09:00';
   public quiet?: ILottupSettings['quiet'];
+  public payout?: ILottupSettings['payout'];
+  public healthEnabled = true;
   public quietStart = '22:00';
   public quietEnd = '07:00';
   public cheapStart = '22:00';
@@ -87,6 +91,8 @@ export class LottupSettingsComponent implements OnDestroy {
       this.settings.schedule.active = s.schedule.active;
       this.settings.watchdog.lastEvent = s.watchdog.lastEvent;
       this.settings.quiet.active = s.quiet.active;
+      this.settings.payout = s.payout;
+      this.settings.health.lastEvent = s.health.lastEvent;
       this.settings.quiet.lastEvent = s.quiet.lastEvent;
       this.settings.schedule.localTime = s.schedule.localTime;
     });
@@ -105,6 +111,8 @@ export class LottupSettingsComponent implements OnDestroy {
     this.summaryEnabled = s.summary.enabled;
     this.summaryTime = this.toTime(s.summary.time);
     this.quiet = { ...s.quiet };
+    this.payout = { ...s.payout };
+    this.healthEnabled = s.health.enabled;
     this.quietStart = this.toTime(s.quiet.start);
     this.quietEnd = this.toTime(s.quiet.end);
     this.cheapStart = this.toTime(s.schedule.cheapStart);
@@ -157,6 +165,8 @@ export class LottupSettingsComponent implements OnDestroy {
       alerts: { ...this.alerts, shareDiff },
       watchdog: this.watchdog,
       summary: { enabled: this.summaryEnabled, time: this.fromTime(this.summaryTime) },
+      payout: this.payout ? { enabled: this.payout.enabled, minPercent: Number(this.payout.minPercent), pauseOnFail: this.payout.pauseOnFail } : undefined,
+      health: { enabled: this.healthEnabled },
       quiet: this.quiet ? {
         enabled: this.quiet.enabled,
         fanCap: Number(this.quiet.fanCap),

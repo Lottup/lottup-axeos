@@ -23,6 +23,8 @@ It's built on top of [ESP-Miner](https://github.com/bitaxeorg/ESP-Miner), the op
 * **Home Assistant.** Ready-to-paste sensors, controls and automations in [doc/home-assistant.md](doc/home-assistant.md).
 
 **Stay safe**
+* **Payout check.** On solo pools, every piece of work is checked to make sure a found block would actually pay your address. If it wouldn't, you get an urgent alert, and mining can pause until it's fixed.
+* **Hardware health alerts.** A fan that stops spinning, a power supply that sags or a Wi-Fi signal that keeps dropping: you hear about it before it costs you.
 * **Payout lock.** An optional password protects your pools and payout address, firmware updates and these settings. Forgot it? Hold the BOOT button on the miner.
 * **Automatic rollback.** If a new firmware keeps crashing right after boot, the miner goes back to the previous one by itself.
 * **Backup and restore** of all your settings in one file.

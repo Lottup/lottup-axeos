@@ -20,6 +20,8 @@ A big one. New pages: **Lottery**, **History** and **Lottup settings**.
 * **Backup and restore.** One file with all settings, including pools and alert settings. Wi-Fi is never touched on restore.
 * **Updates from the miner.** "Check for updates" on the Update page finds the latest Lottup AxeOS release on GitHub and installs it, after checking the download against its published SHA-256.
 * **Automatic rollback.** Three crashes in a row shortly after boot switch the miner back to the previous firmware.
+* **Payout check.** On solo pools, each job's coinbase is decoded and the share of the reward going to exactly your address is checked (outputs that can't be decoded never count as yours). Below the minimum (95% by default, to allow small pool fees), an urgent alert goes out and mining can optionally pause until the pool pays you again. Shared pools and accounts like NiceHash are recognised and skipped.
+* **Hardware health alerts.** Fan set to spin but not turning, input voltage below 96% of nominal, and a weak Wi-Fi signal (below -78 dBm for 10 minutes), each with an all-clear when it recovers.
 * **Finer autotune.** After the coarse search it tries about 6 MHz steps above the best point (or a little less voltage for the efficiency profile), then measures the winner for 8 minutes before settling on it.
 * **Quiet mode.** Caps the fan always or during set hours, steps the frequency down if the chip gets too warm with the fan capped, and restores it afterwards. Keep tuned pauses meanwhile.
 * **Network context** on the Lottery page (opt-in): Bitcoin price, block value, average reward per year and the next difficulty change, loaded by the browser from mempool.space.

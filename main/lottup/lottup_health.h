@@ -1,0 +1,19 @@
+#ifndef LOTTUP_HEALTH_H_
+#define LOTTUP_HEALTH_H_
+
+#include <stdbool.h>
+#include <stdint.h>
+#include "cJSON.h"
+
+typedef struct GlobalState GlobalState;
+
+// Lottup AxeOS: hardware health. Warns before things fail: a fan that stops
+// spinning, a power supply that sags, or a Wi-Fi signal that keeps dropping.
+
+void lottup_health_init(GlobalState * global_state);
+void lottup_health_tick(int64_t now_us);
+
+void lottup_health_settings_json(cJSON * root);
+bool lottup_health_apply_json(cJSON * root);
+
+#endif /* LOTTUP_HEALTH_H_ */
