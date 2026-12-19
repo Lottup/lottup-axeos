@@ -129,19 +129,6 @@ a {
   }
 }
 
-/* Dashboard tiles have a fixed height; keep them a little tighter so the
-   wider UI font doesn't push their content into a scrollbar */
-app-home .card {
-  @media (min-width: 768px) {
-    padding: 1rem 1.5rem;
-  }
-}
-
-app-home .grid-stack-item-content > .card > h2:first-child,
-app-home .grid-stack-item-content > .card h2 {
-  margin-bottom: 0.5rem;
-}
-
 /* Cards nested in cards (dashboard tiles, update page) read as sections, not boxes */
 .card .card {
   background: var(--lt-field-bg);
