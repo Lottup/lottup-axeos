@@ -482,6 +482,19 @@ export const PT_TEXTS: Record<string, string> = {
   'Locked. Unlock it on the Lottup settings page first.': 'Bloqueado. Desbloqueia primeiro na página Definições Lottup.',
   'Check for updates first': 'Procura atualizações primeiro',
   'Set up ntfy or Telegram first': 'Configura primeiro o ntfy ou o Telegram',
+
+  // Status values shown inside sentences
+  'Watching': 'A vigiar',
+  'Off': 'Desligado',
+  'cheap': 'vazio',
+  'peak': 'cheio',
+  'Quiet mode on': 'Modo silencioso ligado',
+  'Test, restarted mining.': 'Teste, mineração reiniciada.',
+  'Test.': 'Teste.',
+  'Cooling getting worse': 'Arrefecimento a piorar',
+  'Fan problem': 'Problema na ventoinha',
+  'Power supply low': 'Fonte de alimentação fraca',
+  'Weak Wi-Fi': 'Wi-Fi fraco',
 };
 
 // Texts with values in them: {} stands for the changing part.
@@ -505,7 +518,22 @@ export const PT_PATTERNS: [string, string][] = [
   ['{} of a found block would go to your address', '{} de um bloco encontrado iria para o teu endereço'],
   ['Only {} of a found block would go to your address', 'Só {} de um bloco encontrado iria para o teu endereço'],
 
+  ['Payout check: {}.', 'Verificação do pagamento: {}.'],
+  ['Payout check: {}! See Lottup settings.', 'Verificação do pagamento: {}! Vê as Definições Lottup.'],
+  ['{} times', '{} vezes'],
+  ["Your best share ever is {}. A block needs {}, so you're", 'O teu melhor share de sempre é {}. Um bloco precisa de {}, por isso estás a'],
+  ["away. This session's best: {}.", 'de distância. O melhor desta sessão: {}.'],
+  ["Odds use your 1 hour average hashrate and the current network difficulty. Over this miner's lifetime so far, at today's numbers, the chance of having found a block would be {}.",
+    'As probabilidades usam o teu hashrate médio da última hora e a dificuldade atual da rede. Ao longo da vida deste mineiro, com os números de hoje, a probabilidade de já ter encontrado um bloco seria de {}.'],
+  ['Next difficulty change in about {} blocks ({}), expected', 'Próxima mudança de dificuldade dentro de cerca de {} blocos ({}), prevista de'],
+
   // Autotune
+  ["Between full runs, the miner makes small corrections on its own: it slows down a step if it runs hot, adds a little voltage if ASIC errors creep up, and steps back up when it's cool again. It never goes past {} MHz, the point your last autotune found (or your own settings).",
+    'Entre testes completos, o mineiro faz pequenas correções sozinho: abranda um passo se aquecer, junta um pouco de tensão se os erros do ASIC subirem e volta a subir quando arrefece. Nunca passa dos {} MHz, o ponto que o último autotune encontrou (ou as tuas próprias definições).'],
+  ['Running hot (ASIC {} C, VR {} C, fan {}%, {} W): now {} MHz / {} mV', 'A aquecer (ASIC {} C, VR {} C, ventoinha {}%, {} W): agora {} MHz / {} mV'],
+  ['ASIC errors up to {}%: now {} MHz / {} mV', 'Erros do ASIC até {}%: agora {} MHz / {} mV'],
+  ['Cooler again: now {} MHz / {} mV', 'Mais fresco outra vez: agora {} MHz / {} mV'],
+  ['Settings changed by hand, now keeping {} MHz / {} mV', 'Definições mudadas à mão, a manter agora {} MHz / {} mV'],
   ['Testing {} MHz / {} mV', 'A testar {} MHz / {} mV'],
   ['{} MHz / {} mV, {} ({} left). Running for {}. Original settings: {} MHz / {} mV.',
     '{} MHz / {} mV, {} (faltam {}). A correr há {}. Definições originais: {} MHz / {} mV.'],
@@ -519,6 +547,12 @@ export const PT_PATTERNS: [string, string][] = [
   ['Last: {}', 'Último: {}'],
 
   // Lottup settings
+  ['Last hardware event: {}', 'Último evento de hardware: {}'],
+  ['{} (normal or peak hours)', '{} (horas normais ou de cheio)'],
+  ['Quiet mode over: now {} MHz', 'Modo silencioso terminou: agora {} MHz'],
+  ['Too warm with the fan capped (ASIC {} C): now {} MHz', 'Quente demais com a ventoinha limitada (ASIC {} C): agora {} MHz'],
+  ['Cool enough to speed up: now {} MHz', 'Fresco o suficiente para acelerar: agora {} MHz'],
+  ['{}: back to normal', '{}: voltou ao normal'],
   ['Unlocked for about {} more minutes.', 'Desbloqueado durante mais cerca de {} minutos.'],
   ['{} MHz {} V', '{} MHz {} V'],
   ['{} ms', '{} ms'],
@@ -537,4 +571,5 @@ export const PT_PATTERNS: [string, string][] = [
   ['Downloading {}', 'A transferir {}'],
   ['Installed {}, restarting', 'Instalado {}, a reiniciar'],
   ['{} is available', '{} está disponível'],
+  ['(released {}).', '(lançada a {}).'],
 ];

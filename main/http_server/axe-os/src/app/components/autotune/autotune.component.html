@@ -82,7 +82,7 @@
 
       @if (status.results.length) {
         <div class="mt-4 overflow-x-auto">
-          <table class="w-full">
+          <table class="lottup-table">
             <thead>
               <tr>
                 <th class="text-secondary font-medium text-left">MHz</th>
@@ -134,8 +134,8 @@
         voltage if ASIC errors creep up, and steps back up when it's cool again. It never goes past
         {{ kt.tunedFrequency }} MHz, the point your last autotune found (or your own settings).
       </p>
-      <label class="flex items-center gap-2 mt-3">
-        <input type="checkbox" [checked]="kt.enabled" (change)="setKeepTuned($any($event.target).checked)" />
+      <label class="flex items-start gap-2 mt-3 leading-snug">
+        <input class="shrink-0 mt-1" type="checkbox" [checked]="kt.enabled" (change)="setKeepTuned($any($event.target).checked)" />
         Keep my miner tuned
       </label>
       @if (kt.enabled && kt.pausedBySchedule) {

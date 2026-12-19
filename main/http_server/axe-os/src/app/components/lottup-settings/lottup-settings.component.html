@@ -17,13 +17,13 @@
     }
 
     @if (locked) {
-      <div class="flex flex-col md:flex-row gap-2 mt-3">
-        <input class="input-text md:w-80" type="password" placeholder="Password" [(ngModel)]="unlockPassword" (keyup.enter)="unlock()" />
+      <div class="flex flex-col md:flex-row md:flex-wrap gap-2 mt-3">
+        <input class="input-text w-full md:w-80" type="password" placeholder="Password" [(ngModel)]="unlockPassword" (keyup.enter)="unlock()" />
         <button class="btn" [disabled]="busy || !unlockPassword" (click)="unlock()">Unlock</button>
       </div>
     } @else {
-      <div class="flex flex-col md:flex-row gap-2 mt-3">
-        <input class="input-text md:w-80" type="password" autocomplete="new-password"
+      <div class="flex flex-col md:flex-row md:flex-wrap gap-2 mt-3">
+        <input class="input-text w-full md:w-80" type="password" autocomplete="new-password"
           [placeholder]="settings.hasPassword ? 'New password' : 'Choose a password (6+ characters)'" [(ngModel)]="newPassword" />
         <button class="btn" [disabled]="busy || newPassword.length < 6" (click)="setPassword()">
           {{ settings.hasPassword ? 'Change password' : 'Set password' }}
@@ -57,15 +57,15 @@
           @if (settings.payout.pool) { <span class="text-secondary">({{ settings.payout.pool }})</span> }
         </p>
         <div class="flex flex-col gap-3 mt-3">
-          <label class="flex items-center gap-2"><input type="checkbox" [(ngModel)]="payout.enabled" /> Check payouts</label>
+          <label class="flex items-start gap-2 leading-snug"><input class="shrink-0 mt-1" type="checkbox" [(ngModel)]="payout.enabled" /> Check payouts</label>
           <div class="flex flex-col md:flex-row md:items-center gap-2">
             <label class="w-full md:w-3/12 font-medium">At least</label>
-            <div class="w-full md:w-9/12 flex items-center gap-2">
+            <div class="w-full md:w-9/12 flex flex-wrap items-center gap-2">
               <input class="input-text w-24" type="number" min="50" max="100" [(ngModel)]="payout.minPercent" />
               <span class="text-secondary">% of the reward to your address (leaves room for a small pool fee)</span>
             </div>
           </div>
-          <label class="flex items-center gap-2"><input type="checkbox" [(ngModel)]="payout.pauseOnFail" /> Pause mining while the check fails</label>
+          <label class="flex items-start gap-2 leading-snug"><input class="shrink-0 mt-1" type="checkbox" [(ngModel)]="payout.pauseOnFail" /> Pause mining while the check fails</label>
           <div><button class="btn" [disabled]="busy" (click)="save()">Save</button></div>
         </div>
       </div>
@@ -82,7 +82,7 @@
       <button class="btn mt-3" [disabled]="testingPools" (click)="testPools()">{{ testingPools ? 'Testing...' : 'Test pools' }}</button>
       @if (poolTest) {
         <div class="mt-4 overflow-x-auto">
-          <table class="w-full">
+          <table class="lottup-table">
             <thead>
               <tr>
                 <th class="text-secondary font-medium text-left">Pool</th>
@@ -94,13 +94,15 @@
             <tbody>
               @for (p of poolTest; track p.host + p.port) {
                 <tr>
-                  <td>{{ p.host }}:{{ p.port }}</td>
+                  <td class="break-all" style="white-space: normal; min-width: 9rem">{{ p.host }}:{{ p.port }}</td>
                   <td>@if (p.ms !== undefined) { {{ p.ms }} ms } @else { <span class="text-red-500">{{ p.error }}</span> }</td>
                   <td>{{ p.fee ?? '' }}</td>
-                  <td class="text-secondary text-sm">
-                    @if (p.configured) { in your pools }
-                    @if (!p.solo) { not solo }
-                    @if (p.host === fastestSolo) { <span class="text-primary">closest solo pool</span> }
+                  <td class="text-secondary text-sm" style="white-space: normal">
+                    <span class="flex flex-wrap gap-x-2">
+                      @if (p.configured) { <span>in your pools</span> }
+                      @if (!p.solo) { <span>not solo</span> }
+                      @if (p.host === fastestSolo) { <span class="text-primary">closest solo pool</span> }
+                    </span>
                   </td>
                 </tr>
               }
@@ -122,14 +124,14 @@
       <div class="flex flex-col gap-3 mt-4">
         <div class="flex flex-col md:flex-row md:items-center gap-2">
           <label for="elPrice" class="w-full md:w-3/12 font-medium">Price per kWh</label>
-          <div class="w-full md:w-9/12 flex items-center gap-2">
+          <div class="w-full md:w-9/12 flex flex-wrap items-center gap-2">
             <input id="elPrice" class="input-text w-36" type="number" min="0" max="10" step="0.0001" placeholder="e.g. 0.2000" [(ngModel)]="electricity.price" />
             <span class="text-secondary">{{ electricity.currency }} (normal or peak hours)</span>
           </div>
         </div>
         <div class="flex flex-col md:flex-row md:items-center gap-2">
           <label for="elCheap" class="w-full md:w-3/12 font-medium">Cheap hours price</label>
-          <div class="w-full md:w-9/12 flex items-center gap-2">
+          <div class="w-full md:w-9/12 flex flex-wrap items-center gap-2">
             <input id="elCheap" class="input-text w-36" type="number" min="0" max="10" step="0.0001" placeholder="Optional" [(ngModel)]="electricity.cheapPrice" />
             <span class="text-secondary">{{ electricity.currency }}, from {{ cheapStart }} to {{ cheapEnd }}</span>
           </div>
@@ -148,7 +150,7 @@
       <p class="text-secondary mt-2">
         Get a notification on your phone. The easiest is <a class="text-primary" href="https://ntfy.sh" target="_blank" rel="noopener">ntfy</a>:
         install the app, subscribe to a topic name only you know, and paste its address below
-        (for example <code>https://ntfy.sh/my-secret-miner-topic</code>). Telegram works too.
+        (for example <code class="break-all">https://ntfy.sh/my-secret-miner-topic</code>). Telegram works too.
       </p>
 
       <div class="flex flex-col gap-3 mt-4">
@@ -166,11 +168,11 @@
         </div>
 
         <div class="font-medium mt-2">Tell me when</div>
-        <label class="flex items-center gap-2"><input type="checkbox" [(ngModel)]="alerts.onBlock" /> A block is found</label>
-        <label class="flex items-center gap-2"><input type="checkbox" [(ngModel)]="alerts.onBestShare" /> There's a new best share ever</label>
+        <label class="flex items-start gap-2 leading-snug"><input class="shrink-0 mt-1" type="checkbox" [(ngModel)]="alerts.onBlock" /> A block is found</label>
+        <label class="flex items-start gap-2 leading-snug"><input class="shrink-0 mt-1" type="checkbox" [(ngModel)]="alerts.onBestShare" /> There's a new best share ever</label>
         <div class="flex flex-col md:flex-row md:items-center gap-2">
           <label for="nearMiss" class="w-full md:w-3/12">A near miss: a share above 1 /</label>
-          <div class="w-full md:w-9/12 flex items-center gap-2">
+          <div class="w-full md:w-9/12 flex flex-wrap items-center gap-2">
             <input id="nearMiss" class="input-text w-40" type="number" min="0" step="1000" [(ngModel)]="alerts.nearMiss" />
             <span class="text-secondary text-sm">of a block (0 turns it off; 100000 happens every couple of months at 1 TH/s)</span>
           </div>
@@ -179,11 +181,11 @@
           <label for="shareDiff" class="w-full md:w-3/12">A share is bigger than</label>
           <div class="w-full md:w-9/12"><input id="shareDiff" class="input-text" type="text" placeholder="Off (e.g. 500M or 1G)" [(ngModel)]="shareDiffText" /></div>
         </div>
-        <label class="flex items-center gap-2"><input type="checkbox" [(ngModel)]="alerts.onOverheat" /> The miner overheats</label>
-        <label class="flex items-center gap-2"><input type="checkbox" [(ngModel)]="alerts.onPoolDown" /> It can't reach a pool</label>
-        <label class="flex items-center gap-2"><input type="checkbox" [(ngModel)]="alerts.onPayoutChange" /> Pool or payout settings change</label>
-        <label class="flex items-center gap-2"><input type="checkbox" [(ngModel)]="alerts.onAutotune" /> Autotune finishes or adjusts something</label>
-        <label class="flex items-center gap-2"><input type="checkbox" [(ngModel)]="healthEnabled" /> Hardware needs attention: fan not spinning, power supply sagging, weak Wi-Fi</label>
+        <label class="flex items-start gap-2 leading-snug"><input class="shrink-0 mt-1" type="checkbox" [(ngModel)]="alerts.onOverheat" /> The miner overheats</label>
+        <label class="flex items-start gap-2 leading-snug"><input class="shrink-0 mt-1" type="checkbox" [(ngModel)]="alerts.onPoolDown" /> It can't reach a pool</label>
+        <label class="flex items-start gap-2 leading-snug"><input class="shrink-0 mt-1" type="checkbox" [(ngModel)]="alerts.onPayoutChange" /> Pool or payout settings change</label>
+        <label class="flex items-start gap-2 leading-snug"><input class="shrink-0 mt-1" type="checkbox" [(ngModel)]="alerts.onAutotune" /> Autotune finishes or adjusts something</label>
+        <label class="flex items-start gap-2 leading-snug"><input class="shrink-0 mt-1" type="checkbox" [(ngModel)]="healthEnabled" /> Hardware needs attention: fan not spinning, power supply sagging, weak Wi-Fi</label>
         @if (settings.health.lastEvent) {
           <p class="text-secondary text-sm">Last hardware event: {{ settings.health.lastEvent }}</p>
         }
@@ -198,14 +200,14 @@
           }
         </p>
         <div class="flex flex-wrap items-center gap-2">
-          <label class="flex items-center gap-2"><input type="checkbox" [(ngModel)]="summaryEnabled" /> Send a daily summary at</label>
+          <label class="flex items-start gap-2 leading-snug"><input class="shrink-0 mt-1" type="checkbox" [(ngModel)]="summaryEnabled" /> Send a daily summary at</label>
           <input class="input-text w-32" type="time" [(ngModel)]="summaryTime" />
         </div>
         <p class="text-secondary text-sm">
           The summary covers the last 24 hours: average hashrate, time mining, shares, best share, energy, cost and your odds for the year.
         </p>
 
-        <div class="flex gap-2 mt-2">
+        <div class="flex flex-wrap gap-2 mt-2">
           <button class="btn" [disabled]="busy" (click)="save()">Save</button>
           <button class="btn btn-secondary" [disabled]="busy" (click)="testAlert()">Send a test alert</button>
           <button class="btn btn-secondary" [disabled]="busy" (click)="testSummary()">Send a summary now</button>
@@ -223,7 +225,7 @@
         automatically (at most 3 times in 6 hours). It stays quiet during autotune runs and right after a change.
       </p>
       <div class="flex flex-col gap-3 mt-4">
-        <label class="flex items-center gap-2"><input type="checkbox" [(ngModel)]="watchdog.enabled" /> Watch the hashrate</label>
+        <label class="flex items-start gap-2 leading-snug"><input class="shrink-0 mt-1" type="checkbox" [(ngModel)]="watchdog.enabled" /> Watch the hashrate</label>
         <div class="flex flex-col md:flex-row md:items-center gap-2">
           <label class="w-full md:w-3/12 font-medium">Trip when below</label>
           <div class="w-full md:w-9/12 flex flex-wrap items-center gap-2">
@@ -231,12 +233,12 @@
             <input class="input-text w-24" type="number" min="2" max="120" [(ngModel)]="watchdog.minutes" /> minutes
           </div>
         </div>
-        <label class="flex items-center gap-2"><input type="checkbox" [(ngModel)]="watchdog.restartMining" /> Restart mining when it trips</label>
+        <label class="flex items-start gap-2 leading-snug"><input class="shrink-0 mt-1" type="checkbox" [(ngModel)]="watchdog.restartMining" /> Restart mining when it trips</label>
         <p class="text-secondary text-sm">"Test watchdog" sends an alert and, if the box above is ticked, restarts mining once (about 10 seconds without hashing).</p>
         @if (settings.watchdog.lastEvent) {
           <p class="text-secondary text-sm">Last: {{ settings.watchdog.lastEvent }}</p>
         }
-        <div class="flex gap-2">
+        <div class="flex flex-wrap gap-2">
           <button class="btn" [disabled]="busy" (click)="save()">Save</button>
           <button class="btn btn-secondary" [disabled]="busy" (click)="testWatchdog()">Test watchdog</button>
         </div>
@@ -254,15 +256,15 @@
           firmware's own overheat protection still runs the fan flat out if it ever needs to.
         </p>
         <div class="flex flex-col gap-3 mt-4">
-          <label class="flex items-center gap-2"><input type="checkbox" [(ngModel)]="quiet.enabled" /> Use quiet mode</label>
+          <label class="flex items-start gap-2 leading-snug"><input class="shrink-0 mt-1" type="checkbox" [(ngModel)]="quiet.enabled" /> Use quiet mode</label>
           <div class="flex flex-col md:flex-row md:items-center gap-2">
             <label class="w-full md:w-3/12 font-medium">Fan at most</label>
-            <div class="w-full md:w-9/12 flex items-center gap-2">
+            <div class="w-full md:w-9/12 flex flex-wrap items-center gap-2">
               <input class="input-text w-24" type="number" min="20" max="100" [(ngModel)]="quiet.fanCap" /> %
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <label class="flex items-center gap-2"><input type="checkbox" [(ngModel)]="quiet.scheduled" /> Only from</label>
+            <label class="flex items-start gap-2 leading-snug"><input class="shrink-0 mt-1" type="checkbox" [(ngModel)]="quiet.scheduled" /> Only from</label>
             <input class="input-text w-32" type="time" [(ngModel)]="quietStart" /> to
             <input class="input-text w-32" type="time" [(ngModel)]="quietEnd" />
           </div>
@@ -306,10 +308,10 @@
       </p>
 
       <div class="flex flex-col gap-3 mt-4">
-        <label class="flex items-center gap-2"><input type="checkbox" [(ngModel)]="schedule.enabled" /> Use the schedule</label>
+        <label class="flex items-start gap-2 leading-snug"><input class="shrink-0 mt-1" type="checkbox" [(ngModel)]="schedule.enabled" /> Use the schedule</label>
         <div class="flex flex-col md:flex-row md:items-center gap-2">
           <label class="w-full md:w-3/12 font-medium">Cheap hours</label>
-          <div class="w-full md:w-9/12 flex items-center gap-2">
+          <div class="w-full md:w-9/12 flex flex-wrap items-center gap-2">
             <input class="input-text w-32" type="time" [(ngModel)]="cheapStart" /> to
             <input class="input-text w-32" type="time" [(ngModel)]="cheapEnd" />
           </div>
@@ -335,7 +337,7 @@
           <div class="w-full md:w-9/12"><input id="tz" class="input-text" type="text" [(ngModel)]="schedule.timezone" /></div>
         </div>
         <p class="text-secondary text-sm">
-          The time zone uses the POSIX format. The default is Portugal (<code>WET0WEST,M3.5.0/1,M10.5.0</code>).
+          The time zone uses the POSIX format. The default is Portugal (<code class="break-all">WET0WEST,M3.5.0/1,M10.5.0</code>).
           @if (settings.schedule.localTime) { Miner time now: {{ settings.schedule.localTime }}. }
           @if (settings.schedule.enabled && settings.schedule.active !== 'none') { Running the {{ settings.schedule.active }} hours settings. }
         </p>

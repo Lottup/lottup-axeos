@@ -20,3 +20,16 @@
 }
 
 @import "./app/layout/styles/layout/components";
+
+
+/* Lottup AxeOS: compact data tables that scroll sideways on phones instead of squashing */
+.lottup-table {
+  width: 100%;
+  border-collapse: collapse;
+
+  th, td {
+    padding: 0.35rem 0.75rem 0.35rem 0;
+    white-space: nowrap;
+    vertical-align: top;
+  }
+}

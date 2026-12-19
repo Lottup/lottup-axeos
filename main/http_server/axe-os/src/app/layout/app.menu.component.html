@@ -7,3 +7,8 @@
     }
   }
 </ul>
+<div class="notranslate sm:hidden flex items-center gap-2 px-4 pt-4 mt-4 text-sm" style="border-top: 1px solid var(--color-border-content)">
+  <span class="text-secondary">{{ (i18n.lang$ | async) === 'pt' ? 'Idioma' : 'Language' }}</span>
+  <a class="cursor-pointer inline-block px-3 py-2 rounded" [class.text-primary]="(i18n.lang$ | async) === 'en'" (click)="i18n.setLang('en')">EN</a>
+  <a class="cursor-pointer inline-block px-3 py-2 rounded" [class.text-primary]="(i18n.lang$ | async) === 'pt'" (click)="i18n.setLang('pt')">PT</a>
+</div>

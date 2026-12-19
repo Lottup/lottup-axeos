@@ -3,6 +3,7 @@ import { Observable } from 'rxjs';
 import { LiveDataService } from '../services/live-data.service';
 import { LayoutService } from './service/app.layout.service';
 import { SystemInfo as ISystemInfo } from 'src/app/generated/models';
+import { LottupI18nService } from 'src/app/services/lottup-i18n.service';
 
 @Component({
     selector: 'app-menu',
@@ -16,7 +17,8 @@ export class AppMenuComponent implements OnInit {
 
   constructor(
     public layoutService: LayoutService,
-    private liveDataService: LiveDataService
+    private liveDataService: LiveDataService,
+    public i18n: LottupI18nService,
   ) {
     this.info$ = this.liveDataService.info$;
   }
