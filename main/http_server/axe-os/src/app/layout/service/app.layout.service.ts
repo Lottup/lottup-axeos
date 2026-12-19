@@ -64,7 +64,7 @@ export class LayoutService {
                     document.documentElement.style.setProperty('--color-primary', settings.primaryColor);
                 } else {
                     // Save default red dark theme if no settings exist
-                    const defaultPrimary = '#F80421';
+                    const defaultPrimary = '#FF5A1F';
                     this.themeService.saveThemeSettings({
                         colorScheme: 'dark',
                         primaryColor: defaultPrimary

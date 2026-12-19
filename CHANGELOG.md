@@ -6,6 +6,7 @@ Downloads are on the [releases page](https://github.com/Lottup/lottup-axeos/rele
 
 ## Unreleased
 
+* **The Lottup look.** The interface now matches lottup.pt: its dark blue-black palette, the Lottup orange as the default accent, Space Grotesk for titles and numbers, Inter for text and JetBrains Mono for labels (all embedded, so they work offline), the Lottup logo in the top bar and favicon, and green status LEDs. The light and white schemes are still there on the Theme page.
 * **New look: a clean technical dashboard.** System font for text with the AxeOS face kept for titles, a calmer type scale, rounded cards without heavy shadows, taller buttons and fields that are easier to tap, tables with a quiet header and row lines, a highlighted current page in the menu, and numbers that don't jitter as they change. Works with every colour scheme and theme colour, respects reduced motion, and shows a visible focus ring for keyboard users.
 * **Clearer Update page.** The Lottup AxeOS card comes first; the stock card is now "Manual update", with the official ESP-Miner release clearly labelled and a note that installing it replaces Lottup AxeOS.
 

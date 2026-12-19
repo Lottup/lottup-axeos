@@ -8,6 +8,29 @@
     font-style: normal;
 }
 
+/* Lottup AxeOS: the Lottup.pt type family, embedded so it works offline (SIL Open Font License) */
+@font-face {
+    font-family: 'Space Grotesk';
+    src: url(/assets/fonts/SpaceGrotesk-latin.woff2) format('woff2');
+    font-weight: 300 700;
+    font-display: swap;
+    font-style: normal;
+}
+@font-face {
+    font-family: 'Inter';
+    src: url(/assets/fonts/Inter-latin.woff2) format('woff2');
+    font-weight: 100 900;
+    font-display: swap;
+    font-style: normal;
+}
+@font-face {
+    font-family: 'JetBrains Mono';
+    src: url(/assets/fonts/JetBrainsMono-latin.woff2) format('woff2');
+    font-weight: 100 800;
+    font-display: swap;
+    font-style: normal;
+}
+
 @layer layout {
     @import "./app/layout/styles/layout/layout.scss";
     @import "./app/layout/styles/layout/theme";

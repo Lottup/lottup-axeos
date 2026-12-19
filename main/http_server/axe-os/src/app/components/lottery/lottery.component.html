@@ -128,7 +128,7 @@
       <div>
         <h3>If you hit one</h3>
         @if (payout?.state === 'ok') {
-          <p class="mt-2 text-sm"><i class="pi pi-check-circle text-green-500"></i> Payout check: {{ payout?.detail }}.</p>
+          <p class="mt-2 text-sm flex items-center gap-2"><span class="lt-led on"></span> Payout check: {{ payout?.detail }}.</p>
         } @else if (payout?.state === 'fail') {
           <p class="mt-2 text-sm text-red-500"><i class="pi pi-exclamation-triangle"></i> Payout check: {{ payout?.detail }}! See Lottup settings.</p>
         }

@@ -8,12 +8,16 @@
    ========================================================================== */
 
 :root {
-  --lt-font-ui: 'Segoe UI Variable Text', 'Segoe UI', Inter, Roboto, 'Helvetica Neue', Arial, system-ui, sans-serif;
-  --lt-font-brand: 'Nippo-Regular', var(--lt-font-ui);
+  --lt-font-ui: 'Inter', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, system-ui, sans-serif;
+  --lt-font-brand: 'Space Grotesk', var(--lt-font-ui);
   --lt-font-mono: 'JetBrains Mono', 'Cascadia Mono', Consolas, 'SF Mono', Menlo, monospace;
 
-  --lt-radius-card: 10px;
-  --lt-radius-control: 8px;
+  /* Lottup.pt status colours */
+  --lt-green: #3ddc97;
+  --lt-blue: #4fa8ff;
+
+  --lt-radius-card: 14px;
+  --lt-radius-control: 7px;
   --lt-gap: 1rem;
 
   /* a hair of the theme colour, for hover and active states */
@@ -23,6 +27,27 @@
   --lt-field-bg: color-mix(in oklab, var(--color-bg-content) 55%, var(--color-bg-card));
 
   --border-radius: var(--lt-radius-control);
+}
+
+/* The default dark scheme takes the Lottup.pt palette (the light and white
+   schemes keep their own colours) */
+:root:not(.theme-light):not(.theme-white) {
+  --color-bg-content: #0a0d12;
+  --color-bg-card: #12171f;
+  --card-border: #232b36;
+  --surface-border: #232b36;
+  --color-border-content: #2e3947;
+  --color-text-main: #e7ecf2;
+  --color-text-secondary: #96a2b1;
+  --color-overlay-select-bg: #12171f;
+  --color-overlay-select-border: #232b36;
+  --color-bg-hover: rgba(255, 255, 255, 0.04);
+  --color-primary-text: #16181d;
+  --lt-field-bg: #0e131a;
+}
+
+.theme-light {
+  --color-primary-text: #16181d;
 }
 
 /* --------------------------------------------------------------- base type */
@@ -51,17 +76,17 @@ code, kbd, samp, pre, .font-monospace {
 /* Brand face only where it carries identity: page and card titles */
 h1, h2 {
   font-family: var(--lt-font-brand);
-  font-weight: 400;
-  letter-spacing: 0.01em;
+  font-weight: 600;
+  letter-spacing: -0.02em;
 }
 
 h1 { font-size: 1.85rem; }
 h2 { font-size: 1.45rem; margin-bottom: 0.75rem; }
 
 h3, h4, h5, h6 {
-  font-family: var(--lt-font-ui);
+  font-family: var(--lt-font-brand);
   font-weight: 600;
-  letter-spacing: 0;
+  letter-spacing: -0.01em;
 }
 
 h3 { font-size: 1.1rem; margin: 1.5rem 0 0.6rem 0; }
@@ -104,6 +129,14 @@ a {
   }
 }
 
+/* Dashboard tiles have a fixed height; keep them a little tighter so the
+   wider UI font doesn't push their content into a scrollbar */
+app-home .card {
+  @media (min-width: 768px) {
+    padding: 1.15rem 1.5rem;
+  }
+}
+
 /* Cards nested in cards (dashboard tiles, update page) read as sections, not boxes */
 .card .card {
   background: var(--lt-field-bg);
@@ -120,10 +153,10 @@ hr {
   border-collapse: collapse;
 
   th {
-    font-family: var(--lt-font-ui);
-    font-size: 0.75rem;
-    font-weight: 600;
-    letter-spacing: 0.05em;
+    font-family: var(--lt-font-mono);
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
     color: var(--color-text-secondary);
     padding: 0.5rem 0.75rem 0.5rem 0;
@@ -299,16 +332,19 @@ button:focus:not(:focus-visible) {
   min-width: 0;
 
   .lt-stat-label {
-    font-size: 0.75rem;
-    font-weight: 600;
-    letter-spacing: 0.05em;
+    font-family: var(--lt-font-mono);
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
     color: var(--color-text-secondary);
   }
 
   .lt-stat-value {
-    font-size: 1.35rem;
+    font-family: var(--lt-font-brand);
+    font-size: 1.45rem;
     font-weight: 600;
+    letter-spacing: -0.02em;
     color: var(--color-text-main);
     overflow-wrap: anywhere;
   }
@@ -334,4 +370,67 @@ button:focus:not(:focus-visible) {
   border-radius: var(--lt-radius-control);
   padding: 0.75rem 1rem;
   background: var(--lt-primary-faint);
+}
+
+
+/* Status LED, as on lottup.pt */
+.lt-led {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-border-content);
+  flex-shrink: 0;
+
+  &.on { background: var(--lt-green); box-shadow: 0 0 6px var(--lt-green); }
+  &.warn { background: var(--color-primary); box-shadow: 0 0 6px var(--color-primary); }
+  &.info { background: var(--lt-blue); box-shadow: 0 0 6px var(--lt-blue); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lt-led.on { animation: lt-blink 2.4s ease-in-out infinite; }
+  @keyframes lt-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+}
+
+/* Small orange mono label above a section, as on lottup.pt */
+.lt-kicker {
+  display: block;
+  font-family: var(--lt-font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  color: var(--color-primary);
+  margin-bottom: 0.4rem;
+}
+
+/* Top bar logo: light wordmark on dark schemes, dark one on white */
+.lt-logo {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+
+  img { display: block; height: 28px; width: auto; }
+  .lt-logo-light { display: none; }
+
+  .lt-logo-product {
+    font-family: var(--lt-font-mono);
+    font-size: 0.8rem;
+    color: var(--color-text-secondary);
+    padding: 0.15rem 0.45rem;
+    border: 1px solid var(--color-border-content);
+    border-radius: 999px;
+  }
+
+  @media (max-width: 420px) {
+    img { height: 22px; }
+  }
+}
+
+:root:not(.dark-mode) .lt-logo {
+  .lt-logo-dark { display: none; }
+  .lt-logo-light { display: block; }
+}
+
+/* Primary buttons: orange with dark text, like the site */
+.btn:not(.btn-secondary):not(.btn-danger) {
+  color: var(--color-primary-text);
 }
