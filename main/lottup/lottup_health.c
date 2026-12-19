@@ -9,6 +9,8 @@
 #include "lottup_alerts.h"
 #include "lottup_config.h"
 #include "lottup_health.h"
+#include "lottup_history.h"
+#include <time.h>
 
 static const char * TAG = "lottup_health";
 
@@ -23,6 +25,16 @@ static const char * TAG = "lottup_health";
 #define RSSI_AFTER_S    600
 #define REALERT_S       (6 * 3600)
 
+// Cooling trend: how hard the fan works per watt, now versus the best it was.
+#define KEY_COOL_BASE     "cl_base"
+#define KEY_COOL_ALERTED  "cl_alert"     // unix day of the last alert
+#define COOL_CHECK_S      (6 * 3600)
+#define COOL_WINDOW_S     (3 * 86400)
+#define COOL_MIN_RECORDS  (2 * 96)       // two days of 15 minute records
+#define COOL_WORSE_RATIO  1.30f
+#define COOL_MIN_FAN      60.0f
+#define COOL_REALERT_DAYS 7
+
 typedef struct {
     int64_t since;        // when the problem started, 0 if fine
     int64_t last_alert;
@@ -32,6 +44,8 @@ typedef struct {
 static GlobalState * GLOBAL_STATE;
 static problem_t fan, vin, wifi;
 static char last_event[96];
+static float cool_now, cool_fan;
+static int64_t last_cool_check;
 
 void lottup_health_init(GlobalState * global_state)
 {
@@ -62,9 +76,53 @@ static void track(problem_t * p, bool bad, int64_t now, int after_s, const char 
     ESP_LOGW(TAG, "%s: %s", title, msg);
 }
 
+static void check_cooling(void)
+{
+    time_t t = time(NULL);
+    if (t < 1600000000) return;
+    double fpw, fan;
+    if (lottup_history_fan_per_watt(t - COOL_WINDOW_S, &fpw, &fan) < COOL_MIN_RECORDS || fpw <= 0) return;
+    cool_now = (float) fpw;
+    cool_fan = (float) fan;
+
+    // The baseline is the best (lowest) effort seen so far, e.g. right after a clean.
+    float base = lottup_config_get_float(KEY_COOL_BASE, 0);
+    if (base <= 0 || fpw < base) {
+        lottup_config_set_float(KEY_COOL_BASE, (float) fpw);
+        return;
+    }
+    if (fpw < base * COOL_WORSE_RATIO || fan < COOL_MIN_FAN) return;
+
+    uint16_t today = (uint16_t) (t / 86400 % 65536);
+    uint16_t last = lottup_config_get_u16(KEY_COOL_ALERTED, 0);
+    if (last && (uint16_t) (today - last) < COOL_REALERT_DAYS) return;
+    lottup_config_set_u16(KEY_COOL_ALERTED, today);
+
+    char msg[256];
+    snprintf(msg, sizeof(msg),
+             "Over the last 3 days the fan has had to work %.0f%% harder for the same power than at its best, and now runs at %.0f%% on average. "
+             "Time to clean the heatsink and fan, or the room is warmer than it used to be.",
+             (fpw / base - 1) * 100, fan);
+    lottup_alerts_send(LOTTUP_ALERT_HIGH, "Cooling getting worse", msg);
+    snprintf(last_event, sizeof(last_event), "Cooling getting worse");
+    ESP_LOGW(TAG, "%s", msg);
+}
+
+void lottup_health_reset_cooling(void)
+{
+    lottup_config_set_float(KEY_COOL_BASE, 0);
+    lottup_config_set_u16(KEY_COOL_ALERTED, 0);
+    last_cool_check = 0;
+}
+
 void lottup_health_tick(int64_t now)
 {
     if (!GLOBAL_STATE || !lottup_config_get_bool(KEY_ON, true)) return;
+
+    if ((!last_cool_check || now - last_cool_check > (int64_t) COOL_CHECK_S * 1000000) && time(NULL) > 1600000000) {
+        last_cool_check = now;
+        check_cooling();
+    }
     PowerManagementModule * pm = &GLOBAL_STATE->POWER_MANAGEMENT_MODULE;
     char msg[192];
 
@@ -98,6 +156,11 @@ void lottup_health_settings_json(cJSON * root)
     cJSON * h = cJSON_AddObjectToObject(root, "health");
     cJSON_AddBoolToObject(h, "enabled", lottup_config_get_bool(KEY_ON, true));
     cJSON_AddStringToObject(h, "lastEvent", last_event);
+    float base = lottup_config_get_float(KEY_COOL_BASE, 0);
+    cJSON * c = cJSON_AddObjectToObject(h, "cooling");
+    cJSON_AddBoolToObject(c, "ready", base > 0 && cool_now > 0);
+    cJSON_AddNumberToObject(c, "effortVsBest", base > 0 && cool_now > 0 ? (cool_now / base - 1) * 100 : 0);
+    cJSON_AddNumberToObject(c, "averageFan", cool_fan);
 }
 
 bool lottup_health_apply_json(cJSON * root)

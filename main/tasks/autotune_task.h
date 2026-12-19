@@ -23,6 +23,7 @@ typedef struct {
     float max_vr_temp;   // voltage regulator, °C
     float max_power;     // W
     float error_target;  // %
+    bool quick;          // start from the current settings instead of from scratch
 } autotune_params_t;
 
 void AUTOTUNE_task(void * pvParameters);

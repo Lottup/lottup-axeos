@@ -1245,6 +1245,8 @@ static esp_err_t POST_autotune(httpd_req_t * req)
             .max_power = json_number_or(root, "maxPower", 25),
             .error_target = json_number_or(root, "errorTarget", 3),
         };
+        cJSON * mode = cJSON_GetObjectItem(root, "mode");
+        params.quick = cJSON_IsString(mode) && strcmp(mode->valuestring, "quick") == 0;
         err = AUTOTUNE_start(&params);
     } else {
         cJSON_Delete(root);

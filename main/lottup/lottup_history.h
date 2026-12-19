@@ -25,6 +25,10 @@ typedef struct {
 // Totals for records newer than `since` (unix time). Returns false if none.
 bool lottup_history_stats(time_t since, float (*price_at)(time_t when), lottup_history_stats_t * out);
 
+// Average fan % per watt over records newer than `since`, only counting records
+// where the miner was hashing. Returns the number of records used.
+int lottup_history_fan_per_watt(time_t since, double * fan_per_watt, double * avg_fan);
+
 // Returns the last `hours` of history, downsampled to at most `max_points`.
 cJSON * lottup_history_json(uint32_t hours, uint32_t max_points);
 

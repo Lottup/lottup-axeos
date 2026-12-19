@@ -42,9 +42,15 @@
           <input id="autotuneErrorTarget" class="input-text" type="number" min="0.5" max="10" step="0.5" [(ngModel)]="errorTarget" />
         </div>
       </div>
-      <div>
+      <div class="flex flex-wrap gap-2">
         <button class="btn" [disabled]="busy" (click)="start()">Start autotune</button>
+        <button class="btn btn-secondary" [disabled]="busy" (click)="start(true)">Quick re-tune</button>
       </div>
+      <p class="text-secondary text-sm">
+        "Quick re-tune" starts from your current settings instead of from scratch: it adds a little voltage if the
+        chip is making errors, tries a few small steps up, and confirms the result. It takes about half an hour.
+        Handy after cleaning the miner or when the seasons change.
+      </p>
     </div>
   }
 

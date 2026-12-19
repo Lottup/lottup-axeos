@@ -75,10 +75,11 @@ export class AutotuneComponent implements OnDestroy {
     return this.status?.state === 'running';
   }
 
-  start() {
+  start(quick = false) {
     this.busy = true;
     this.http.post<IAutotuneStatus>('/api/autotune', {
       action: 'start',
+      mode: quick ? 'quick' : 'full',
       profile: this.profile,
       maxTemp: this.maxTemp,
       maxVrTemp: this.maxVrTemp,
@@ -88,7 +89,7 @@ export class AutotuneComponent implements OnDestroy {
       next: status => {
         this.status = status;
         this.busy = false;
-        this.toastr.success('Autotune started');
+        this.toastr.success(quick ? 'Quick re-tune started' : 'Autotune started');
       },
       error: (err: HttpErrorResponse) => {
         this.busy = false;

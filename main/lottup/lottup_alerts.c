@@ -1,5 +1,7 @@
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "esp_crt_bundle.h"
 #include "esp_http_client.h"
@@ -20,6 +22,7 @@
 #include "lottup_quiet.h"
 #include "lottup_payout.h"
 #include "lottup_health.h"
+#include "lottup_pools.h"
 
 static const char * TAG = "lottup_alerts";
 
@@ -34,6 +37,10 @@ static const char * TAG = "lottup_alerts";
 #define KEY_ON_PAYOUT   "al_payout"
 #define KEY_ON_TUNE     "al_tune"
 #define KEY_POOL_HASH   "al_pool_hash"
+#define KEY_NEAR        "al_near"       // near miss: a share above 1/N of a block, 0 = off
+#define KEY_NEAR_DIFF   "nm_diff"       // closest call so far
+#define KEY_NEAR_TIME   "nm_time"
+#define DEFAULT_NEAR    100000
 
 #define MASKED "*****"
 #define POOL_DOWN_AFTER_S   120
@@ -242,6 +249,25 @@ static void monitor_task(void * arg)
         double share = pending_share_diff;
         pending_share_diff = 0;
         float threshold = lottup_config_get_float(KEY_SHARE_DIFF, 0);
+        // Near miss: a share within 1/N of a whole block
+        float near = lottup_config_get_float(KEY_NEAR, DEFAULT_NEAR);
+        double network = (double) GLOBAL_STATE->network_nonce_diff;
+        if (near > 0 && network > 0 && share >= network / near) {
+            float closest = lottup_config_get_float(KEY_NEAR_DIFF, 0);
+            if (share > closest) {
+                char when[16];
+                snprintf(when, sizeof(when), "%lu", (unsigned long) time(NULL));
+                lottup_config_set_float(KEY_NEAR_DIFF, (float) share);
+                lottup_config_set_str(KEY_NEAR_TIME, when);
+            }
+            format_diff(share, d1, sizeof(d1));
+            format_diff(network, d2, sizeof(d2));
+            snprintf(msg, sizeof(msg), "So close! A share of %s, that's 1/%.0f of a block (%s). %s",
+                     d1, network / share, d2, share > closest ? "Your closest call yet." : "");
+            lottup_alerts_send(LOTTUP_ALERT_URGENT, "Near miss", msg);
+            last_share_alert_us = now;   // don't also send a "big share" for it
+        }
+
         if (threshold > 0 && share >= threshold && now - last_share_alert_us > (int64_t) SHARE_ALERT_GAP_S * 1000000) {
             last_share_alert_us = now;
             format_diff(share, d1, sizeof(d1));
@@ -297,6 +323,7 @@ void lottup_alerts_start(GlobalState * global_state)
     lottup_quiet_init(global_state);
     lottup_payout_init(global_state);
     lottup_health_init(global_state);
+    lottup_pools_init(global_state);
     queue = xQueueCreate(8, sizeof(alert_t));
     if (!queue) return;
     // Internal RAM stack: this task reads/writes flash (NVS, SPIFFS), which
@@ -332,6 +359,14 @@ void lottup_alerts_settings_json(cJSON * root)
     cJSON_AddBoolToObject(a, "onPoolDown", lottup_config_get_bool(KEY_ON_POOL, true));
     cJSON_AddBoolToObject(a, "onPayoutChange", lottup_config_get_bool(KEY_ON_PAYOUT, true));
     cJSON_AddBoolToObject(a, "onAutotune", lottup_config_get_bool(KEY_ON_TUNE, true));
+    cJSON_AddNumberToObject(a, "nearMiss", lottup_config_get_float(KEY_NEAR, DEFAULT_NEAR));
+
+    char when[16];
+    float closest = lottup_config_get_float(KEY_NEAR_DIFF, 0);
+    lottup_config_get_str(KEY_NEAR_TIME, when, sizeof(when), "0");
+    cJSON * c = cJSON_AddObjectToObject(root, "closestCall");
+    cJSON_AddNumberToObject(c, "difficulty", closest);
+    cJSON_AddNumberToObject(c, "time", (double) strtoul(when, NULL, 10));
 }
 
 static void apply_str(cJSON * obj, const char * name, const char * key, size_t max)
@@ -361,6 +396,8 @@ void lottup_alerts_apply_json(cJSON * root)
     apply_bool(a, "onPoolDown", KEY_ON_POOL);
     apply_bool(a, "onPayoutChange", KEY_ON_PAYOUT);
     apply_bool(a, "onAutotune", KEY_ON_TUNE);
+    cJSON * near = cJSON_GetObjectItem(a, "nearMiss");
+    if (cJSON_IsNumber(near) && near->valuedouble >= 0 && near->valuedouble <= 1e9) lottup_config_set_float(KEY_NEAR, (float) near->valuedouble);
     cJSON * diff = cJSON_GetObjectItem(a, "shareDiff");
     if (cJSON_IsNumber(diff) && diff->valuedouble >= 0) lottup_config_set_float(KEY_SHARE_DIFF, (float) diff->valuedouble);
 }

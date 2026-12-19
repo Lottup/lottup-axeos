@@ -13,6 +13,9 @@ typedef struct GlobalState GlobalState;
 void lottup_health_init(GlobalState * global_state);
 void lottup_health_tick(int64_t now_us);
 
+// Forget the cooling baseline, e.g. after cleaning the heatsink.
+void lottup_health_reset_cooling(void);
+
 void lottup_health_settings_json(cJSON * root);
 bool lottup_health_apply_json(cJSON * root);
 

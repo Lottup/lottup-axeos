@@ -207,6 +207,29 @@ bool lottup_history_stats(time_t since, float (*price_at)(time_t when), lottup_h
     return out->records > 0;
 }
 
+int lottup_history_fan_per_watt(time_t since, double * fan_per_watt, double * avg_fan)
+{
+    *fan_per_watt = 0;
+    *avg_fan = 0;
+    if (!records || !lock) return 0;
+    double fpw = 0, fan = 0;
+    int n = 0;
+    xSemaphoreTake(lock, portMAX_DELAY);
+    for (int i = 0; i < count; i++) {
+        const record_t * r = ring_get(i);
+        if (!r->timestamp || (time_t) r->timestamp < since || r->hashrate <= 0 || r->power < 5) continue;
+        fpw += r->fan_pct / r->power;
+        fan += r->fan_pct;
+        n++;
+    }
+    xSemaphoreGive(lock);
+    if (n) {
+        *fan_per_watt = fpw / n;
+        *avg_fan = fan / n;
+    }
+    return n;
+}
+
 cJSON * lottup_history_json(uint32_t hours, uint32_t max_points)
 {
     cJSON * root = cJSON_CreateObject();

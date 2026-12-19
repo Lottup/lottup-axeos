@@ -22,6 +22,7 @@
 #include "lottup_quiet.h"
 #include "lottup_payout.h"
 #include "lottup_health.h"
+#include "lottup_pools.h"
 
 static const char * TAG = "lottup_api";
 
@@ -205,8 +206,9 @@ static cJSON * backup_json(void)
     if (q) { cJSON_DeleteItemFromObject(q, "active"); cJSON_DeleteItemFromObject(q, "lastEvent"); }
     cJSON * po = cJSON_GetObjectItem(lottup, "payout");
     if (po) { cJSON_DeleteItemFromObject(po, "state"); cJSON_DeleteItemFromObject(po, "detail"); cJSON_DeleteItemFromObject(po, "pool"); }
+    cJSON_DeleteItemFromObject(lottup, "closestCall");
     cJSON * hl = cJSON_GetObjectItem(lottup, "health");
-    if (hl) cJSON_DeleteItemFromObject(hl, "lastEvent");
+    if (hl) { cJSON_DeleteItemFromObject(hl, "lastEvent"); cJSON_DeleteItemFromObject(hl, "cooling"); }
 
     cJSON * status = AUTOTUNE_status_json();
     cJSON * kt = status ? cJSON_GetObjectItem(status, "keepTuned") : NULL;
@@ -274,6 +276,20 @@ static esp_err_t POST_lottup(httpd_req_t * req)
             return ESP_OK;
         }
         return send_json(req, lottup_update_status());
+    }
+
+    if (path_is(req, "/api/lottup/pools/test")) {
+        cJSON * r = lottup_pools_test();
+        if (!r) {
+            httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Could not run the pool test right now");
+            return ESP_OK;
+        }
+        return send_json(req, r);
+    }
+
+    if (path_is(req, "/api/lottup/cooling/reset")) {
+        lottup_health_reset_cooling();
+        return send_json(req, settings_json());
     }
 
     if (path_is(req, "/api/lottup/watchdog/test")) {

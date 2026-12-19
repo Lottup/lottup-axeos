@@ -331,6 +331,27 @@ static void run(void)
     ESP_LOGI(TAG, "Range %u-%u MHz, %u-%u mV, limits ASIC %.0f C, VR %.0f C, %.0f W, error target %.1f%%",
              freq_lo, freq_hi, mv_lo, mv_hi, at.params.max_temp, at.params.max_vr_temp, at.params.max_power, at.params.error_target);
 
+    if (at.params.quick) {
+        // Quick re-tune: measure the current point, add a little voltage if the
+        // chip is making errors, then fine-tune and confirm as usual.
+        uint16_t f = (uint16_t) lroundf(nvs_config_get_float(NVS_CONFIG_ASIC_FREQUENCY));
+        uint16_t v = nvs_config_get_u16(NVS_CONFIG_ASIC_VOLTAGE);
+        if (f < freq_lo) f = freq_lo;
+        if (f > freq_hi) f = freq_hi;
+        if (v < mv_lo) v = mv_lo;
+        if (v > mv_hi) v = mv_hi;
+        ESP_LOGI(TAG, "Quick re-tune from %u MHz / %u mV", f, v);
+        step_outcome_t outcome;
+        int idx;
+        for (int i = 0; i < 3; i++) {
+            if (!extra_point(f, v, MEASURE_S, i == 0 ? "starting point" : "more voltage", &idx, &outcome)) return;
+            if (outcome != STEP_OK || at.results[idx].error_pct <= at.params.error_target) break;
+            if (v + REFINE_STEP_MV > mv_hi) break;
+            v += REFINE_STEP_MV;
+        }
+        goto pick;
+    }
+
     bool limit_hit = false;
 
     for (; freq <= freq_hi && !limit_hit; freq += FREQUENCY_STEP_MHZ) {
@@ -385,6 +406,7 @@ static void run(void)
         if (mv > mv_hi) break;
     }
 
+pick:
     // Pick the best point for the chosen profile.
     int best = -1;
     for (int i = 0; i < at.result_count; i++) {
@@ -714,6 +736,7 @@ cJSON * AUTOTUNE_status_json(void)
 
     if (at.state != STATE_IDLE) {
         cJSON_AddStringToObject(root, "profile", at.params.profile == AUTOTUNE_PROFILE_EFFICIENCY ? "efficiency" : "max");
+        cJSON_AddStringToObject(root, "mode", at.params.quick ? "quick" : "full");
         cJSON_AddNumberToObject(root, "maxTemp", at.params.max_temp);
         cJSON_AddNumberToObject(root, "maxVrTemp", at.params.max_vr_temp);
         cJSON_AddNumberToObject(root, "maxPower", at.params.max_power);
