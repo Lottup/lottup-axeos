@@ -18,6 +18,10 @@ bool lottup_screen_night(void);
 // Lights the screen for `seconds`, whatever the timeout or night schedule.
 void lottup_screen_wake(int seconds);
 
+// True once after a wake: the screen shows the Lottup logo, then the
+// information. RAM only, for the display task.
+bool lottup_screen_take_logo_request(void);
+
 // True while a wake from the web interface is running. RAM only.
 bool lottup_screen_awake(void);
 

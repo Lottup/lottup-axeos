@@ -14,12 +14,21 @@
 static volatile bool on;
 static volatile int start = DEFAULT_START, end = DEFAULT_END;
 static volatile int64_t wake_until_us;
+static volatile bool logo_request;
 
 void lottup_screen_wake(int seconds)
 {
     if (seconds < 5) seconds = 5;
     if (seconds > 600) seconds = 600;
     wake_until_us = esp_timer_get_time() + (int64_t) seconds * 1000000;
+    logo_request = true;
+}
+
+bool lottup_screen_take_logo_request(void)
+{
+    if (!logo_request) return false;
+    logo_request = false;
+    return true;
 }
 
 bool lottup_screen_awake(void)

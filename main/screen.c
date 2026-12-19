@@ -23,6 +23,7 @@ typedef enum {
     SCR_WELCOME,
     SCR_FIRMWARE,
     SCR_CONNECTION,
+    SCR_LOTTUP_LOGO,
     SCR_BITAXE_LOGO,
     SCR_OSMU_LOGO,
     SCR_URLS,
@@ -43,6 +44,7 @@ typedef enum {
 extern const lv_img_dsc_t bitaxe_logo;
 extern const lv_img_dsc_t bitaxe_logo_large;
 extern const lv_img_dsc_t osmu_logo;
+extern const lv_img_dsc_t lottup_logo;
 extern const lv_img_dsc_t identify_text;
 extern const lv_img_dsc_t bitaxe_background;
 extern const lv_font_t ui_font_DigitalNumbers16;
@@ -53,12 +55,24 @@ extern const lv_font_t ui_font_AngelWish40;
 
 static lv_img_dsc_t bitaxe_logo_inverted;
 static lv_img_dsc_t osmu_logo_inverted;
+static lv_img_dsc_t lottup_logo_inverted;
+static uint8_t lottup_logo_inverted_map[117 * 24 * 2];
 static uint8_t bitaxe_logo_inverted_map[BITAXE_LOGO_INVERTED_SIZE];
 static uint8_t osmu_logo_inverted_map[OSMU_LOGO_INVERTED_SIZE];
 static bool inverted_logos_ready;
 
 static lv_obj_t * screens[MAX_SCREENS];
-static int delays_ms[MAX_SCREENS] = {0, 0, 0, 0, 0, 1000, 3000, 3000, 10000, 10000, 10000, 10000};
+static int delays_ms[MAX_SCREENS] = {
+    [SCR_CONNECTION] = 1000,
+    [SCR_LOTTUP_LOGO] = 3000,
+    [SCR_BITAXE_LOGO] = 3000,
+    [SCR_OSMU_LOGO] = 3000,
+    [SCR_URLS] = 10000,
+    [SCR_STATS] = 10000,
+    [SCR_MINING] = 10000,
+    [SCR_WIFI] = 10000,
+    [SCR_LOTTUP] = 10000,
+};
 
 static int current_screen_time_ms;
 static int current_screen_delay_ms;
@@ -232,10 +246,13 @@ static void init_inverted_logos(void) {
 
     make_inverted_logo(&bitaxe_logo, &bitaxe_logo_inverted, bitaxe_logo_inverted_map, sizeof(bitaxe_logo_inverted_map));
     make_inverted_logo(&osmu_logo, &osmu_logo_inverted, osmu_logo_inverted_map, sizeof(osmu_logo_inverted_map));
+    make_inverted_logo(&lottup_logo, &lottup_logo_inverted, lottup_logo_inverted_map, sizeof(lottup_logo_inverted_map));
     lv_image_cache_drop(&bitaxe_logo);
     lv_image_cache_drop(&osmu_logo);
     lv_image_cache_drop(&bitaxe_logo_inverted);
     lv_image_cache_drop(&osmu_logo_inverted);
+    lv_image_cache_drop(&lottup_logo);
+    lv_image_cache_drop(&lottup_logo_inverted);
     inverted_logos_ready = true;
 }
 
@@ -246,6 +263,15 @@ static const lv_img_dsc_t * get_bitaxe_logo_src(void) {
     }
 
     return &bitaxe_logo;
+}
+
+static const lv_img_dsc_t * get_lottup_logo_src(void) {
+    if (is_large_display()) {
+        init_inverted_logos();
+        return &lottup_logo_inverted;
+    }
+
+    return &lottup_logo;
 }
 
 static const lv_img_dsc_t * get_osmu_logo_src(void) {
@@ -402,8 +428,21 @@ static lv_obj_t * create_scr_connection(const char * ssid, const char * ap_ssid)
     return scr;
 }
 
-#define LOTTUP_SPLASH_LINE1 "Lottup"
-#define LOTTUP_SPLASH_LINE2 "AxeOS"
+// Lottup AxeOS: the <lottup/> wordmark, shown first at boot and when the
+// screen is woken from the web interface
+static lv_obj_t * create_scr_lottup_logo() {
+    lv_obj_t * scr = lv_obj_create(NULL);
+    apply_screen_padding(scr);
+
+    lv_obj_t *img = lv_img_create(scr);
+    lv_img_set_src(img, get_lottup_logo_src());
+    if (is_large_display()) {
+        lv_image_set_scale(img, 512);   // twice the size
+    }
+    lv_obj_align(img, LV_ALIGN_CENTER, 0, 0);
+
+    return scr;
+}
 
 static lv_obj_t * create_scr_bitaxe_logo(const char * name, const char * board_version) {
     lv_obj_t * scr = lv_obj_create(NULL);
@@ -420,11 +459,11 @@ static lv_obj_t * create_scr_bitaxe_logo(const char * name, const char * board_v
     }
 
     lv_obj_t *label1 = lv_label_create(scr);
-    lv_label_set_text(label1, LOTTUP_SPLASH_LINE1);
+    lv_label_set_text(label1, name);
     lv_obj_align(label1, LV_ALIGN_RIGHT_MID, -8, is_large_display() ? -18 : -12);
 
     lv_obj_t *label2 = lv_label_create(scr);
-    lv_label_set_text(label2, LOTTUP_SPLASH_LINE2);
+    lv_label_set_text(label2, board_version);
     lv_obj_align(label2, LV_ALIGN_RIGHT_MID, -8, is_large_display() ? 2 : -4);
 
     return scr;
@@ -837,6 +876,11 @@ static void screen_update_cb(lv_timer_t * timer)
 
     current_screen_time_ms += SCREEN_UPDATE_MS;
 
+    if (lottup_screen_take_logo_request() && !use_stats_background()) {
+        screen_show(SCR_LOTTUP_LOGO);
+        return;
+    }
+
     PowerManagementModule * power_management = &GLOBAL_STATE->POWER_MANAGEMENT_MODULE;
 
     if (use_stats_background()) {
@@ -1045,6 +1089,7 @@ esp_err_t screen_start(GlobalState * global_state)
             screens[SCR_WELCOME] = create_scr_welcome(SYSTEM_MODULE->ap_ssid);
             screens[SCR_FIRMWARE] = create_scr_firmware();
             screens[SCR_CONNECTION] = create_scr_connection(SYSTEM_MODULE->ssid, SYSTEM_MODULE->ap_ssid);
+            screens[SCR_LOTTUP_LOGO] = create_scr_lottup_logo();
             screens[SCR_BITAXE_LOGO] = create_scr_bitaxe_logo(GLOBAL_STATE->DEVICE_CONFIG.family.name, GLOBAL_STATE->DEVICE_CONFIG.board_version);
             screens[SCR_OSMU_LOGO] = create_scr_osmu_logo();
             screens[SCR_URLS] = create_scr_urls();
