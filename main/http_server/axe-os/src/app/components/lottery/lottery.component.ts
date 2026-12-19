@@ -378,6 +378,8 @@ export class LotteryComponent implements OnDestroy {
   bigNumber(n: number): string {
     if (!isFinite(n)) return '∞';
     const units = [
+      { v: 1e18, s: ' quintillion' },
+      { v: 1e15, s: ' quadrillion' },
       { v: 1e12, s: ' trillion' },
       { v: 1e9, s: ' billion' },
       { v: 1e6, s: ' million' },

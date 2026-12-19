@@ -290,7 +290,7 @@
           <input class="input-text w-32" type="time" [(ngModel)]="screenStart" /> to
           <input class="input-text w-32" type="time" [(ngModel)]="screenEnd" />
         </div>
-        @if (settings.screen?.offNow) {
+        @if (settings.screen.offNow) {
           <p class="text-secondary text-sm flex items-center gap-2"><span class="lt-led info"></span> The screen is off right now.</p>
         }
         <div><button class="btn" [disabled]="busy" (click)="save()">Save</button></div>

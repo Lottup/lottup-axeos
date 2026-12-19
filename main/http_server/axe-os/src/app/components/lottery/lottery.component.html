@@ -229,7 +229,7 @@
       <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 mt-3">
         @for (a of achievements; track a.id) {
           <div class="lt-badge" [class.lt-badge-on]="a.unlocked">
-            <i class="pi {{ icon(a) }} lt-badge-icon"></i>
+            <span class="lt-badge-icon"><i class="pi {{ icon(a) }}"></i></span>
             <div class="min-w-0 flex-1">
               <div class="font-semibold">{{ a.title }}</div>
               <div class="text-secondary text-sm">{{ a.description }}</div>

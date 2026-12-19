@@ -6,6 +6,13 @@ Downloads are on the [releases page](https://github.com/Lottup/lottup-axeos/rele
 
 ## Unreleased
 
+* **Achievements.** Fourteen milestones on the Lottery page (best share clubs from 1 M to 1 T, near misses, a week and a month without a restart, 1 EH of work, a finished autotune, a block), each with the date it was reached and an optional alert.
+* **"A solo miner won."** Every 20 minutes the miner looks at the latest blocks on mempool.space and sends an alert when Solo CK, Public Pool, Braiins Solo or another solo pool finds one. The last solo win shows on the Lottery page.
+* **Bitcoin calendar.** The next difficulty change and how it moves your odds, with an alert the day before and after, and a halving countdown with alerts 100, 30, 7 and 1 day before.
+* **Screen at night.** Turns the miner's OLED off during the hours you choose; the BOOT button still wakes it for a moment.
+* **Automatic updates.** A daily check for a newer Lottup AxeOS release (never the official ESP-Miner ones), one alert per new version and, if you want, a verified install at night.
+* Settings buttons wrap on phones instead of running off the screen, more of the Settings page is in Portuguese, and very large numbers read properly (9.0 quintillion hashes).
+
 * **The Lottup look.** The interface now matches lottup.pt: its dark blue-black palette, the Lottup orange as the default accent, Space Grotesk for titles and numbers, Inter for text and JetBrains Mono for labels (all embedded, so they work offline), the Lottup logo in the top bar and favicon, and green status LEDs. The light and white schemes are still there on the Theme page.
 * **New look: a clean technical dashboard.** System font for text with the AxeOS face kept for titles, a calmer type scale, rounded cards without heavy shadows, taller buttons and fields that are easier to tap, tables with a quiet header and row lines, a highlighted current page in the menu, and numbers that don't jitter as they change. Works with every colour scheme and theme colour, respects reduced motion, and shows a visible focus ring for keyboard users.
 * **Clearer Update page.** The Lottup AxeOS card comes first; the stock card is now "Manual update", with the official ESP-Miner release clearly labelled and a note that installing it replaces Lottup AxeOS.

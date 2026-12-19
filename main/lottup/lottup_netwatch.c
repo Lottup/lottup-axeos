@@ -8,6 +8,7 @@
 #include "esp_heap_caps.h"
 #include "esp_http_client.h"
 #include "esp_log.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
@@ -32,7 +33,8 @@ static const char * TAG = "lottup_netwatch";
 #define API             "https://mempool.space/api"
 #define POLL_S          (20 * 60)
 #define FIRST_POLL_S    90            // after boot, once Wi-Fi and the clock are up
-#define RETRY_S         (5 * 60)
+#define RETRY_S         60            // couldn't start the task (memory is tight right after boot)
+#define FAIL_RETRY_S    (5 * 60)      // mempool.space didn't answer
 #define BLOCK_S         600
 #define HALVING_EVERY   210000
 #define DAY_BLOCKS      144
@@ -315,8 +317,12 @@ static void worker(void * arg)
         check_blocks();
         net.known = net.height > 0;
         net.updated = time(NULL);
-        if (!net.known) strlcpy(net.error, "Could not reach mempool.space", sizeof(net.error));
-        else net.error[0] = '\0';
+        if (!net.known) {
+            strlcpy(net.error, "Could not reach mempool.space", sizeof(net.error));
+            next_poll_us = esp_timer_get_time() + (int64_t) FAIL_RETRY_S * 1000000;
+        } else {
+            net.error[0] = '\0';
+        }
     }
     lottup_update_daily();
     busy = false;
