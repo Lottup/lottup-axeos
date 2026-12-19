@@ -4,6 +4,11 @@ Every Lottup AxeOS release is listed here, newest first. Versions follow the ESP
 
 Downloads are on the [releases page](https://github.com/Lottup/lottup-axeos/releases).
 
+## Unreleased
+
+* **New look: a clean technical dashboard.** System font for text with the AxeOS face kept for titles, a calmer type scale, rounded cards without heavy shadows, taller buttons and fields that are easier to tap, tables with a quiet header and row lines, a highlighted current page in the menu, and numbers that don't jitter as they change. Works with every colour scheme and theme colour, respects reduced motion, and shows a visible focus ring for keyboard users.
+* **Clearer Update page.** The Lottup AxeOS card comes first; the stock card is now "Manual update", with the official ESP-Miner release clearly labelled and a note that installing it replaces Lottup AxeOS.
+
 ## v2.15.4-lottup.3 (2026-12-19)
 
 A big one. New pages: **Lottery**, **History** and **Lottup settings**.

@@ -1,0 +1,337 @@
+/* ==========================================================================
+   Lottup AxeOS design: a clean technical dashboard.
+
+   Loaded in the `axe-os` layer, after the stock layout styles and before
+   Tailwind's utilities, so utility classes in templates still win. Colours
+   come from the theme variables, so every scheme (dark, light, white) and
+   every theme colour keeps working.
+   ========================================================================== */
+
+:root {
+  --lt-font-ui: 'Segoe UI Variable Text', 'Segoe UI', Inter, Roboto, 'Helvetica Neue', Arial, system-ui, sans-serif;
+  --lt-font-brand: 'Nippo-Regular', var(--lt-font-ui);
+  --lt-font-mono: 'JetBrains Mono', 'Cascadia Mono', Consolas, 'SF Mono', Menlo, monospace;
+
+  --lt-radius-card: 10px;
+  --lt-radius-control: 8px;
+  --lt-gap: 1rem;
+
+  /* a hair of the theme colour, for hover and active states */
+  --lt-primary-soft: color-mix(in oklab, var(--color-primary) 14%, transparent);
+  --lt-primary-faint: color-mix(in oklab, var(--color-primary) 7%, transparent);
+  --lt-line: color-mix(in oklab, var(--color-border-content) 55%, transparent);
+  --lt-field-bg: color-mix(in oklab, var(--color-bg-content) 55%, var(--color-bg-card));
+
+  --border-radius: var(--lt-radius-control);
+}
+
+/* --------------------------------------------------------------- base type */
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  font-family: var(--lt-font-ui);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Numbers that change shouldn't make the layout jitter */
+body, input, table {
+  font-variant-numeric: tabular-nums;
+}
+
+code, kbd, samp, pre, .font-monospace {
+  font-family: var(--lt-font-mono);
+  font-size: 0.92em;
+}
+
+/* Brand face only where it carries identity: page and card titles */
+h1, h2 {
+  font-family: var(--lt-font-brand);
+  font-weight: 400;
+  letter-spacing: 0.01em;
+}
+
+h1 { font-size: 1.85rem; }
+h2 { font-size: 1.45rem; margin-bottom: 0.75rem; }
+
+h3, h4, h5, h6 {
+  font-family: var(--lt-font-ui);
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+h3 { font-size: 1.1rem; margin: 1.5rem 0 0.6rem 0; }
+h4 { font-size: 1rem; }
+h5 { font-size: 0.95rem; }
+h6 { font-size: 0.85rem; }
+
+p {
+  line-height: 1.6;
+}
+
+a {
+  text-underline-offset: 2px;
+}
+
+.text-secondary {
+  color: var(--color-text-secondary);
+}
+
+/* --------------------------------------------------------------- surfaces */
+
+.card {
+  border-radius: var(--lt-radius-card);
+  border: 1px solid var(--card-border);
+  box-shadow: none;
+  padding: 1.25rem;
+  margin-bottom: var(--lt-gap);
+
+  @media (min-width: 768px) {
+    padding: 1.5rem 1.75rem;
+  }
+
+  &.chart {
+    padding: 10px;
+  }
+
+  > h2:first-child,
+  > div:first-child > h2:first-child {
+    margin-top: 0;
+  }
+}
+
+/* Cards nested in cards (dashboard tiles, update page) read as sections, not boxes */
+.card .card {
+  background: var(--lt-field-bg);
+  border-color: var(--lt-line);
+}
+
+hr {
+  border-top-color: var(--lt-line);
+}
+
+/* --------------------------------------------------------------- tables */
+
+.card table:not(.heatmap) {
+  border-collapse: collapse;
+
+  th {
+    font-family: var(--lt-font-ui);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--color-text-secondary);
+    padding: 0.5rem 0.75rem 0.5rem 0;
+    border-bottom: 1px solid var(--lt-line);
+    text-align: left;
+    white-space: nowrap;
+  }
+
+  td {
+    padding: 0.55rem 0.75rem 0.55rem 0;
+    border-bottom: 1px solid var(--lt-line);
+  }
+
+  tbody tr:last-child td {
+    border-bottom: 0;
+  }
+
+  tbody tr {
+    transition: background-color 0.15s;
+  }
+
+  tbody tr:hover td {
+    background-color: var(--lt-primary-faint);
+  }
+}
+
+.lottup-table {
+  th, td {
+    padding-right: 1rem;
+  }
+}
+
+/* --------------------------------------------------------------- forms */
+
+label {
+  line-height: 1.4;
+}
+
+input[type='checkbox'],
+input[type='radio'] {
+  accent-color: var(--color-primary);
+  width: 1rem;
+  height: 1rem;
+}
+
+select.input-text {
+  appearance: none;
+  padding-right: 2.25rem;
+  background-image: linear-gradient(45deg, transparent 50%, var(--color-text-secondary) 50%),
+                    linear-gradient(135deg, var(--color-text-secondary) 50%, transparent 50%);
+  background-position: calc(100% - 1.1rem) 52%, calc(100% - 0.75rem) 52%;
+  background-size: 0.35rem 0.35rem;
+  background-repeat: no-repeat;
+}
+
+fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+fieldset:disabled {
+  opacity: 0.55;
+}
+
+/* --------------------------------------------------------------- top bar */
+
+.layout-topbar {
+  box-shadow: none;
+  border-bottom: 1px solid var(--card-border);
+  backdrop-filter: saturate(140%) blur(6px);
+  background-color: color-mix(in oklab, var(--color-bg-card) 92%, transparent);
+
+  ul a {
+    border-radius: var(--lt-radius-control);
+    transition: color 0.15s;
+
+    &:hover {
+      color: var(--color-primary);
+    }
+  }
+}
+
+/* --------------------------------------------------------------- side menu */
+
+.layout-sidebar {
+  border-radius: var(--lt-radius-card);
+  border: 1px solid var(--card-border);
+  box-shadow: none;
+  padding: 1rem 0.75rem;
+}
+
+.layout-menu ul a {
+  border-radius: var(--lt-radius-control);
+  padding: 0.6rem 0.85rem;
+  margin: 1px 0;
+  color: var(--color-text-secondary);
+  font-weight: 500;
+
+  .layout-menuitem-icon {
+    width: 1.1rem;
+    text-align: center;
+    opacity: 0.85;
+  }
+
+  &:hover {
+    color: var(--color-text-main);
+  }
+
+  &.active-route {
+    font-weight: 600;
+    color: var(--color-text-main);
+    background-color: var(--lt-primary-soft);
+    box-shadow: inset 3px 0 0 var(--color-primary);
+
+    .layout-menuitem-icon {
+      color: var(--color-primary);
+      opacity: 1;
+    }
+  }
+}
+
+.layout-menu .menu-separator {
+  border-top: 1px solid var(--lt-line);
+  margin: 0.6rem 0.5rem;
+}
+
+/* --------------------------------------------------------------- content */
+
+.layout-main-container {
+  @media (max-width: 575px) {
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
+  }
+}
+
+/* Toasts: match the cards */
+.toast-container .ngx-toastr {
+  border-radius: var(--lt-radius-control);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  font-family: var(--lt-font-ui);
+}
+
+/* --------------------------------------------------------------- focus & motion */
+
+:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+a:focus:not(:focus-visible),
+button:focus:not(:focus-visible) {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* --------------------------------------------------------------- Lottup building blocks */
+
+/* A small label above a big value */
+.lt-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+
+  .lt-stat-label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--color-text-secondary);
+  }
+
+  .lt-stat-value {
+    font-size: 1.35rem;
+    font-weight: 600;
+    color: var(--color-text-main);
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Inline status pill */
+.lt-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: var(--lt-primary-soft);
+  color: var(--color-text-main);
+  white-space: nowrap;
+}
+
+.lt-callout {
+  border: 1px solid var(--lt-line);
+  border-left: 3px solid var(--color-primary);
+  border-radius: var(--lt-radius-control);
+  padding: 0.75rem 1rem;
+  background: var(--lt-primary-faint);
+}

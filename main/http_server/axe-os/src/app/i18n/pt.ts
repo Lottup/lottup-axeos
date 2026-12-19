@@ -422,6 +422,13 @@ export const PT_TEXTS: Record<string, string> = {
   'Time': 'Hora',
 
   // ---------------- AxeOS: update ----------------
+  'Manual update': 'Atualização manual',
+  'Upload a firmware file yourself, or look up the official ESP-Miner release from bitaxeorg. Installing an official release replaces Lottup AxeOS with the stock AxeOS (your settings are kept). For Lottup AxeOS updates, use the card above.':
+    'Envia tu um ficheiro de firmware, ou consulta a versão oficial do ESP-Miner da bitaxeorg. Instalar uma versão oficial substitui o Lottup AxeOS pelo AxeOS original (as tuas definições mantêm-se). Para atualizar o Lottup AxeOS, usa o cartão acima.',
+  'Official ESP-Miner:': 'ESP-Miner oficial:',
+  'If an incompatible custom UI is loaded, visit': 'Se for carregada uma interface personalizada incompatível, abre',
+  'to disable Custom Frondend.': 'para desativar a interface personalizada.',
+  'Firmware binaries are not yet available for this release. Please check back shortly.': 'Os ficheiros de firmware desta versão ainda não estão disponíveis. Volta a verificar daqui a pouco.',
   'Current Version:': 'Versão atual:',
   'Latest Release:': 'Última versão:',
   'Check': 'Verificar',
@@ -571,5 +578,7 @@ export const PT_PATTERNS: [string, string][] = [
   ['Downloading {}', 'A transferir {}'],
   ['Installed {}, restarting', 'Instalado {}, a reiniciar'],
   ['{} is available', '{} está disponível'],
+  ['Current Version: {}', 'Versão atual: {}'],
+  ['Official ESP-Miner: {}', 'ESP-Miner oficial: {}'],
   ['(released {}).', '(lançada a {}).'],
 ];

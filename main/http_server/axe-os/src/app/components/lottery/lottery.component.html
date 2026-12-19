@@ -21,17 +21,17 @@
     }
 
     <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
-      <div>
-        <div class="text-secondary text-sm">Your hashrate</div>
-        <div class="text-xl md:text-2xl font-medium break-words">{{ hashrate(info.hashRate * 1e9) }}</div>
+      <div class="lt-stat">
+        <div class="lt-stat-label">Your hashrate</div>
+        <div class="lt-stat-value">{{ hashrate(info.hashRate * 1e9) }}</div>
       </div>
-      <div>
-        <div class="text-secondary text-sm">Bitcoin network</div>
-        <div class="text-xl md:text-2xl font-medium break-words">{{ hashrate(networkHashrate) }}</div>
+      <div class="lt-stat">
+        <div class="lt-stat-label">Bitcoin network</div>
+        <div class="lt-stat-value">{{ hashrate(networkHashrate) }}</div>
       </div>
-      <div>
-        <div class="text-secondary text-sm">Your slice of it</div>
-        <div class="text-xl md:text-2xl font-medium break-words">1 in {{ bigNumber(1 / shareOfNetwork) }}</div>
+      <div class="lt-stat">
+        <div class="lt-stat-label">Your slice of it</div>
+        <div class="lt-stat-value">1 in {{ bigNumber(1 / shareOfNetwork) }}</div>
       </div>
     </div>
 
@@ -70,10 +70,10 @@
     <h3 class="mt-6">What it costs</h3>
     @if (hasPrices) {
       <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-2">
-        <div><div class="text-secondary text-sm">Per day</div><div class="text-xl font-medium">{{ cost(86400) }}</div></div>
-        <div><div class="text-secondary text-sm">Per month</div><div class="text-xl font-medium">{{ cost(30.44 * 86400) }}</div></div>
-        <div><div class="text-secondary text-sm">Per year</div><div class="text-xl font-medium">{{ cost(365.25 * 86400) }}</div></div>
-        <div><div class="text-secondary text-sm">Power now</div><div class="text-xl font-medium">{{ info.power | number: '1.1-1' }} W</div></div>
+        <div class="lt-stat"><div class="lt-stat-label">Per day</div><div class="lt-stat-value">{{ cost(86400) }}</div></div>
+        <div class="lt-stat"><div class="lt-stat-label">Per month</div><div class="lt-stat-value">{{ cost(30.44 * 86400) }}</div></div>
+        <div class="lt-stat"><div class="lt-stat-label">Per year</div><div class="lt-stat-value">{{ cost(365.25 * 86400) }}</div></div>
+        <div class="lt-stat"><div class="lt-stat-label">Power now</div><div class="lt-stat-value">{{ info.power | number: '1.1-1' }} W</div></div>
       </div>
       <p class="text-secondary mt-2">
         At this rate, finding a block would take on average
@@ -96,11 +96,11 @@
     } @else {
       @if (btcPrice) {
         <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-2">
-          <div><div class="text-secondary text-sm">Bitcoin price</div><div class="text-xl font-medium">{{ fiatMoney(btcPrice) }}</div></div>
-          <div><div class="text-secondary text-sm">A block would pay</div><div class="text-xl font-medium text-primary">{{ fiatMoney(rewardBtc * btcPrice) }}</div></div>
-          <div><div class="text-secondary text-sm">Average reward per year</div><div class="text-xl font-medium">{{ fiatMoney(expectedValuePerYear) }}</div></div>
+          <div class="lt-stat"><div class="lt-stat-label">Bitcoin price</div><div class="lt-stat-value">{{ fiatMoney(btcPrice) }}</div></div>
+          <div class="lt-stat"><div class="lt-stat-label">A block would pay</div><div class="lt-stat-value text-primary">{{ fiatMoney(rewardBtc * btcPrice) }}</div></div>
+          <div class="lt-stat"><div class="lt-stat-label">Average reward per year</div><div class="lt-stat-value">{{ fiatMoney(expectedValuePerYear) }}</div></div>
           @if (hasPrices) {
-            <div><div class="text-secondary text-sm">Electricity per year</div><div class="text-xl font-medium">{{ cost(365.25 * 86400) }}</div></div>
+            <div class="lt-stat"><div class="lt-stat-label">Electricity per year</div><div class="lt-stat-value">{{ cost(365.25 * 86400) }}</div></div>
           }
         </div>
         <p class="text-secondary text-sm mt-2">
@@ -151,10 +151,10 @@
 
     <h3 class="mt-6">Lifetime</h3>
     <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-2">
-      <div><div class="text-secondary text-sm">Hashes done</div><div class="text-xl font-medium">{{ lifetimeTickets }}</div></div>
-      <div><div class="text-secondary text-sm">Time mining</div><div class="text-xl font-medium">{{ duration(info.totalUptimeSeconds ?? info.uptimeSeconds) }}</div></div>
-      <div><div class="text-secondary text-sm">Chance so far</div><div class="text-xl font-medium">{{ percent(lifetimeChance) }}</div></div>
-      <div><div class="text-secondary text-sm">Blocks found</div><div class="text-xl font-medium">{{ info.blockFound }}</div></div>
+      <div class="lt-stat"><div class="lt-stat-label">Hashes done</div><div class="lt-stat-value">{{ lifetimeTickets }}</div></div>
+      <div class="lt-stat"><div class="lt-stat-label">Time mining</div><div class="lt-stat-value">{{ duration(info.totalUptimeSeconds ?? info.uptimeSeconds) }}</div></div>
+      <div class="lt-stat"><div class="lt-stat-label">Chance so far</div><div class="lt-stat-value">{{ percent(lifetimeChance) }}</div></div>
+      <div class="lt-stat"><div class="lt-stat-label">Blocks found</div><div class="lt-stat-value">{{ info.blockFound }}</div></div>
     </div>
     <p class="text-secondary text-sm mt-2">
       "Chance so far" is the probability that all the hashes this miner has ever done would have found at least one
