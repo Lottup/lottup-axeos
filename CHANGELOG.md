@@ -48,6 +48,7 @@ A big one. New pages: **Lottery**, **History** and **Lottup settings**.
 ## v2.15.4-lottup.2 (2026-12-18)
 
 * **Autotune built into the firmware.** A new Autotune page in the web interface finds the best frequency and core voltage for your chip and applies it, with no computer needed. Pick max hashrate or max efficiency, set your temperature and power limits, and watch the results come in. Limits are checked every second and the original settings come back if you stop the run or something goes wrong.
+* The PC version of the autotune is now part of this repository, in [`autotune/`](autotune/).
 * New API: `GET /api/autotune` for the status and results, `POST /api/autotune` with `{"action":"start"}` or `{"action":"stop"}`.
 
 ## v2.15.4-lottup.1 (2026-12-18)
@@ -55,4 +56,3 @@ A big one. New pages: **Lottery**, **History** and **Lottup settings**.
 The first release, based on ESP-Miner v2.15.4.
 
 * Lottup AxeOS name in the browser tab, the top bar of the web interface and the boot screen on the device.
-* The autotune tool is now part of this repository, in [`autotune/`](autotune/).
