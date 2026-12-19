@@ -133,8 +133,13 @@ a {
    wider UI font doesn't push their content into a scrollbar */
 app-home .card {
   @media (min-width: 768px) {
-    padding: 1.15rem 1.5rem;
+    padding: 1rem 1.5rem;
   }
+}
+
+app-home .grid-stack-item-content > .card > h2:first-child,
+app-home .grid-stack-item-content > .card h2 {
+  margin-bottom: 0.5rem;
 }
 
 /* Cards nested in cards (dashboard tiles, update page) read as sections, not boxes */
@@ -149,7 +154,9 @@ hr {
 
 /* --------------------------------------------------------------- tables */
 
-.card table:not(.heatmap) {
+/* Data tables get header and row lines; the dashboard's compact stat
+   tables (error, expected, 1m/10m/1h averages) stay plain */
+.card table:not(.heatmap):not(app-home table) {
   border-collapse: collapse;
 
   th {
