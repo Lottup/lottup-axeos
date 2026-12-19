@@ -1,5 +1,6 @@
+// Lottup AxeOS: links in the theme colour (primary-text is the dark text on orange buttons)
 a {
-    color: var(--color-primary-text);
+    color: var(--color-primary);
 }
 
 ::ng-deep .instant-progress .p-progressbar-value {
