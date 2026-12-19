@@ -1,5 +1,13 @@
+@if (celebrate) {
+  <app-confetti></app-confetti>
+}
 <div class="card">
-  <h2>Lottery</h2>
+  <div class="flex flex-wrap items-center gap-3">
+    <h2 class="m-0">Lottery</h2>
+    @if (info) {
+      <button class="btn btn-secondary text-sm ml-auto" (click)="shareCard()"><i class="pi pi-image"></i> Share card</button>
+    }
+  </div>
   <p class="text-secondary mt-2">
     Solo mining is a lottery: every hash is a ticket, and the odds only depend on how many hashes your miner makes
     compared to the whole Bitcoin network. Here are your real numbers.
@@ -140,6 +148,28 @@
         </p>
       </div>
     </div>
+
+    <h3 class="mt-6">Lifetime</h3>
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-2">
+      <div><div class="text-secondary text-sm">Hashes done</div><div class="text-xl font-medium">{{ lifetimeTickets }}</div></div>
+      <div><div class="text-secondary text-sm">Time mining</div><div class="text-xl font-medium">{{ duration(info.totalUptimeSeconds ?? info.uptimeSeconds) }}</div></div>
+      <div><div class="text-secondary text-sm">Chance so far</div><div class="text-xl font-medium">{{ percent(lifetimeChance) }}</div></div>
+      <div><div class="text-secondary text-sm">Blocks found</div><div class="text-xl font-medium">{{ info.blockFound }}</div></div>
+    </div>
+    <p class="text-secondary text-sm mt-2">
+      "Chance so far" is the probability that all the hashes this miner has ever done would have found at least one
+      block, at today's difficulty.
+    </p>
+
+    @if (closestCall) {
+      <h3 class="mt-6">Closest call</h3>
+      <p class="mt-2">
+        <i class="pi pi-star-fill text-primary"></i>
+        A share of <span class="font-medium">{{ closestCall.difficulty | diffSuffix }}</span>
+        on {{ closestCall.time * 1000 | date: 'yyyy-MM-dd HH:mm' }}:
+        1/{{ bigNumber(info.networkDifficulty / closestCall.difficulty) }} of a block.
+      </p>
+    }
 
     @if (top.length) {
       <h3 class="mt-6">Best shares</h3>

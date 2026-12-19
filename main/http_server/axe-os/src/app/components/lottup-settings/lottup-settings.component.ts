@@ -21,6 +21,7 @@ interface ILottupSettings {
     onPoolDown: boolean;
     onPayoutChange: boolean;
     onAutotune: boolean;
+    nearMiss: number;
   };
   schedule: {
     enabled: boolean;
@@ -37,7 +38,7 @@ interface ILottupSettings {
   electricity: IElectricity;
   summary: { enabled: boolean; time: number };
   payout: { enabled: boolean; minPercent: number; pauseOnFail: boolean; state: string; detail: string; pool: string };
-  health: { enabled: boolean; lastEvent: string };
+  health: { enabled: boolean; lastEvent: string; cooling: { ready: boolean; effortVsBest: number; averageFan: number } };
   quiet: { enabled: boolean; fanCap: number; scheduled: boolean; start: number; end: number; active: boolean; lastEvent: string };
   watchdog: {
     enabled: boolean;
@@ -64,6 +65,8 @@ export class LottupSettingsComponent implements OnDestroy {
   public quiet?: ILottupSettings['quiet'];
   public payout?: ILottupSettings['payout'];
   public healthEnabled = true;
+  public poolTest?: { host: string; port: number; fee?: string; solo: boolean; configured: boolean; ms?: number; error?: string }[];
+  public testingPools = false;
   public quietStart = '22:00';
   public quietEnd = '07:00';
   public cheapStart = '22:00';
@@ -249,6 +252,28 @@ export class LottupSettingsComponent implements OnDestroy {
     this.http.post('/api/system/restart', {}).subscribe({
       next: () => this.toastr.info('Restarting'),
       error: () => this.toastr.info('Restarting'),
+    });
+  }
+
+  testPools() {
+    this.testingPools = true;
+    this.http.post<any>('/api/lottup/pools/test', {}).subscribe({
+      next: r => {
+        this.testingPools = false;
+        this.poolTest = (r.pools ?? []).sort((a: any, b: any) => (a.ms ?? 1e9) - (b.ms ?? 1e9));
+      },
+      error: err => { this.testingPools = false; this.handleError(err, 'Could not test the pools'); },
+    });
+  }
+
+  get fastestSolo(): string | undefined {
+    return this.poolTest?.find(p => p.solo && p.ms !== undefined)?.host;
+  }
+
+  resetCooling() {
+    this.http.post<ILottupSettings>('/api/lottup/cooling/reset', {}).subscribe({
+      next: s => { if (this.settings) this.settings.health = s.health; this.toastr.success('Cooling baseline reset'); },
+      error: err => this.handleError(err, 'Could not reset'),
     });
   }
 

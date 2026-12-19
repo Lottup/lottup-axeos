@@ -71,6 +71,46 @@
       </div>
     }
 
+    <!-- Pool advisor -->
+    <div class="card mt-4">
+      <h2>Pool advisor</h2>
+      <p class="text-secondary mt-2">
+        Measures how long it takes the miner to reach well-known solo pools and the ones you have set up. A closer pool
+        gets new work to the miner a little sooner. Nothing is mined or sent: each connection is closed straight away.
+        Fees are as published by each pool.
+      </p>
+      <button class="btn mt-3" [disabled]="testingPools" (click)="testPools()">{{ testingPools ? 'Testing...' : 'Test pools' }}</button>
+      @if (poolTest) {
+        <div class="mt-4 overflow-x-auto">
+          <table class="w-full">
+            <thead>
+              <tr>
+                <th class="text-secondary font-medium text-left">Pool</th>
+                <th class="text-secondary font-medium text-left">Connect time</th>
+                <th class="text-secondary font-medium text-left">Fee</th>
+                <th class="text-secondary font-medium text-left"></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (p of poolTest; track p.host + p.port) {
+                <tr>
+                  <td>{{ p.host }}:{{ p.port }}</td>
+                  <td>@if (p.ms !== undefined) { {{ p.ms }} ms } @else { <span class="text-red-500">{{ p.error }}</span> }</td>
+                  <td>{{ p.fee ?? '' }}</td>
+                  <td class="text-secondary text-sm">
+                    @if (p.configured) { in your pools }
+                    @if (!p.solo) { not solo }
+                    @if (p.host === fastestSolo) { <span class="text-primary">closest solo pool</span> }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <p class="text-secondary text-sm mt-2">To switch, change your pool on the Pool page (keep your own Bitcoin address as the user).</p>
+      }
+    </div>
+
     <!-- Electricity -->
     <div class="card mt-4">
       <h2>Electricity</h2>
@@ -129,6 +169,13 @@
         <label class="flex items-center gap-2"><input type="checkbox" [(ngModel)]="alerts.onBlock" /> A block is found</label>
         <label class="flex items-center gap-2"><input type="checkbox" [(ngModel)]="alerts.onBestShare" /> There's a new best share ever</label>
         <div class="flex flex-col md:flex-row md:items-center gap-2">
+          <label for="nearMiss" class="w-full md:w-3/12">A near miss: a share above 1 /</label>
+          <div class="w-full md:w-9/12 flex items-center gap-2">
+            <input id="nearMiss" class="input-text w-40" type="number" min="0" step="1000" [(ngModel)]="alerts.nearMiss" />
+            <span class="text-secondary text-sm">of a block (0 turns it off; 100000 happens every couple of months at 1 TH/s)</span>
+          </div>
+        </div>
+        <div class="flex flex-col md:flex-row md:items-center gap-2">
           <label for="shareDiff" class="w-full md:w-3/12">A share is bigger than</label>
           <div class="w-full md:w-9/12"><input id="shareDiff" class="input-text" type="text" placeholder="Off (e.g. 500M or 1G)" [(ngModel)]="shareDiffText" /></div>
         </div>
@@ -140,6 +187,16 @@
         @if (settings.health.lastEvent) {
           <p class="text-secondary text-sm">Last hardware event: {{ settings.health.lastEvent }}</p>
         }
+        <p class="text-secondary text-sm">
+          Cooling:
+          @if (settings.health.cooling.ready) {
+            the fan works {{ settings.health.cooling.effortVsBest | number: '1.0-0' }}% harder per watt than at its best
+            (average {{ settings.health.cooling.averageFan | number: '1.0-0' }}%). You get an alert at 30% worse.
+            <a class="text-primary cursor-pointer" (click)="resetCooling()">I just cleaned it, reset</a>
+          } @else {
+            needs a couple of days of history before it can compare.
+          }
+        </p>
         <div class="flex flex-wrap items-center gap-2">
           <label class="flex items-center gap-2"><input type="checkbox" [(ngModel)]="summaryEnabled" /> Send a daily summary at</label>
           <input class="input-text w-32" type="time" [(ngModel)]="summaryTime" />

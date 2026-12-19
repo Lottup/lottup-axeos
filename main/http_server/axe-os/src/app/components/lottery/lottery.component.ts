@@ -16,6 +16,10 @@ interface IInfo {
   blockHeight?: number;
   coinbaseValueUserSatoshis?: number;
   totalUptimeSeconds?: number;
+  totalHashes?: number;
+  hostname?: string;
+  version?: string;
+  ASICModel?: string;
   uptimeSeconds: number;
 }
 
@@ -31,6 +35,7 @@ interface IDifficultyAdjustment {
 }
 
 const NETWORK_INFO_KEY = 'LOTTUP_NETWORK_INFO';
+const SEEN_CLOSEST_KEY = 'LOTTUP_SEEN_CLOSEST';
 const MEMPOOL = 'https://mempool.space/api/v1';
 
 interface IScoreboardEntry {
@@ -48,6 +53,8 @@ export class LotteryComponent implements OnDestroy {
   public top: IScoreboardEntry[] = [];
   public electricity?: IElectricity;
   public payout?: { state: string; detail: string };
+  public closestCall?: { difficulty: number; time: number };
+  public celebrate = false;
   private cheapWindow: ICheapWindow = { cheapStart: 1320, cheapEnd: 480 };
 
   public networkInfo = false;
@@ -62,6 +69,8 @@ export class LotteryComponent implements OnDestroy {
       if (!s) return;
       this.electricity = s.electricity;
       this.payout = s.payout;
+      this.closestCall = s.closestCall?.difficulty > 0 ? s.closestCall : undefined;
+      this.maybeCelebrate();
       this.cheapWindow = { cheapStart: s.schedule.cheapStart, cheapEnd: s.schedule.cheapEnd };
     });
     try { this.networkInfo = localStorage.getItem(NETWORK_INFO_KEY) === 'on'; } catch { }
@@ -126,7 +135,93 @@ export class LotteryComponent implements OnDestroy {
   }
 
   get lifetimeChance(): number {
+    // From the hashes actually done, not today's hashrate
+    const hashes = this.info?.totalHashes ?? 0;
+    if (hashes > 0 && this.hashesPerBlock > 0) return -Math.expm1(-hashes / this.hashesPerBlock);
     return this.chance(this.info?.totalUptimeSeconds ?? this.info?.uptimeSeconds ?? 0);
+  }
+
+  /** Lifetime hashes in "blocks worth of work". */
+  get lifetimeTickets(): string {
+    const hashes = this.info?.totalHashes ?? 0;
+    return hashes > 0 ? this.bigNumber(hashes) : '0';
+  }
+
+  // ---- Closest call and celebration ----
+
+  private maybeCelebrate() {
+    if (!this.closestCall) return;
+    let seen = 0;
+    try { seen = Number(localStorage.getItem(SEEN_CLOSEST_KEY) || 0); } catch { }
+    if (this.closestCall.time > seen) {
+      this.celebrate = true;
+      setTimeout(() => this.celebrate = false, 12000);
+      try { localStorage.setItem(SEEN_CLOSEST_KEY, String(this.closestCall.time)); } catch { }
+    }
+  }
+
+  // ---- Share card ----
+
+  shareCard() {
+    if (!this.info) return;
+    const w = 1200, h = 630;
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const c = canvas.getContext('2d');
+    if (!c) return;
+
+    const bg = '#0d0f14', orange = '#ff5a1f', text = '#e8e8ea', muted = '#8a8f98';
+    c.fillStyle = bg;
+    c.fillRect(0, 0, w, h);
+    const grad = c.createLinearGradient(0, 0, w, 0);
+    grad.addColorStop(0, orange);
+    grad.addColorStop(1, '#ff9a3c');
+    c.fillStyle = grad;
+    c.fillRect(0, 0, w, 10);
+
+    c.fillStyle = orange;
+    c.font = 'bold 44px system-ui, sans-serif';
+    c.fillText('Lottup AxeOS', 70, 100);
+    c.fillStyle = muted;
+    c.font = '26px system-ui, sans-serif';
+    c.fillText(`${this.info.hostname ?? 'Bitaxe'} · ${this.info.ASICModel ?? ''} · solo mining`, 70, 145);
+
+    const stats: [string, string][] = [
+      ['Hashrate', this.hashrate((this.info.hashRate_1h || this.info.hashRate) * 1e9)],
+      ['Best share ever', this.diff(this.info.bestDiff)],
+      ['Odds of a block / year', `1 in ${this.oneIn(365.25 * 86400)}`],
+      ['Hashes done', this.lifetimeTickets],
+    ];
+    stats.forEach(([label, value], i) => {
+      const x = 70 + (i % 2) * 540, y = 250 + Math.floor(i / 2) * 170;
+      c.fillStyle = muted;
+      c.font = '26px system-ui, sans-serif';
+      c.fillText(label, x, y);
+      c.fillStyle = text;
+      c.font = 'bold 60px system-ui, sans-serif';
+      c.fillText(value, x, y + 68);
+    });
+
+    c.fillStyle = muted;
+    c.font = '22px system-ui, sans-serif';
+    const footer = this.info.blockFound > 0 ? `Blocks found: ${this.info.blockFound}!` : `Every hash is a lottery ticket.`;
+    c.fillText(`${footer}   github.com/Lottup/lottup-axeos`, 70, h - 50);
+
+    canvas.toBlob(blob => {
+      if (!blob) return;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `lottup-card-${new Date().toISOString().slice(0, 10)}.png`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }, 'image/png');
+  }
+
+  diff(n: number): string {
+    const units: [number, string][] = [[1e15, 'P'], [1e12, 'T'], [1e9, 'G'], [1e6, 'M'], [1e3, 'k']];
+    for (const [v, s] of units) if (n >= v) return `${(n / v).toFixed(n / v >= 100 ? 0 : 1)}${s}`;
+    return `${Math.round(n)}`;
   }
 
   get hasPrices(): boolean {
