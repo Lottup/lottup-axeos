@@ -2,7 +2,7 @@
 
 What's planned for Lottup AxeOS. Ticked items are done and tested on a real Bitaxe; they ship in the next release.
 
-## Next release: v2.15.4-lottup.3
+## Released in v2.15.4-lottup.3
 
 ### Done
 - [x] Autotune survives a restart mid-run (original settings come back on boot)
@@ -15,7 +15,7 @@ What's planned for Lottup AxeOS. Ticked items are done and tested on a real Bita
 - [x] Payout lock: optional password for pools, payout address, firmware updates and Lottup settings, with a BOOT button override
 - [x] Automatic rollback to the previous firmware after three crashes in a row
 
-### To do
+### Also in this release
 1. [x] **Hashrate watchdog**: alert, and optionally restart mining, when the hashrate stays below about 70% of what's expected for 10 minutes
 2. [x] **Electricity cost**: price per kWh (cheap and peak), cost per day, month and year on the History and Lottery pages
 3. [x] **Daily summary alert**: best share of the day, average hashrate, uptime, kWh and cost

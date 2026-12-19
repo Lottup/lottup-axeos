@@ -4,7 +4,7 @@ Every Lottup AxeOS release is listed here, newest first. Versions follow the ESP
 
 Downloads are on the [releases page](https://github.com/Lottup/lottup-axeos/releases).
 
-## Unreleased (v2.15.4-lottup.3)
+## v2.15.4-lottup.3 (2026-12-19)
 
 A big one. New pages: **Lottery**, **History** and **Lottup settings**.
 
@@ -20,6 +20,7 @@ A big one. New pages: **Lottery**, **History** and **Lottup settings**.
 * **Backup and restore.** One file with all settings, including pools and alert settings. Wi-Fi is never touched on restore.
 * **Updates from the miner.** "Check for updates" on the Update page finds the latest Lottup AxeOS release on GitHub and installs it, after checking the download against its published SHA-256.
 * **Automatic rollback.** Three crashes in a row shortly after boot switch the miner back to the previous firmware.
+* **Works on phones, tablets and desktops.** Every page checked at 375, 768, 1024 and 1440 px.
 * **Portuguese (PT-PT) interface.** An EN | PT switch in the top bar. Translation happens on screen against a dictionary, so the original AxeOS pages are covered too without changing their templates.
 * **Near misses.** An urgent alert for a share above 1/N of a block (1/100,000 by default), the closest call kept on flash and shown on the Lottery page with confetti the first time you see it.
 * **Lifetime stats** on the Lottery page: hashes done, time mining, and the chance so far from the real hash count.

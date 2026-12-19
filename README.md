@@ -1,6 +1,16 @@
+<div align="center">
+
 # Lottup AxeOS
 
 Custom firmware for the [Bitaxe](https://github.com/bitaxeorg/bitaxe), made for people who mine solo at home and are hoping to hit a block on their own.
+
+**[Download the latest release](https://github.com/Lottup/lottup-axeos/releases/latest)** · English and Portuguese · works on phone, tablet and desktop
+
+<img src="./doc/assets/cover.svg" width="100%" alt="A solo mining lottery ticket for a Bitaxe Gamma tuned by Lottup AxeOS: 1.21 TH/s, odds of a block 1 in 15,000 per year, best share 915.43 M, prize 3.13 BTC" />
+
+<sub>A Bitaxe Gamma's ticket, December 2026. Every hash is a draw.</sub>
+
+</div>
 
 It's built on top of [ESP-Miner](https://github.com/bitaxeorg/ESP-Miner), the open source firmware behind AxeOS. All the hard work of talking to the ASIC, the pool and the power hardware comes from there. Lottup AxeOS adds its own touches on top and tries to stay close to upstream, so new ESP-Miner releases can be brought in easily.
 
