@@ -134,6 +134,8 @@
       </label>
       @if (kt.enabled && kt.pausedBySchedule) {
         <p class="text-secondary text-sm mt-2">Paused while the tariff schedule is on.</p>
+      } @else if (kt.enabled && kt.pausedByQuiet) {
+        <p class="text-secondary text-sm mt-2">Paused while quiet mode is on.</p>
       } @else if (kt.enabled && kt.lastAction) {
         <p class="text-secondary text-sm mt-2">Last: {{ kt.lastAction }}</p>
       }

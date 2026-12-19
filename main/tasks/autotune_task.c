@@ -13,6 +13,7 @@
 #include "lottup_alerts.h"
 #include "lottup_config.h"
 #include "lottup_schedule.h"
+#include "lottup_quiet.h"
 
 static const char * TAG = "autotune";
 
@@ -416,7 +417,7 @@ static void kt_set(uint16_t freq, uint16_t mv, const char * why)
 
 static void keep_tuned_tick(void)
 {
-    if (!lottup_config_get_bool(KT_KEY_ON, false) || lottup_schedule_enabled() || check_health()) {
+    if (!lottup_config_get_bool(KT_KEY_ON, false) || lottup_schedule_enabled() || lottup_quiet_active() || check_health()) {
         kt_reset_window();
         kt.last_freq = 0;
         return;
@@ -515,6 +516,7 @@ static void keep_tuned_json(cJSON * root)
     cJSON * k = cJSON_AddObjectToObject(root, "keepTuned");
     cJSON_AddBoolToObject(k, "enabled", lottup_config_get_bool(KT_KEY_ON, false));
     cJSON_AddBoolToObject(k, "pausedBySchedule", lottup_schedule_enabled());
+    cJSON_AddBoolToObject(k, "pausedByQuiet", lottup_quiet_active());
     cJSON_AddNumberToObject(k, "tunedFrequency", lottup_config_get_u16(KT_KEY_FREQ, 0));
     cJSON_AddNumberToObject(k, "tunedVoltage", lottup_config_get_u16(KT_KEY_MV, 0));
     cJSON_AddStringToObject(k, "lastAction", kt.last_action);

@@ -17,6 +17,7 @@
 #include "lottup_config.h"
 #include "lottup_watchdog.h"
 #include "lottup_summary.h"
+#include "lottup_quiet.h"
 
 static const char * TAG = "lottup_alerts";
 
@@ -214,6 +215,7 @@ static void monitor_task(void * arg)
 
         lottup_watchdog_tick(now);
         lottup_summary_tick();
+        lottup_quiet_tick(now);
 
         if (sys->block_found > last_blocks) {
             last_blocks = sys->block_found;
@@ -288,6 +290,7 @@ void lottup_alerts_start(GlobalState * global_state)
     GLOBAL_STATE = global_state;
     lottup_watchdog_init(global_state);
     lottup_summary_init(global_state);
+    lottup_quiet_init(global_state);
     queue = xQueueCreate(8, sizeof(alert_t));
     if (!queue) return;
     // Internal RAM stack: this task reads/writes flash (NVS, SPIFFS), which

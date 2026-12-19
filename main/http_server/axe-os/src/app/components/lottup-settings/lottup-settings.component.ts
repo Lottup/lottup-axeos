@@ -36,6 +36,7 @@ interface ILottupSettings {
   };
   electricity: IElectricity;
   summary: { enabled: boolean; time: number };
+  quiet: { enabled: boolean; fanCap: number; scheduled: boolean; start: number; end: number; active: boolean; lastEvent: string };
   watchdog: {
     enabled: boolean;
     percent: number;
@@ -58,6 +59,9 @@ export class LottupSettingsComponent implements OnDestroy {
   public electricity?: IElectricity;
   public summaryEnabled = true;
   public summaryTime = '09:00';
+  public quiet?: ILottupSettings['quiet'];
+  public quietStart = '22:00';
+  public quietEnd = '07:00';
   public cheapStart = '22:00';
   public cheapEnd = '08:00';
   public shareDiffText = '';
@@ -82,6 +86,8 @@ export class LottupSettingsComponent implements OnDestroy {
       this.settings.hasPassword = s.hasPassword;
       this.settings.schedule.active = s.schedule.active;
       this.settings.watchdog.lastEvent = s.watchdog.lastEvent;
+      this.settings.quiet.active = s.quiet.active;
+      this.settings.quiet.lastEvent = s.quiet.lastEvent;
       this.settings.schedule.localTime = s.schedule.localTime;
     });
   }
@@ -98,6 +104,9 @@ export class LottupSettingsComponent implements OnDestroy {
     this.electricity = { ...s.electricity };
     this.summaryEnabled = s.summary.enabled;
     this.summaryTime = this.toTime(s.summary.time);
+    this.quiet = { ...s.quiet };
+    this.quietStart = this.toTime(s.quiet.start);
+    this.quietEnd = this.toTime(s.quiet.end);
     this.cheapStart = this.toTime(s.schedule.cheapStart);
     this.cheapEnd = this.toTime(s.schedule.cheapEnd);
     this.shareDiffText = s.alerts.shareDiff ? this.formatDiff(s.alerts.shareDiff) : '';
@@ -148,6 +157,13 @@ export class LottupSettingsComponent implements OnDestroy {
       alerts: { ...this.alerts, shareDiff },
       watchdog: this.watchdog,
       summary: { enabled: this.summaryEnabled, time: this.fromTime(this.summaryTime) },
+      quiet: this.quiet ? {
+        enabled: this.quiet.enabled,
+        fanCap: Number(this.quiet.fanCap),
+        scheduled: this.quiet.scheduled,
+        start: this.fromTime(this.quietStart),
+        end: this.fromTime(this.quietEnd),
+      } : undefined,
       electricity: {
         price: Number(this.electricity.price) || 0,
         cheapPrice: Number(this.electricity.cheapPrice) || 0,

@@ -35,6 +35,7 @@ export interface IAutotuneStatus {
   keepTuned?: {
     enabled: boolean;
     pausedBySchedule: boolean;
+    pausedByQuiet?: boolean;
     tunedFrequency: number;
     tunedVoltage: number;
     lastAction: string;

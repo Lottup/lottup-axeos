@@ -8,6 +8,7 @@
 #include "nvs_config.h"
 #include "thermal.h"
 #include "PID.h"
+#include "lottup_quiet.h"
 
 #define EPSILON 0.0001f
 #define POLL_TIME_MS 100
@@ -54,6 +55,7 @@ void FAN_CONTROLLER_task(void * pvParameters)
     float pid_output = 0;
     float pid_setPoint = nvs_config_get_u16(NVS_CONFIG_TEMP_TARGET);
     uint16_t pid_output_min = 0;
+    float pid_output_max = 100;
     int log_counter = 0;
     float filtered_input = -1.0f;
 
@@ -82,9 +84,13 @@ void FAN_CONTROLLER_task(void * pvParameters)
                 pid_setPoint = nvs_config_get_u16(NVS_CONFIG_TEMP_TARGET);
 
                 uint16_t new_pid_output_min = nvs_config_get_u16(NVS_CONFIG_MIN_FAN_SPEED);
-                if (pid_output_min != new_pid_output_min) {
+                // Lottup AxeOS: quiet mode caps the fan (and the PID, to avoid wind-up)
+                float new_pid_output_max = lottup_quiet_fan_cap();
+                if (new_pid_output_min > new_pid_output_max) new_pid_output_min = (uint16_t) new_pid_output_max;
+                if (pid_output_min != new_pid_output_min || fabsf(pid_output_max - new_pid_output_max) > EPSILON) {
                     pid_output_min = new_pid_output_min;
-                    pid_set_output_limits(&pid, pid_output_min, 100);
+                    pid_output_max = new_pid_output_max;
+                    pid_set_output_limits(&pid, pid_output_min, pid_output_max);
                 }
 
                 if (power_management->chip_temp_avg > 0) { // Ignore uninitialized or invalid temperature readings
@@ -127,7 +133,8 @@ void FAN_CONTROLLER_task(void * pvParameters)
                 }
             } else { // Manual fan speed
                 uint16_t fan_perc_target = nvs_config_get_u16(NVS_CONFIG_MANUAL_FAN_SPEED);
-                update_fan_speed(GLOBAL_STATE, (float)fan_perc_target, "Manual");
+                float cap = lottup_quiet_fan_cap();
+                update_fan_speed(GLOBAL_STATE, fan_perc_target > cap ? cap : (float)fan_perc_target, "Manual");
             }
         }
 

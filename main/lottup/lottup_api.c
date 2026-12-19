@@ -19,6 +19,7 @@
 #include "lottup_security.h"
 #include "lottup_watchdog.h"
 #include "lottup_summary.h"
+#include "lottup_quiet.h"
 
 static const char * TAG = "lottup_api";
 
@@ -129,6 +130,7 @@ static cJSON * settings_json(void)
     lottup_watchdog_settings_json(root);
     electricity_json(root);
     lottup_summary_settings_json(root);
+    lottup_quiet_settings_json(root);
     return root;
 }
 
@@ -183,6 +185,7 @@ static cJSON * backup_json(void)
     lottup_watchdog_settings_json(lottup);
     electricity_json(lottup);
     lottup_summary_settings_json(lottup);
+    lottup_quiet_settings_json(lottup);
     char token[96];
     lottup_alerts_get_telegram_token(token, sizeof(token));
     cJSON * alerts = cJSON_GetObjectItem(lottup, "alerts");
@@ -192,6 +195,8 @@ static cJSON * backup_json(void)
     if (sch) { cJSON_DeleteItemFromObject(sch, "active"); cJSON_DeleteItemFromObject(sch, "localTime"); }
     cJSON * wd = cJSON_GetObjectItem(lottup, "watchdog");
     if (wd) cJSON_DeleteItemFromObject(wd, "lastEvent");
+    cJSON * q = cJSON_GetObjectItem(lottup, "quiet");
+    if (q) { cJSON_DeleteItemFromObject(q, "active"); cJSON_DeleteItemFromObject(q, "lastEvent"); }
 
     cJSON * status = AUTOTUNE_status_json();
     cJSON * kt = status ? cJSON_GetObjectItem(status, "keepTuned") : NULL;
@@ -318,6 +323,8 @@ static esp_err_t POST_lottup(httpd_req_t * req)
                 httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "A schedule value is out of range");
             } else if (!lottup_watchdog_apply_json(body)) {
                 httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Watchdog: use 10-95% and 2-120 minutes");
+            } else if (!lottup_quiet_apply_json(body)) {
+                httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Quiet mode: fan cap 20-100%");
             } else if (!lottup_summary_apply_json(body)) {
                 httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Summary time is out of range");
             } else if (!electricity_apply(body)) {

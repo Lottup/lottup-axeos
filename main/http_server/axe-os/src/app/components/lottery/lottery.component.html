@@ -78,6 +78,44 @@
       </p>
     }
 
+    <h3 class="mt-6">Network</h3>
+    @if (!networkInfo) {
+      <p class="text-secondary mt-2">
+        See the Bitcoin price, what a block is worth in money and the next difficulty change.
+        This makes your browser connect to <strong>mempool.space</strong>.
+      </p>
+      <button class="btn btn-secondary text-sm mt-2" (click)="enableNetworkInfo()">Show network info</button>
+    } @else {
+      @if (btcPrice) {
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-2">
+          <div><div class="text-secondary text-sm">Bitcoin price</div><div class="text-xl font-medium">{{ fiatMoney(btcPrice) }}</div></div>
+          <div><div class="text-secondary text-sm">A block would pay</div><div class="text-xl font-medium text-primary">{{ fiatMoney(rewardBtc * btcPrice) }}</div></div>
+          <div><div class="text-secondary text-sm">Average reward per year</div><div class="text-xl font-medium">{{ fiatMoney(expectedValuePerYear) }}</div></div>
+          @if (hasPrices) {
+            <div><div class="text-secondary text-sm">Electricity per year</div><div class="text-xl font-medium">{{ cost(365.25 * 86400) }}</div></div>
+          }
+        </div>
+        <p class="text-secondary text-sm mt-2">
+          The average reward is the odds times the prize. In practice you get either nothing or the whole block.
+        </p>
+      }
+      @if (adjustment) {
+        <p class="mt-3">
+          Next difficulty change in about {{ adjustment.remainingBlocks }} blocks
+          ({{ adjustment.estimatedRetargetDate | date: 'EEE d MMM' }}), expected
+          <span class="font-medium" [class.text-green-500]="adjustment.difficultyChange < 0" [class.text-red-500]="adjustment.difficultyChange > 0">
+            {{ adjustment.difficultyChange > 0 ? '+' : '' }}{{ adjustment.difficultyChange | number: '1.1-1' }}%</span>.
+          @if (oneInAfterAdjustment) {
+            Your odds for a year would then be 1 in {{ oneInAfterAdjustment }}.
+          }
+        </p>
+      }
+      @if (!btcPrice && !adjustment) {
+        <p class="text-secondary mt-2">Loading from mempool.space...</p>
+      }
+      <button class="btn btn-secondary text-sm mt-2" (click)="disableNetworkInfo()">Hide network info</button>
+    }
+
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6">
       <div>
         <h3>If you hit one</h3>

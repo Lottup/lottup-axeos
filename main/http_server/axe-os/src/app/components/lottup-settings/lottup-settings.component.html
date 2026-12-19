@@ -148,6 +148,38 @@
       </div>
     </div>
 
+    <!-- Quiet mode -->
+    @if (quiet) {
+      <div class="card mt-4">
+        <h2>Quiet mode</h2>
+        <p class="text-secondary mt-2">
+          Caps the fan so the miner stays quiet, all the time or only during the hours you choose (say, at night).
+          If the chip gets too warm with the fan capped, the frequency comes down a step at a time, and goes back up
+          when quiet mode ends. Expect a bit less hashrate while it's on. Keep tuned pauses meanwhile, and the
+          firmware's own overheat protection still runs the fan flat out if it ever needs to.
+        </p>
+        <div class="flex flex-col gap-3 mt-4">
+          <label class="flex items-center gap-2"><input type="checkbox" [(ngModel)]="quiet.enabled" /> Use quiet mode</label>
+          <div class="flex flex-col md:flex-row md:items-center gap-2">
+            <label class="w-full md:w-3/12 font-medium">Fan at most</label>
+            <div class="w-full md:w-9/12 flex items-center gap-2">
+              <input class="input-text w-24" type="number" min="20" max="100" [(ngModel)]="quiet.fanCap" /> %
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="flex items-center gap-2"><input type="checkbox" [(ngModel)]="quiet.scheduled" /> Only from</label>
+            <input class="input-text w-32" type="time" [(ngModel)]="quietStart" /> to
+            <input class="input-text w-32" type="time" [(ngModel)]="quietEnd" />
+          </div>
+          <p class="text-secondary text-sm">
+            @if (settings.quiet.active) { <i class="pi pi-volume-down"></i> Quiet mode is on right now. }
+            @if (settings.quiet.lastEvent) { Last: {{ settings.quiet.lastEvent }} }
+          </p>
+          <div><button class="btn" [disabled]="busy" (click)="save()">Save</button></div>
+        </div>
+      </div>
+    }
+
     <!-- Backup -->
     <div class="card mt-4">
       <h2>Backup</h2>

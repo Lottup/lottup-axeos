@@ -19,6 +19,20 @@ interface IInfo {
   uptimeSeconds: number;
 }
 
+interface IPrices {
+  [currency: string]: number;
+}
+
+interface IDifficultyAdjustment {
+  progressPercent: number;
+  difficultyChange: number;
+  estimatedRetargetDate: number;   // ms
+  remainingBlocks: number;
+}
+
+const NETWORK_INFO_KEY = 'LOTTUP_NETWORK_INFO';
+const MEMPOOL = 'https://mempool.space/api/v1';
+
 interface IScoreboardEntry {
   difficulty: number;
   ntime: number;
@@ -35,7 +49,12 @@ export class LotteryComponent implements OnDestroy {
   public electricity?: IElectricity;
   private cheapWindow: ICheapWindow = { cheapStart: 1320, cheapEnd: 480 };
 
+  public networkInfo = false;
+  public prices?: IPrices;
+  public adjustment?: IDifficultyAdjustment;
+
   private destroy$ = new Subject<void>();
+  private network$ = new Subject<void>();
 
   constructor(private http: HttpClient) {
     this.http.get<any>('/api/lottup/settings').pipe(catchError(() => of(undefined))).subscribe(s => {
@@ -43,6 +62,9 @@ export class LotteryComponent implements OnDestroy {
       this.electricity = s.electricity;
       this.cheapWindow = { cheapStart: s.schedule.cheapStart, cheapEnd: s.schedule.cheapEnd };
     });
+    try { this.networkInfo = localStorage.getItem(NETWORK_INFO_KEY) === 'on'; } catch { }
+    if (this.networkInfo) this.startNetworkInfo();
+
     timer(0, 10000).pipe(
       switchMap(() => forkJoin({
         info: this.http.get<IInfo>('/api/system/info').pipe(catchError(() => of(undefined))),
@@ -113,6 +135,66 @@ export class LotteryComponent implements OnDestroy {
   cost(seconds: number): string {
     if (!this.electricity || !this.info) return '';
     return money(costOf(this.info.power, seconds, this.electricity, this.cheapWindow), this.electricity.currency);
+  }
+
+  // ---- Network context from mempool.space (opt-in, the browser connects) ----
+
+  enableNetworkInfo() {
+    try { localStorage.setItem(NETWORK_INFO_KEY, 'on'); } catch { }
+    this.networkInfo = true;
+    this.startNetworkInfo();
+  }
+
+  disableNetworkInfo() {
+    try { localStorage.removeItem(NETWORK_INFO_KEY); } catch { }
+    this.networkInfo = false;
+    this.prices = undefined;
+    this.adjustment = undefined;
+    this.network$.next();
+  }
+
+  private startNetworkInfo() {
+    this.network$.next();
+    timer(0, 10 * 60 * 1000).pipe(
+      switchMap(() => forkJoin({
+        prices: this.http.get<IPrices>(`${MEMPOOL}/prices`).pipe(catchError(() => of(undefined))),
+        adjustment: this.http.get<IDifficultyAdjustment>(`${MEMPOOL}/difficulty-adjustment`).pipe(catchError(() => of(undefined))),
+      })),
+      takeUntil(this.network$),
+      takeUntil(this.destroy$)
+    ).subscribe(({ prices, adjustment }) => {
+      if (prices) this.prices = prices;
+      if (adjustment) this.adjustment = adjustment;
+    });
+  }
+
+  /** Currency code for prices: follows the electricity currency when it can. */
+  get fiat(): string {
+    const symbol = (this.electricity?.currency ?? '').trim().toUpperCase();
+    const map: Record<string, string> = { '\u20ac': 'EUR', 'EUR': 'EUR', '$': 'USD', 'USD': 'USD', '\u00a3': 'GBP', 'GBP': 'GBP',
+      'CHF': 'CHF', 'CAD': 'CAD', 'AUD': 'AUD', '\u00a5': 'JPY', 'JPY': 'JPY' };
+    return map[symbol] ?? 'EUR';
+  }
+
+  get btcPrice(): number {
+    return this.prices?.[this.fiat] ?? 0;
+  }
+
+  fiatMoney(value: number): string {
+    return value.toLocaleString(undefined, { style: 'currency', currency: this.fiat, maximumFractionDigits: value >= 1000 ? 0 : 2 });
+  }
+
+  /** Average reward per year: the odds times what a block pays. */
+  get expectedValuePerYear(): number {
+    return this.chance(365.25 * 86400) * this.rewardBtc * this.btcPrice;
+  }
+
+  /** Odds per year after the next difficulty change, at today's hashrate. */
+  get oneInAfterAdjustment(): string {
+    if (!this.adjustment || !isFinite(this.expectedSeconds)) return '';
+    const e = this.expectedSeconds * (1 + this.adjustment.difficultyChange / 100);
+    const p = -Math.expm1(-365.25 * 86400 / e);
+    return p > 0 ? this.bigNumber(1 / p) : '';
   }
 
   bigNumber(n: number): string {
