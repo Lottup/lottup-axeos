@@ -58,6 +58,7 @@ SRCS
     "./lottup/lottup_rollback.c"
     "./lottup/lottup_watchdog.c"
     "./lottup/lottup_summary.c"
+    "./lottup/lottup_update.c"
     "./thermal/EMC2101.c"
     "./thermal/EMC2103.c"
     "./thermal/EMC2302.c"
@@ -94,6 +95,7 @@ REQUIRES
 
 PRIV_REQUIRES
     "esp_http_client"
+    "esp_https_ota"
     "mbedtls"
     "app_update"
     "esp_adc"

@@ -65,6 +65,7 @@ export class LottupSettingsComponent implements OnDestroy {
   public unlockPassword = '';
   public newPassword = '';
   public busy = false;
+  public restored = false;
 
   private destroy$ = new Subject<void>();
 
@@ -168,6 +169,60 @@ export class LottupSettingsComponent implements OnDestroy {
     this.http.post('/api/lottup/alerts/test', {}).subscribe({
       next: () => { this.busy = false; this.toastr.success('Test alert sent, check your phone'); },
       error: err => this.handleError(err, 'Could not send the test alert'),
+    });
+  }
+
+  downloadBackup() {
+    this.http.get('/api/lottup/backup', { responseType: 'blob' }).subscribe({
+      next: blob => {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `lottup-backup-${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+      },
+      error: err => this.handleError(err, 'Could not download the backup'),
+    });
+  }
+
+  restoreBackup(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+
+    file.text().then(text => {
+      let backup: any;
+      try { backup = JSON.parse(text); } catch { backup = null; }
+      if (!backup || backup.lottupBackup !== 1 || !backup.settings) {
+        this.toastr.error("That file isn't a Lottup AxeOS backup");
+        return;
+      }
+      if (!confirm(`Restore the backup from ${backup.created ? new Date(backup.created * 1000).toLocaleString() : 'this file'}? Your current settings will be replaced.`)) return;
+
+      // Wi-Fi isn't restored: the backup has no Wi-Fi password, and another network's
+      // name could leave the miner unable to connect.
+      const { ssid, wifiPass, ...settings } = backup.settings;
+      this.busy = true;
+      this.http.patch('/api/system', settings).pipe(
+        switchMap(() => this.http.post<ILottupSettings>('/api/lottup/settings', backup.lottup ?? {})),
+        switchMap(() => this.http.post('/api/autotune', { action: 'keepTuned', enabled: !!backup.keepTuned })),
+      ).subscribe({
+        next: () => {
+          this.busy = false;
+          this.load();
+          this.restored = true;
+          this.toastr.success('Backup restored. Restart the miner to apply everything.');
+        },
+        error: err => this.handleError(err, 'Could not restore the backup'),
+      });
+    });
+  }
+
+  restart() {
+    this.http.post('/api/system/restart', {}).subscribe({
+      next: () => this.toastr.info('Restarting'),
+      error: () => this.toastr.info('Restarting'),
     });
   }
 

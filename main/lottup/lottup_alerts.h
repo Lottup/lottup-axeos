@@ -2,6 +2,7 @@
 #define LOTTUP_ALERTS_H_
 
 #include <stdbool.h>
+#include <stddef.h>
 #include "cJSON.h"
 
 typedef struct GlobalState GlobalState;
@@ -31,5 +32,8 @@ void lottup_alerts_settings_json(cJSON * root);
 void lottup_alerts_apply_json(cJSON * root);
 
 bool lottup_alerts_autotune_enabled(void);
+
+// The real Telegram token (the settings JSON only shows it masked). For backups.
+void lottup_alerts_get_telegram_token(char * buf, size_t len);
 
 #endif /* LOTTUP_ALERTS_H_ */

@@ -2,9 +2,15 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "esp_app_desc.h"
 #include "esp_log.h"
+#include <time.h>
 
 #include "http_server.h"
+#include "nvs_config.h"
+#include "global_state.h"
+#include "autotune_task.h"
+#include "lottup_update.h"
 #include "lottup_alerts.h"
 #include "lottup_config.h"
 #include "lottup_api.h"
@@ -126,6 +132,74 @@ static cJSON * settings_json(void)
     return root;
 }
 
+// ---------------------------------------------------------------------------
+// Backup: every ESP-Miner setting the API knows about (except the Wi-Fi
+// password), the pools with their passwords, and the Lottup settings. A
+// restore sends these back through PATCH /api/system and POST
+// /api/lottup/settings, so the normal validation applies.
+// ---------------------------------------------------------------------------
+
+static cJSON * backup_json(void)
+{
+    cJSON * root = cJSON_CreateObject();
+    if (!root) return NULL;
+    cJSON_AddNumberToObject(root, "lottupBackup", 1);
+    cJSON_AddStringToObject(root, "firmware", esp_app_get_description()->version);
+    cJSON_AddNumberToObject(root, "created", (double) time(NULL));
+
+    cJSON * settings = cJSON_AddObjectToObject(root, "settings");
+    for (NvsConfigKey key = 0; key < NVS_CONFIG_COUNT; key++) {
+        Settings * s = nvs_config_get_settings(key);
+        if (!s || !s->rest_name || key == NVS_CONFIG_POOL || key == NVS_CONFIG_WIFI_PASS) continue;
+        switch (s->type) {
+            case TYPE_STR: {
+                char * v = nvs_config_get_string(key);
+                cJSON_AddStringToObject(settings, s->rest_name, v ? v : "");
+                free(v);
+                break;
+            }
+            case TYPE_U16:   cJSON_AddNumberToObject(settings, s->rest_name, nvs_config_get_u16(key)); break;
+            case TYPE_I32:   cJSON_AddNumberToObject(settings, s->rest_name, nvs_config_get_i32(key)); break;
+            case TYPE_U64:   cJSON_AddNumberToObject(settings, s->rest_name, (double) nvs_config_get_u64(key)); break;
+            case TYPE_FLOAT: cJSON_AddNumberToObject(settings, s->rest_name, nvs_config_get_float(key)); break;
+            case TYPE_BOOL:  cJSON_AddNumberToObject(settings, s->rest_name, nvs_config_get_bool(key) ? 1 : 0); break;
+        }
+    }
+
+    cJSON * pools = cJSON_AddArrayToObject(settings, "pools");
+    for (int i = 0; i < MAX_POOLS; i++) {
+        char * json = nvs_config_get_string_indexed(NVS_CONFIG_POOL, i);
+        cJSON * pool = json && json[0] ? cJSON_Parse(json) : NULL;
+        free(json);
+        if (!pool) continue;
+        cJSON_DeleteItemFromObject(pool, "id");
+        cJSON_AddNumberToObject(pool, "id", i);
+        cJSON_AddItemToArray(pools, pool);
+    }
+
+    cJSON * lottup = cJSON_AddObjectToObject(root, "lottup");
+    lottup_alerts_settings_json(lottup);
+    lottup_schedule_settings_json(lottup);
+    lottup_watchdog_settings_json(lottup);
+    electricity_json(lottup);
+    lottup_summary_settings_json(lottup);
+    char token[96];
+    lottup_alerts_get_telegram_token(token, sizeof(token));
+    cJSON * alerts = cJSON_GetObjectItem(lottup, "alerts");
+    if (alerts) cJSON_ReplaceItemInObject(alerts, "telegramToken", cJSON_CreateString(token));
+    // Status fields are not settings
+    cJSON * sch = cJSON_GetObjectItem(lottup, "schedule");
+    if (sch) { cJSON_DeleteItemFromObject(sch, "active"); cJSON_DeleteItemFromObject(sch, "localTime"); }
+    cJSON * wd = cJSON_GetObjectItem(lottup, "watchdog");
+    if (wd) cJSON_DeleteItemFromObject(wd, "lastEvent");
+
+    cJSON * status = AUTOTUNE_status_json();
+    cJSON * kt = status ? cJSON_GetObjectItem(status, "keepTuned") : NULL;
+    cJSON_AddBoolToObject(root, "keepTuned", kt && cJSON_IsTrue(cJSON_GetObjectItem(kt, "enabled")));
+    cJSON_Delete(status);
+    return root;
+}
+
 static uint32_t query_u32(httpd_req_t * req, const char * key, uint32_t fallback)
 {
     char query[64], value[16];
@@ -149,6 +223,13 @@ static esp_err_t GET_lottup(httpd_req_t * req)
     }
 
     if (path_is(req, "/api/lottup/settings")) return send_json(req, settings_json());
+    if (path_is(req, "/api/lottup/backup")) {
+        if (lottup_api_reject_if_locked(req)) return ESP_OK;
+        httpd_resp_set_hdr(req, "Content-Disposition", "attachment; filename=\"lottup-backup.json\"");
+        return send_json(req, backup_json());
+    }
+    if (path_is(req, "/api/lottup/update/check")) return send_json(req, lottup_update_check());
+    if (path_is(req, "/api/lottup/update/status")) return send_json(req, lottup_update_status());
     if (path_is(req, "/api/lottup/history")) {
         uint32_t hours = query_u32(req, "hours", 168);
         return send_json(req, lottup_history_json(hours, HISTORY_MAX_POINTS));
@@ -169,6 +250,15 @@ static esp_err_t POST_lottup(httpd_req_t * req)
     if (path_is(req, "/api/lottup/lock")) {
         lottup_security_lock();
         return send_json(req, settings_json());
+    }
+
+    if (path_is(req, "/api/lottup/update/install")) {
+        if (lottup_api_reject_if_locked(req)) return ESP_OK;
+        if (!lottup_update_install()) {
+            httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Check for updates first");
+            return ESP_OK;
+        }
+        return send_json(req, lottup_update_status());
     }
 
     if (path_is(req, "/api/lottup/watchdog/test")) {

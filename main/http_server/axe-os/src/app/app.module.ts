@@ -39,6 +39,7 @@ import { AutotuneComponent } from './components/autotune/autotune.component';
 import { LotteryComponent } from './components/lottery/lottery.component';
 import { HistoryComponent } from './components/history/history.component';
 import { LottupSettingsComponent } from './components/lottup-settings/lottup-settings.component';
+import { LottupUpdateComponent } from './components/lottup-update/lottup-update.component';
 import { ThemeConfigComponent } from './components/design/theme-config.component';
 import { DesignComponent } from './components/design/design.component';
 import { AppLayoutModule } from './layout/app.layout.module';
@@ -77,6 +78,7 @@ const components = [
     LotteryComponent,
     HistoryComponent,
     LottupSettingsComponent,
+    LottupUpdateComponent,
     ThemeConfigComponent,
     DesignComponent,
     DialogListComponent

@@ -356,6 +356,11 @@ void lottup_alerts_apply_json(cJSON * root)
     if (cJSON_IsNumber(diff) && diff->valuedouble >= 0) lottup_config_set_float(KEY_SHARE_DIFF, (float) diff->valuedouble);
 }
 
+void lottup_alerts_get_telegram_token(char * buf, size_t len)
+{
+    lottup_config_get_str(KEY_TG_TOKEN, buf, len, "");
+}
+
 bool lottup_alerts_autotune_enabled(void)
 {
     return lottup_config_get_bool(KEY_ON_TUNE, true);

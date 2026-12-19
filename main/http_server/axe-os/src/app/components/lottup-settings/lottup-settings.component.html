@@ -148,6 +148,27 @@
       </div>
     </div>
 
+    <!-- Backup -->
+    <div class="card mt-4">
+      <h2>Backup</h2>
+      <p class="text-secondary mt-2">
+        Save your settings to a file: pools and payout address, frequency and voltage, fan, alerts, schedule,
+        watchdog and electricity prices. Handy before an experiment, or to set up another miner the same way.
+        The Wi-Fi password is never included, and Wi-Fi isn't changed on restore. Keep the file private: it holds
+        your pool passwords and alert tokens.
+      </p>
+      <div class="flex flex-wrap gap-2 mt-4">
+        <button class="btn" [disabled]="busy" (click)="downloadBackup()">Download backup</button>
+        <label class="btn btn-secondary cursor-pointer" [class.opacity-50]="busy">
+          Restore from file
+          <input type="file" accept=".json,application/json" class="hidden" [disabled]="busy" (change)="restoreBackup($event)" />
+        </label>
+        @if (restored) {
+          <button class="btn" (click)="restart()">Restart now</button>
+        }
+      </div>
+    </div>
+
     <!-- Schedule -->
     <div class="card mt-4">
       <h2>Tariff schedule</h2>
