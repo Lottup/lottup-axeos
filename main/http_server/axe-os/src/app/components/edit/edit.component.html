@@ -142,6 +142,11 @@
           </label>
           <app-slider [min]="0" [max]="displayTimeoutMaxSteps" [step]="1" [formControl]="displayTimeoutControl"></app-slider>
           <input type="hidden" formControlName="displayTimeout" />
+          @if (!uri) {
+            <button type="button" class="btn btn-secondary text-sm mt-3" [disabled]="wakingScreen" (click)="wakeScreen()">
+              <i class="pi pi-sun"></i> Wake screen
+            </button>
+          }
         </div>
       </div>
       <div class="flex flex-col md:flex-row md:items-center mb-4 gap-2">

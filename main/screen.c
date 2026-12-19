@@ -763,6 +763,9 @@ static void screen_update_cb(lv_timer_t * timer)
         enable_display = false;
     }
 
+    // Lottup AxeOS: woken from the web interface
+    if (lottup_screen_awake()) enable_display = true;
+
     display_on(enable_display);
 
     if (GLOBAL_STATE->SELF_TEST_MODULE.is_active) {

@@ -1,5 +1,7 @@
 #include <time.h>
 
+#include "esp_timer.h"
+
 #include "lottup_config.h"
 #include "lottup_screen.h"
 
@@ -11,6 +13,19 @@
 
 static volatile bool on;
 static volatile int start = DEFAULT_START, end = DEFAULT_END;
+static volatile int64_t wake_until_us;
+
+void lottup_screen_wake(int seconds)
+{
+    if (seconds < 5) seconds = 5;
+    if (seconds > 600) seconds = 600;
+    wake_until_us = esp_timer_get_time() + (int64_t) seconds * 1000000;
+}
+
+bool lottup_screen_awake(void)
+{
+    return esp_timer_get_time() < wake_until_us;
+}
 
 void lottup_screen_init(void)
 {

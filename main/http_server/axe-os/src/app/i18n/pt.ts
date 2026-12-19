@@ -547,6 +547,9 @@ export const PT_TEXTS: Record<string, string> = {
   '1 hour': '1 hora',
   '1 day': '1 dia',
   '1 second': '1 segundo',
+  'Wake screen': 'Acordar ecrã',
+  'Screen on for 1 minute': 'Ecrã ligado durante 1 minuto',
+  'Could not wake the screen': 'Não foi possível acordar o ecrã',
 };
 
 // Texts with values in them: {} stands for the changing part.

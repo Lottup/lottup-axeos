@@ -1,4 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { getHttpErrorMessage } from 'src/app/utils/error-handler';
 import { Component, Input, OnInit, OnDestroy, OnChanges, SimpleChanges } from '@angular/core';
 import { FormBuilder, FormGroup, FormControl, Validators, ReactiveFormsModule } from '@angular/forms';
@@ -61,6 +61,17 @@ export class EditComponent implements OnInit, OnDestroy, OnChanges {
   public statsFrequencyControl: FormControl;
   public statsLimit: number = 720;
 
+  public wakingScreen = false;
+
+  /** Lottup AxeOS: light the miner's screen for a minute. */
+  wakeScreen() {
+    this.wakingScreen = true;
+    this.http.post('/api/lottup/screen/wake', { seconds: 60 }).subscribe({
+      next: () => { this.wakingScreen = false; this.toastr.success('Screen on for 1 minute'); },
+      error: () => { this.wakingScreen = false; this.toastr.error('Could not wake the screen'); },
+    });
+  }
+
   constructor(
     private fb: FormBuilder,
     private systemService: SystemApiService,
@@ -68,6 +79,7 @@ export class EditComponent implements OnInit, OnDestroy, OnChanges {
     private toastr: ToastrService,
     private loadingService: LoadingService,
     private route: ActivatedRoute,
+    private http: HttpClient,
   ) {
     // Check URL parameter for settings unlock
     this.route.queryParams.subscribe(params => {

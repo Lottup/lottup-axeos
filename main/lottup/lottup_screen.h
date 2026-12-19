@@ -15,6 +15,12 @@ void lottup_screen_init(void);
 // display task.
 bool lottup_screen_night(void);
 
+// Lights the screen for `seconds`, whatever the timeout or night schedule.
+void lottup_screen_wake(int seconds);
+
+// True while a wake from the web interface is running. RAM only.
+bool lottup_screen_awake(void);
+
 void lottup_screen_settings_json(cJSON * root);
 bool lottup_screen_apply_json(cJSON * root);
 

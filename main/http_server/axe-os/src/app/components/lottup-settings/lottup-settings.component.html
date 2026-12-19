@@ -293,7 +293,10 @@
         @if (settings.screen.offNow) {
           <p class="text-secondary text-sm flex items-center gap-2"><span class="lt-led info"></span> The screen is off right now.</p>
         }
-        <div><button class="btn" [disabled]="busy" (click)="save()">Save</button></div>
+        <div class="flex flex-wrap gap-2">
+          <button class="btn" [disabled]="busy" (click)="save()">Save</button>
+          <button class="btn btn-secondary" (click)="wakeScreen()"><i class="pi pi-sun"></i> Wake screen</button>
+        </div>
       </div>
     </div>
 

@@ -360,6 +360,10 @@ static esp_err_t POST_lottup(httpd_req_t * req)
                 res = send_json(req, settings_json());
             }
         }
+    } else if (path_is(req, "/api/lottup/screen/wake")) {
+        cJSON * secs = cJSON_GetObjectItem(body, "seconds");
+        lottup_screen_wake(cJSON_IsNumber(secs) ? secs->valueint : 60);
+        res = send_json(req, settings_json());
     } else if (path_is(req, "/api/lottup/settings")) {
         if (!lottup_api_reject_if_locked(req)) {
             if (!lottup_schedule_apply_json(body)) {

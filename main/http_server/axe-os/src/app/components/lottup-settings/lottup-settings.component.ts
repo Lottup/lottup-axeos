@@ -211,6 +211,13 @@ export class LottupSettingsComponent implements OnDestroy {
     });
   }
 
+  wakeScreen() {
+    this.http.post('/api/lottup/screen/wake', { seconds: 60 }).subscribe({
+      next: () => this.toastr.success('Screen on for 1 minute'),
+      error: () => this.toastr.error('Could not wake the screen'),
+    });
+  }
+
   testAlert() {
     this.busy = true;
     this.http.post('/api/lottup/alerts/test', {}).subscribe({

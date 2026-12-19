@@ -10,6 +10,7 @@ Downloads are on the [releases page](https://github.com/Lottup/lottup-axeos/rele
 * **"A solo miner won."** Every 20 minutes the miner looks at the latest blocks on mempool.space and sends an alert when Solo CK, Public Pool, Braiins Solo or another solo pool finds one. The last solo win shows on the Lottery page.
 * **Bitcoin calendar.** The next difficulty change and how it moves your odds, with an alert the day before and after, and a halving countdown with alerts 100, 30, 7 and 1 day before.
 * **Screen at night.** Turns the miner's OLED off during the hours you choose; the BOOT button still wakes it for a moment.
+* **Wake screen.** A button in Settings > Display (and in Lottup settings) lights the miner's screen for a minute, whatever the timeout or night schedule. Also as `POST /api/lottup/screen/wake`.
 * **Automatic updates.** A daily check for a newer Lottup AxeOS release (never the official ESP-Miner ones), one alert per new version and, if you want, a verified install at night.
 * Settings buttons wrap on phones instead of running off the screen, more of the Settings page is in Portuguese, and very large numbers read properly (9.0 quintillion hashes).
 
