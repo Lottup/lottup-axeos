@@ -20,6 +20,13 @@ A big one. New pages: **Lottery**, **History** and **Lottup settings**.
 * **Backup and restore.** One file with all settings, including pools and alert settings. Wi-Fi is never touched on restore.
 * **Updates from the miner.** "Check for updates" on the Update page finds the latest Lottup AxeOS release on GitHub and installs it, after checking the download against its published SHA-256.
 * **Automatic rollback.** Three crashes in a row shortly after boot switch the miner back to the previous firmware.
+* **Portuguese (PT-PT) interface.** An EN | PT switch in the top bar. Translation happens on screen against a dictionary, so the original AxeOS pages are covered too without changing their templates.
+* **Near misses.** An urgent alert for a share above 1/N of a block (1/100,000 by default), the closest call kept on flash and shown on the Lottery page with confetti the first time you see it.
+* **Lifetime stats** on the Lottery page: hashes done, time mining, and the chance so far from the real hash count.
+* **Share card.** A PNG with your hashrate, best share, odds and lifetime hashes, ready to post.
+* **Cooling trend.** Fan effort per watt over three days compared with the best seen; an alert at 30% worse, and a reset button after cleaning.
+* **Quick re-tune.** Starts from the current settings, adds a little voltage if needed, then fine-tunes and confirms. About half an hour.
+* **Pool advisor.** Connection time to well-known solo pools and to your own, with their published fees.
 * **Payout check.** On solo pools, each job's coinbase is decoded and the share of the reward going to exactly your address is checked (outputs that can't be decoded never count as yours). Below the minimum (95% by default, to allow small pool fees), an urgent alert goes out and mining can optionally pause until the pool pays you again. Shared pools and accounts like NiceHash are recognised and skipped.
 * **Hardware health alerts.** Fan set to spin but not turning, input voltage below 96% of nominal, and a weak Wi-Fi signal (below -78 dBm for 10 minutes), each with an all-clear when it recovers.
 * **Finer autotune.** After the coarse search it tries about 6 MHz steps above the best point (or a little less voltage for the efficiency profile), then measures the winner for 8 minutes before settling on it.

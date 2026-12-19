@@ -7,6 +7,7 @@ import { LayoutService } from './service/app.layout.service';
 import { SensitiveData } from 'src/app/services/sensitive-data.service';
 import { DashboardEditService } from 'src/app/services/dashboard-edit.service';
 import { SystemInfo as ISystemInfo } from 'src/app/generated/models';
+import { LottupI18nService } from 'src/app/services/lottup-i18n.service';
 
 @Component({
     selector: 'app-topbar',
@@ -32,6 +33,7 @@ export class AppTopBarComponent implements OnInit, OnDestroy {
     private toastr: ToastrService,
     private sensitiveData: SensitiveData,
     public dashboardEdit: DashboardEditService,
+    public i18n: LottupI18nService,
   ) {
     this.info$ = this.liveDataService.info$;
   }

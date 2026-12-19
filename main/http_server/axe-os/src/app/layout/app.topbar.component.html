@@ -103,6 +103,13 @@
             <i class="pi pi-refresh text-xl block"></i>
           </a>
         </li>
+        <li class="notranslate">
+          <span class="flex items-center gap-1 py-2 text-sm select-none">
+            <a class="cursor-pointer" [class.text-primary]="(i18n.lang$ | async) === 'en'" [class.text-secondary]="(i18n.lang$ | async) !== 'en'" (click)="i18n.setLang('en')">EN</a>
+            <span class="text-secondary">|</span>
+            <a class="cursor-pointer" [class.text-primary]="(i18n.lang$ | async) === 'pt'" [class.text-secondary]="(i18n.lang$ | async) !== 'pt'" (click)="i18n.setLang('pt')">PT</a>
+          </span>
+        </li>
       </ul>
     }
     @if (isWidgetPanelOpen) {

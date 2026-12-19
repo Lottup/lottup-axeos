@@ -26,17 +26,17 @@ What's planned for Lottup AxeOS. Ticked items are done and tested on a real Bita
 ## Later
 - [x] Payout check: make sure a block found on a solo pool would pay your address
 - [x] Hardware health alerts: fan, power supply, Wi-Fi
-- [ ] Cooling getting worse over weeks (time to clean the heatsink)
-- [ ] Lifetime lottery stats and "near miss" celebrations
-- [ ] Pool advisor: latency and fees of the solo pools
-- [ ] Share card image for social media
-- [ ] Web interface in Portuguese
+- [x] Cooling getting worse over weeks (time to clean the heatsink)
+- [x] Lifetime lottery stats and "near miss" celebrations
+- [x] Pool advisor: latency and fees of the solo pools
+- [x] Share card image for social media
+- [x] Web interface in Portuguese (PT-PT), with English kept
 - [ ] Install as an app on the phone (PWA)
 - [ ] Optional password for the whole web interface
 - [x] Quiet mode: a fan speed cap, with the frequency lowered to stay within temperature
 - [x] Lottup page on the miner's own screen: best share, yearly odds, autotune state
 - [x] Finer autotune: about 6 MHz steps around the best point and a longer final measurement
-- [ ] Quick re-tune that starts from the last best point instead of from scratch
+- [x] Quick re-tune that starts from the current settings instead of from scratch
 - [x] Network context: block value in your currency, next difficulty change
 - [x] Home Assistant integration (REST, documented in doc/home-assistant.md; MQTT left out to save memory)
 - [ ] Bring in ESP-Miner v2.16 (waiting for the stable release)

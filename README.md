@@ -8,6 +8,7 @@ It's built on top of [ESP-Miner](https://github.com/bitaxeorg/ESP-Miner), the op
 
 **Get more out of your chip**
 * **Autotune, built in.** Pick max hashrate or max efficiency, set your limits and press start. The miner steps through frequency and voltage points on its own, measures each one and applies the best. No computer needed. On a Bitaxe Gamma it took the ASIC error rate from around 10% down to under 1% and gave about 27% more useful hashrate than stock.
+* **Quick re-tune.** Starts from your current settings and fine-tunes in about half an hour.
 * **Keep tuned.** Between runs, the miner makes small corrections on its own as the room warms up or cools down, and never goes past the point the autotune found.
 * **Quiet mode.** Cap the fan all the time or just at night; the frequency comes down a little if needed and goes back up afterwards.
 * **Tariff schedule.** On a time-of-use tariff, run one setting during the cheap hours and another the rest of the day.
@@ -17,10 +18,15 @@ It's built on top of [ESP-Miner](https://github.com/bitaxeorg/ESP-Miner), the op
 * **History.** 15 minute averages of hashrate, temperature, power and errors, kept for 30 days and surviving restarts.
 * **Electricity cost.** Enter what you pay per kWh (with a cheaper rate for off-peak hours if you have one) and see the cost per day, month and year.
 * **Alerts on your phone** through [ntfy](https://ntfy.sh) or Telegram: a found block, a new best share, a share above your own threshold, overheating, losing the pool, changed payout settings, and autotune news. Plus a daily summary with the last 24 hours at a glance.
+* **Near misses and lifetime stats.** An alert and confetti when a share comes within 1/100,000 of a block, your closest call ever, the hashes done since day one, and a share card to post.
+* **Cooling check.** Notices when the fan has to work harder and harder for the same power, a sign the heatsink needs cleaning.
+* **Pool advisor.** Measures how quickly the miner reaches the known solo pools and yours.
 * **Hashrate watchdog.** If the hashrate stays well below what it should be, or the pool stops accepting shares, you get told and mining can restart on its own.
 * **Network context.** The Bitcoin price, what a block is worth and the next difficulty change, on the Lottery page (optional, loaded from mempool.space).
 * **On the miner's screen.** A Lottup page with your best share, the odds for the year and what the autotune is doing.
 * **Home Assistant.** Ready-to-paste sensors, controls and automations in [doc/home-assistant.md](doc/home-assistant.md).
+
+* **In English or Portuguese.** Switch between EN and PT (Portugal) in the top bar.
 
 **Stay safe**
 * **Payout check.** On solo pools, every piece of work is checked to make sure a found block would actually pay your address. If it wouldn't, you get an urgent alert, and mining can pause until it's fixed.
