@@ -3,6 +3,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Subject, catchError, of, switchMap, takeUntil, timer } from 'rxjs';
 import { ToastrService } from 'ngx-toastr';
 import { IElectricity } from 'src/app/services/lottup-electricity';
+import { screenOnMessage } from '../edit/edit.component';
 
 // Lottup AxeOS: alerts, tariff schedule and the payout lock.
 
@@ -212,9 +213,16 @@ export class LottupSettingsComponent implements OnDestroy {
   }
 
   wakeScreen() {
-    this.http.post('/api/lottup/screen/wake', { seconds: 60 }).subscribe({
-      next: () => this.toastr.success('Screen on for 1 minute'),
+    this.http.post<{ seconds: number }>('/api/lottup/screen/wake', {}).subscribe({
+      next: r => this.toastr.success(screenOnMessage(r.seconds)),
       error: () => this.toastr.error('Could not wake the screen'),
+    });
+  }
+
+  sleepScreen() {
+    this.http.post('/api/lottup/screen/sleep', {}).subscribe({
+      next: () => this.toastr.success('Screen off until you wake it or press BOOT'),
+      error: () => this.toastr.error('Could not turn the screen off'),
     });
   }
 

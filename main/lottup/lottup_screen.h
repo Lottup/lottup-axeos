@@ -2,6 +2,7 @@
 #define LOTTUP_SCREEN_H_
 
 #include <stdbool.h>
+#include <stdint.h>
 #include "cJSON.h"
 
 // Lottup AxeOS: turns the miner's small screen off at night (it wears an OLED
@@ -17,6 +18,13 @@ bool lottup_screen_night(void);
 
 // Lights the screen for `seconds`, whatever the timeout or night schedule.
 void lottup_screen_wake(int seconds);
+
+// Turns the screen off until it's woken again (web interface or BOOT button).
+void lottup_screen_sleep(void);
+
+// True while put to sleep. `inactive_ms` is LVGL's time since the last
+// activity; newer activity ends the sleep. RAM only, for the display task.
+bool lottup_screen_asleep(uint32_t inactive_ms);
 
 // True once after a wake: the screen shows the Lottup logo, then the
 // information. RAM only, for the display task.

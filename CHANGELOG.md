@@ -11,7 +11,7 @@ Downloads are on the [releases page](https://github.com/Lottup/lottup-axeos/rele
 * **Bitcoin calendar.** The next difficulty change and how it moves your odds, with an alert the day before and after, and a halving countdown with alerts 100, 30, 7 and 1 day before.
 * **Screen at night.** Turns the miner's OLED off during the hours you choose; the BOOT button still wakes it for a moment.
 * **Lottup logo on the miner's screen.** At boot the screen now shows the <lottup/> wordmark first (drawn pixel by pixel like the stock logos), then the original Bitaxe logo with the board name and version, then the OSMU logo. Waking the screen from the web interface shows the Lottup logo for a few seconds before the information. The Lottup info screen also stays up as long as the others now (it had no delay set and flashed by).
-* **Wake screen.** A button in Settings > Display (and in Lottup settings) lights the miner's screen for a minute (Lottup logo first), whatever the timeout or night schedule. Also as `POST /api/lottup/screen/wake`.
+* **Wake screen and Sleep screen.** Two buttons in Settings > Display (and in Lottup settings). Wake lights the miner's screen for your Sleep period (a minute if it's set to always off), Lottup logo first, whatever the night schedule. Sleep turns it off right away until you wake it or press BOOT. Also as `POST /api/lottup/screen/wake` and `/screen/sleep`.
 * **Automatic updates.** A daily check for a newer Lottup AxeOS release (never the official ESP-Miner ones), one alert per new version and, if you want, a verified install at night.
 * Settings buttons wrap on phones instead of running off the screen, more of the Settings page is in Portuguese, and very large numbers read properly (9.0 quintillion hashes).
 

@@ -361,9 +361,20 @@ static esp_err_t POST_lottup(httpd_req_t * req)
             }
         }
     } else if (path_is(req, "/api/lottup/screen/wake")) {
+        // As long as the Sleep setting (display timeout, in minutes) says;
+        // a minute when the screen is set to always off or always on.
         cJSON * secs = cJSON_GetObjectItem(body, "seconds");
-        lottup_screen_wake(cJSON_IsNumber(secs) ? secs->valueint : 60);
-        res = send_json(req, settings_json());
+        int32_t timeout = nvs_config_get_i32(NVS_CONFIG_DISPLAY_TIMEOUT);
+        int seconds = cJSON_IsNumber(secs) ? secs->valueint : timeout > 0 ? timeout * 60 : 60;
+        lottup_screen_wake(seconds);
+        cJSON * out = cJSON_CreateObject();
+        cJSON_AddNumberToObject(out, "seconds", seconds);
+        res = send_json(req, out);
+    } else if (path_is(req, "/api/lottup/screen/sleep")) {
+        lottup_screen_sleep();
+        cJSON * out = cJSON_CreateObject();
+        cJSON_AddBoolToObject(out, "asleep", true);
+        res = send_json(req, out);
     } else if (path_is(req, "/api/lottup/settings")) {
         if (!lottup_api_reject_if_locked(req)) {
             if (!lottup_schedule_apply_json(body)) {

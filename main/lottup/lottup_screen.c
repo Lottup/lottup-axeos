@@ -15,13 +15,36 @@ static volatile bool on;
 static volatile int start = DEFAULT_START, end = DEFAULT_END;
 static volatile int64_t wake_until_us;
 static volatile bool logo_request;
+static volatile int64_t sleep_since_us;   // 0 = not put to sleep
 
 void lottup_screen_wake(int seconds)
 {
     if (seconds < 5) seconds = 5;
-    if (seconds > 600) seconds = 600;
+    if (seconds > 86400) seconds = 86400;
+    sleep_since_us = 0;
     wake_until_us = esp_timer_get_time() + (int64_t) seconds * 1000000;
     logo_request = true;
+}
+
+void lottup_screen_sleep(void)
+{
+    wake_until_us = 0;
+    logo_request = false;
+    sleep_since_us = esp_timer_get_time();
+}
+
+bool lottup_screen_asleep(uint32_t inactive_ms)
+{
+    int64_t since = sleep_since_us;
+    if (!since) return false;
+    // Any activity after going to sleep (the BOOT button, a found block)
+    // ends it. Allow a moment for the activity of the sleep request itself.
+    int64_t last_activity = esp_timer_get_time() - (int64_t) inactive_ms * 1000;
+    if (last_activity > since + 500000) {
+        sleep_since_us = 0;
+        return false;
+    }
+    return true;
 }
 
 bool lottup_screen_take_logo_request(void)

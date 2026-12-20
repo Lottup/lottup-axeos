@@ -19,6 +19,12 @@ import { SliderComponent } from '../slider/slider.component';
 const DISPLAY_TIMEOUT_STEPS = [0, 1, 2, 5, 15, 30, 60, 60 * 2, 60 * 4, 60* 8, -1];
 const STATS_FREQUENCY_STEPS = [0, 1, 2, 5, 10, 30, 60, 60 * 2, 60 * 6, 60 * 14, 60 * 28, 60 * 60];
 
+/** "Screen on for 5 minutes" */
+export function screenOnMessage(seconds: number): string {
+  const m = Math.round(seconds / 60);
+  return m <= 1 ? 'Screen on for 1 minute' : m < 60 ? `Screen on for ${m} minutes` : `Screen on for ${Math.round(m / 60)} hours`;
+}
+
 @Component({
     selector: 'app-edit',
     templateUrl: './edit.component.html',
@@ -63,12 +69,20 @@ export class EditComponent implements OnInit, OnDestroy, OnChanges {
 
   public wakingScreen = false;
 
-  /** Lottup AxeOS: light the miner's screen for a minute. */
+  /** Lottup AxeOS: light the miner's screen for the Sleep period, or put it to sleep. */
   wakeScreen() {
     this.wakingScreen = true;
-    this.http.post('/api/lottup/screen/wake', { seconds: 60 }).subscribe({
-      next: () => { this.wakingScreen = false; this.toastr.success('Screen on for 1 minute'); },
+    this.http.post<{ seconds: number }>('/api/lottup/screen/wake', {}).subscribe({
+      next: r => { this.wakingScreen = false; this.toastr.success(screenOnMessage(r.seconds)); },
       error: () => { this.wakingScreen = false; this.toastr.error('Could not wake the screen'); },
+    });
+  }
+
+  sleepScreen() {
+    this.wakingScreen = true;
+    this.http.post('/api/lottup/screen/sleep', {}).subscribe({
+      next: () => { this.wakingScreen = false; this.toastr.success('Screen off until you wake it or press BOOT'); },
+      error: () => { this.wakingScreen = false; this.toastr.error('Could not turn the screen off'); },
     });
   }
 

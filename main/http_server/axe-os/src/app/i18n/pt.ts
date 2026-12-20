@@ -550,6 +550,9 @@ export const PT_TEXTS: Record<string, string> = {
   'Wake screen': 'Acordar ecrã',
   'Screen on for 1 minute': 'Ecrã ligado durante 1 minuto',
   'Could not wake the screen': 'Não foi possível acordar o ecrã',
+  'Sleep screen': 'Adormecer ecrã',
+  'Screen off until you wake it or press BOOT': 'Ecrã desligado até o acordares ou carregares no BOOT',
+  'Could not turn the screen off': 'Não foi possível desligar o ecrã',
 };
 
 // Texts with values in them: {} stands for the changing part.
@@ -645,6 +648,8 @@ export const PT_PATTERNS: [string, string][] = [
   ['Every {} for {}', 'A cada {}, durante {}'],
   ['{} minutes', '{} minutos'],
   ['{} seconds', '{} segundos'],
+  ['Screen on for {} minutes', 'Ecrã ligado durante {} minutos'],
+  ['Screen on for {} hours', 'Ecrã ligado durante {} horas'],
   // Generic, so they go last
   ['{} of {}', '{} de {}'],
   ['{} club', 'Clube {}'],
