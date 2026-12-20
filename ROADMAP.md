@@ -2,6 +2,24 @@
 
 What's planned for Lottup AxeOS. Ticked items are done and tested on a real Bitaxe; they ship in the next release.
 
+## Next
+
+- [ ] Check the payout address (checksum) when it's typed in the pool settings
+- [ ] Lottup Wrapped: a year-end card with your hashes, best share, closest call and achievements
+- [ ] "I found a block! Now what?": a guide with the 100 confirmations countdown
+- [ ] History of settings changes, with undo
+- [ ] Dates in Portuguese on the Portuguese interface
+
+## Released in v2.15.4-lottup.4
+
+- [x] The lottup.pt look: palette, Lottup orange, Space Grotesk, Inter and JetBrains Mono, Lottup logo
+- [x] Achievements on the Lottery page, with alerts
+- [x] Alert when a solo miner finds a block, and the last solo win on the Lottery page
+- [x] Bitcoin calendar: next difficulty change and its effect on your odds, halving countdown
+- [x] Lottup logo on the miner's screen at boot, before the Bitaxe and OSMU logos
+- [x] Wake screen and Sleep screen buttons, and the screen off at night
+- [x] Automatic Lottup updates: daily check, one alert per version, optional night install
+
 ## Released in v2.15.4-lottup.3
 
 ### Done

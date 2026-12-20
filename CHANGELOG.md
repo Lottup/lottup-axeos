@@ -4,7 +4,7 @@ Every Lottup AxeOS release is listed here, newest first. Versions follow the ESP
 
 Downloads are on the [releases page](https://github.com/Lottup/lottup-axeos/releases).
 
-## Unreleased
+## v2.15.4-lottup.4 (2026-12-20)
 
 ### A new look
 * **The Lottup look.** The interface now matches lottup.pt: its dark blue-black palette, the Lottup orange as the default accent, Space Grotesk for titles and numbers, Inter for text and JetBrains Mono for labels (all embedded, so they work offline), the Lottup logo in the top bar and browser tab, and green status LEDs. The light and white schemes are still on the Theme page.
