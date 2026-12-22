@@ -9,6 +9,7 @@ What's planned for Lottup AxeOS. Ticked items are done and tested on a real Bita
 - [ ] "I found a block! Now what?": a guide with the 100 confirmations countdown
 - [ ] History of settings changes, with undo
 - [ ] Dates in Portuguese on the Portuguese interface
+- [ ] Yearly counters (hashes, time, best share, energy) so next year's Wrapped counts only that year
 
 ## Released in v2.15.4-lottup.4
 

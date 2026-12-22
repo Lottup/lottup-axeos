@@ -479,3 +479,29 @@ button:focus:not(:focus-visible) {
     background: var(--color-primary);
   }
 }
+
+/* Lottup Wrapped: the year in one card, on the Lottery page in December and January */
+.lt-wrapped {
+  padding: 1.1rem 1.25rem;
+  border: 1px solid color-mix(in oklab, var(--color-primary) 45%, transparent);
+  border-radius: var(--lt-radius-card);
+  background: var(--lt-primary-faint);
+
+  .lt-wrapped-kicker {
+    font-family: var(--lt-font-mono);
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--color-primary);
+  }
+
+  .lt-wrapped-year {
+    font-family: var(--lt-font-brand);
+    font-size: 2.4rem;
+    font-weight: 700;
+    line-height: 1.05;
+    letter-spacing: -0.03em;
+    color: var(--color-text-main);
+  }
+}

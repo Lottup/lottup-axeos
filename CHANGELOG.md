@@ -6,6 +6,10 @@ Downloads are on the [releases page](https://github.com/Lottup/lottup-axeos/rele
 
 ## Unreleased
 
+### Lottup Wrapped
+* **Your year as a solo miner, in one picture.** In December, and in January for the year that just ended, the Lottery page shows a Lottup Wrapped card: hashes done, time mining, best share and how close it came to a block, your closest call of the year, the achievements you unlocked this year and roughly how much electricity it all took. "Download image" saves it as a 1080 x 1350 picture, ready for Instagram, X or Nostr, in English or Portuguese to match the interface.
+* Hashes, time and best share are the miner's all-time totals, since AxeOS doesn't keep them per year. The card says so.
+
 ### Changes
 * **The miner introduces itself as Lottup AxeOS.** Pools now see `lottup-axeos/<ASIC>/<version>` instead of `bitaxe/<ASIC>/<version>` when the miner connects over Stratum V1, and Stratum V2 pools get `lottup-axeos/<version>` in the firmware field. Pools that publish stats by user agent, like Public Pool, will show Lottup AxeOS miners on their own line.
 * **Payout address check.** On the Pool page, the Bitcoin address in the User field is checked as you type (bc1 addresses, including taproot, and the older 1... and 3... ones). If the checksum doesn't match, it almost certainly has a typo, so Save stays off until you fix it or pick "Save it anyway". Account names on shared pools aren't touched.

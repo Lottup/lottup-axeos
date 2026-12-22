@@ -559,6 +559,18 @@ export const PT_TEXTS: Record<string, string> = {
     'Este endereço Bitcoin falha a verificação (checksum), por isso quase de certeza tem uma gralha. Minerar para ele pode fazer-te perder a recompensa de um bloco. Copia-o e cola-o outra vez a partir da tua carteira.',
   'Save it anyway': 'Guardar mesmo assim',
   'This address fails its checksum. It will be saved as typed.': 'Este endereço falha a verificação. Vai ser guardado tal como está.',
+  'Download image': 'Descarregar imagem',
+  'Best share ever': 'Melhor share de sempre',
+  'Achievements this year': 'Conquistas este ano',
+  "Your year as a solo miner in one picture, ready to share. Hashes, time and best share are this miner's all-time totals.":
+    'O teu ano como mineiro solo numa imagem, pronta a partilhar. Os hashes, o tempo e a melhor share são os totais de sempre deste mineiro.',
+  'solo mining': 'mineração solo',
+  'every one a lottery ticket': 'cada um, um bilhete de lotaria',
+  'of a block': 'de um bloco',
+  'Closest call this year': 'O mais perto este ano',
+  "All-time totals for this miner, except the closest call and achievements, which are this year's.":
+    'Totais de sempre deste mineiro, exceto o mais perto e as conquistas, que são deste ano.',
+  'Every hash is a lottery ticket.': 'Cada hash é um bilhete de lotaria.',
 };
 
 // Texts with values in them: {} stands for the changing part.
@@ -659,6 +671,7 @@ export const PT_PATTERNS: [string, string][] = [
   // Lottup AxeOS 5
   ['Uptime: {}', 'Tempo ligado: {}'],
   ['{} ago', 'há {}'],
+  ['Blocks found: {}!', 'Blocos encontrados: {}!'],
   // Generic, so they go last
   ['{} of {}', '{} de {}'],
   ['{} club', 'Clube {}'],

@@ -2,6 +2,7 @@ import { Component, OnDestroy } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Subject, catchError, forkJoin, of, switchMap, takeUntil, timer } from 'rxjs';
 import { ICheapWindow, IElectricity, costOf, hasPrices, money } from 'src/app/services/lottup-electricity';
+import { LottupI18nService } from 'src/app/services/lottup-i18n.service';
 
 // Lottup AxeOS: your real odds of finding a block, solo.
 
@@ -87,7 +88,7 @@ export class LotteryComponent implements OnDestroy {
   private destroy$ = new Subject<void>();
   private network$ = new Subject<void>();
 
-  constructor(private http: HttpClient) {
+  constructor(private http: HttpClient, private i18n: LottupI18nService) {
     this.http.get<any>('/api/lottup/settings').pipe(catchError(() => of(undefined))).subscribe(s => {
       if (!s) return;
       this.electricity = s.electricity;
@@ -247,6 +248,129 @@ export class LotteryComponent implements OnDestroy {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = `lottup-card-${new Date().toISOString().slice(0, 10)}.png`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }, 'image/png');
+  }
+
+  // ---- Lottup Wrapped: the year in one card ----
+  // Shown in December and, for the year that just ended, in January.
+  // Hashes, time and best share are the miner's all-time totals (AxeOS doesn't
+  // keep them per year); achievements and the closest call are this year's.
+
+  get wrappedYear(): number | null {
+    const now = new Date();
+    if (now.getMonth() === 11) return now.getFullYear();
+    if (now.getMonth() === 0) return now.getFullYear() - 1;
+    return null;
+  }
+
+  private inWrappedYear(unixSeconds: number): boolean {
+    return !!unixSeconds && new Date(unixSeconds * 1000).getFullYear() === this.wrappedYear;
+  }
+
+  get wrappedAchievements(): IAchievement[] {
+    return this.achievements.filter(a => this.inWrappedYear(a.unlocked)).sort((a, b) => b.unlocked - a.unlocked);
+  }
+
+  get wrappedClosest(): { difficulty: number; time: number } | undefined {
+    return this.closestCall && this.inWrappedYear(this.closestCall.time) ? this.closestCall : undefined;
+  }
+
+  private get wrappedSeconds(): number {
+    return this.info?.totalUptimeSeconds ?? this.info?.uptimeSeconds ?? 0;
+  }
+
+  /** Rough energy: today's power over the whole time mining. */
+  get wrappedKwh(): number {
+    return (this.info?.power ?? 0) * this.wrappedSeconds / 3.6e6;
+  }
+
+  get wrappedCost(): string {
+    return this.hasPrices ? this.cost(this.wrappedSeconds) : '';
+  }
+
+  async wrappedImage() {
+    const year = this.wrappedYear;
+    if (!this.info || !year) return;
+    const t = (s: string) => this.i18n.t(s);
+    const w = 1080, h = 1350;   // 4:5, the shape Instagram and most feeds like
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const c = canvas.getContext('2d');
+    if (!c) return;
+
+    const title = `'Space Grotesk', system-ui, sans-serif`, body = `Inter, system-ui, sans-serif`;
+    try {
+      await Promise.all([document.fonts.load(`bold 64px ${title}`), document.fonts.load(`28px ${body}`)]);
+    } catch { }
+
+    const bg = '#0d0f14', orange = '#ff5a1f', text = '#e8e8ea', muted = '#8a8f98';
+    c.fillStyle = bg;
+    c.fillRect(0, 0, w, h);
+    const grad = c.createLinearGradient(0, 0, w, 0);
+    grad.addColorStop(0, orange);
+    grad.addColorStop(1, '#ff9a3c');
+    c.fillStyle = grad;
+    c.fillRect(0, 0, w, 12);
+
+    c.fillStyle = orange;
+    c.font = `bold 52px ${title}`;
+    c.fillText('Lottup Wrapped', 80, 130);
+    c.fillStyle = grad;
+    c.font = `bold 190px ${title}`;
+    c.fillText(String(year), 72, 320);
+    c.fillStyle = muted;
+    c.font = `28px ${body}`;
+    c.fillText(`${this.info.hostname ?? 'Bitaxe'} · ${this.info.ASICModel ?? ''} · ${t('solo mining')}`, 80, 380);
+
+    const rows: [string, string, string?][] = [
+      [t('Hashes done'), t(this.lifetimeTickets), t('every one a lottery ticket')],
+      [t('Time mining'), t(this.duration(this.wrappedSeconds))],
+      [t('Best share ever'), this.diff(this.info.bestDiff), t(`1 in ${this.timesAway}`) + ' ' + t('of a block')],
+    ];
+    const closest = this.wrappedClosest;
+    if (closest) rows.push([t('Closest call this year'), this.diff(closest.difficulty), new Intl.DateTimeFormat(this.i18n.lang === 'pt' ? 'pt-PT' : 'en-GB', { day: 'numeric', month: 'long' }).format(closest.time * 1000)]);
+    else rows.push([t('Chance so far'), this.percent(this.lifetimeChance)]);
+    const unlocked = this.wrappedAchievements;
+    if (unlocked.length) rows.push([t('Achievements'), `${unlocked.length}`, unlocked.slice(0, 2).map(a => t(a.title)).join(' · ')]);
+    if (this.wrappedKwh > 0) rows.push([t('Electricity'), `≈ ${Math.round(this.wrappedKwh)} kWh`, this.wrappedCost ? `≈ ${this.wrappedCost}` : undefined]);
+
+    let y = 465;
+    const step = rows.length > 5 ? 125 : 140;
+    for (const [label, value, note] of rows) {
+      c.fillStyle = muted;
+      c.font = `28px ${body}`;
+      c.fillText(label, 80, y);
+      c.fillStyle = text;
+      c.font = `bold 60px ${title}`;
+      c.fillText(value, 80, y + 64);
+      if (note) {
+        const valueWidth = c.measureText(value).width;
+        c.fillStyle = muted;
+        c.font = `26px ${body}`;
+        c.fillText(note, 80 + valueWidth + 24, y + 62, w - 160 - valueWidth - 24);
+      }
+      y += step;
+    }
+
+    c.fillStyle = muted;
+    c.font = `22px ${body}`;
+    c.fillText(t("All-time totals for this miner, except the closest call and achievements, which are this year's."), 80, h - 115, w - 160);
+    c.fillStyle = text;
+    c.font = `26px ${body}`;
+    const footer = this.info.blockFound > 0 ? t(`Blocks found: ${this.info.blockFound}!`) : t('Every hash is a lottery ticket.');
+    c.fillText(footer, 80, h - 65);
+    c.fillStyle = orange;
+    c.textAlign = 'right';
+    c.fillText('github.com/Lottup/lottup-axeos', w - 80, h - 65);
+
+    canvas.toBlob(blob => {
+      if (!blob) return;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `lottup-wrapped-${year}.png`;
       a.click();
       URL.revokeObjectURL(a.href);
     }, 'image/png');

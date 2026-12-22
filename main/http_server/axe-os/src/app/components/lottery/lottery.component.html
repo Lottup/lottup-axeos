@@ -14,6 +14,27 @@
   </p>
 
   @if (info) {
+    @if (wrappedYear) {
+      <div class="lt-wrapped mt-4">
+        <div class="flex flex-wrap items-center gap-3">
+          <div>
+            <div class="lt-wrapped-kicker">Lottup Wrapped</div>
+            <div class="lt-wrapped-year">{{ wrappedYear }}</div>
+          </div>
+          <button class="btn text-sm ml-auto" (click)="wrappedImage()"><i class="pi pi-download"></i> Download image</button>
+        </div>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-3">
+          <div class="lt-stat"><div class="lt-stat-label">Hashes done</div><div class="lt-stat-value">{{ lifetimeTickets }}</div></div>
+          <div class="lt-stat"><div class="lt-stat-label">Time mining</div><div class="lt-stat-value">{{ duration(info.totalUptimeSeconds ?? info.uptimeSeconds) }}</div></div>
+          <div class="lt-stat"><div class="lt-stat-label">Best share ever</div><div class="lt-stat-value">{{ info.bestDiff | diffSuffix }}</div></div>
+          <div class="lt-stat"><div class="lt-stat-label">Achievements this year</div><div class="lt-stat-value">{{ wrappedAchievements.length }}</div></div>
+        </div>
+        <p class="text-secondary text-sm mt-3 mb-0">
+          Your year as a solo miner in one picture, ready to share. Hashes, time and best share are this miner's all-time totals.
+        </p>
+      </div>
+    }
+
     @if (info.blockFound > 0) {
       <div class="mt-4 p-4 rounded-lg border-2 border-green-500">
         <h3 class="text-green-500">You found {{ info.blockFound }} block{{ info.blockFound > 1 ? 's' : '' }}!</h3>
