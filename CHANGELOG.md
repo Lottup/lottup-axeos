@@ -8,6 +8,7 @@ Downloads are on the [releases page](https://github.com/Lottup/lottup-axeos/rele
 
 ### Changes
 * **The miner introduces itself as Lottup AxeOS.** Pools now see `lottup-axeos/<ASIC>/<version>` instead of `bitaxe/<ASIC>/<version>` when the miner connects over Stratum V1, and Stratum V2 pools get `lottup-axeos/<version>` in the firmware field. Pools that publish stats by user agent, like Public Pool, will show Lottup AxeOS miners on their own line.
+* **Payout address check.** On the Pool page, the Bitcoin address in the User field is checked as you type (bc1 addresses, including taproot, and the older 1... and 3... ones). If the checksum doesn't match, it almost certainly has a typo, so Save stays off until you fix it or pick "Save it anyway". Account names on shared pools aren't touched.
 * **Dates in Portuguese.** With the interface in Portuguese, dates read the Portuguese way ("terça, 22 de dezembro", "dezembro de 2026") and times like uptime are in Portuguese too ("3 dias, 4 horas", "Agora mesmo", "há 2 horas"). They switch with the language, no reload needed.
 
 ## v2.15.4-lottup.4 (2026-12-20)

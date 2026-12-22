@@ -553,6 +553,12 @@ export const PT_TEXTS: Record<string, string> = {
   'Sleep screen': 'Adormecer ecrã',
   'Screen off until you wake it or press BOOT': 'Ecrã desligado até o acordares ou carregares no BOOT',
   'Could not turn the screen off': 'Não foi possível desligar o ecrã',
+
+  // ---------------- Lottup AxeOS 5 ----------------
+  'This Bitcoin address fails its checksum, so it almost certainly has a typo. Mining to it could lose a block reward. Copy and paste it again from your wallet.':
+    'Este endereço Bitcoin falha a verificação (checksum), por isso quase de certeza tem uma gralha. Minerar para ele pode fazer-te perder a recompensa de um bloco. Copia-o e cola-o outra vez a partir da tua carteira.',
+  'Save it anyway': 'Guardar mesmo assim',
+  'This address fails its checksum. It will be saved as typed.': 'Este endereço falha a verificação. Vai ser guardado tal como está.',
 };
 
 // Texts with values in them: {} stands for the changing part.

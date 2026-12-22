@@ -7,6 +7,7 @@ import { LoadingService } from 'src/app/services/loading.service';
 import { SystemApiService } from 'src/app/services/system.service';
 import { LiveDataService } from 'src/app/services/live-data.service';
 import { first } from 'rxjs';
+import { checkAddress, payoutAddress } from 'src/app/utils/btc-address';
 
 interface ITlsOption {
   value: number;
@@ -40,6 +41,8 @@ export class PoolComponent implements OnInit {
   private previousPrim: number = 0;
   private previousSec: number = 1;
   private pendingDeletePoolIds: number[] = [];
+  // Lottup AxeOS: addresses that failed the checksum but the user chose to save anyway
+  private acceptedBadAddresses = new Set<string>();
 
   public readonly DEFAULT_BITCOIN_ADDRESS = 'bc1qnp980s5fpp8l94p5cvttmtdqy8rvrq74qly2yrfmzkdsntqzlc5qkc4rkq';
 
@@ -489,6 +492,30 @@ export class PoolComponent implements OnInit {
     const poolGroup = this.poolsArray.at(index);
     const userValue = poolGroup?.get('stratumUser')?.value || '';
     return userValue.includes(this.DEFAULT_BITCOIN_ADDRESS);
+  }
+
+  // Lottup AxeOS: the payout address in the User field fails its checksum (a typo)
+  hasBadAddress(index: number): boolean {
+    const user = this.poolsArray?.at(index)?.get('stratumUser')?.value || '';
+    return checkAddress(payoutAddress(user)) === 'invalid';
+  }
+
+  isBadAddressAccepted(index: number): boolean {
+    const user = this.poolsArray?.at(index)?.get('stratumUser')?.value || '';
+    return this.acceptedBadAddresses.has(payoutAddress(user));
+  }
+
+  acceptBadAddress(index: number) {
+    const user = this.poolsArray?.at(index)?.get('stratumUser')?.value || '';
+    this.acceptedBadAddresses.add(payoutAddress(user));
+  }
+
+  hasUnacceptedBadAddress(): boolean {
+    if (!this.form || !this.poolsArray) return false;
+    for (let i = 0; i < this.poolsArray.length; i++) {
+      if (this.hasBadAddress(i) && !this.isBadAddressAccepted(i)) return true;
+    }
+    return false;
   }
 
   isAnyPoolUsingDefaultAddress(): boolean {
