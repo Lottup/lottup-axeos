@@ -19,6 +19,7 @@
 #include "device_config.h"
 #include "coinbase_decoder.h"
 #include "esp_heap_caps.h"
+#include "esp_app_desc.h"
 
 #include <string.h>
 #include <stdlib.h>
@@ -819,13 +820,15 @@ void stratum_v2_task(void *pvParameters)
         // 1. Send SetupConnection
         {
             const char *device_model = GLOBAL_STATE->DEVICE_CONFIG.family.asic.name;
-            ESP_LOGI(TAG, "Sending SetupConnection (vendor=bitaxe, hw=%s, channel=%s)",
-                     device_model ? device_model : "",
+            char firmware[64];
+            snprintf(firmware, sizeof(firmware), "lottup-axeos/%s", esp_app_get_description()->version);
+            ESP_LOGI(TAG, "Sending SetupConnection (vendor=bitaxe, hw=%s, firmware=%s, channel=%s)",
+                     device_model ? device_model : "", firmware,
                      channel_type == SV2_CHANNEL_EXTENDED ? SV2_CHANNEL_TYPE_EXTENDED : SV2_CHANNEL_TYPE_STANDARD);
             int frame_len = sv2_build_setup_connection(frame_buf, SV2_MAX_FRAME_SIZE,
                                                        stratum_url, port,
                                                        "bitaxe", device_model ? device_model : "",
-                                                       "", "", setup_flags);
+                                                       firmware, "", setup_flags);
             if (frame_len < 0 || sv2_noise_send(noise_ctx, transport, frame_buf, frame_len) != 0) {
                 ESP_LOGE(TAG, "Failed to send SetupConnection");
                 snprintf(GLOBAL_STATE->SYSTEM_MODULE.pool_connection_info,

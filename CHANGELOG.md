@@ -4,6 +4,11 @@ Every Lottup AxeOS release is listed here, newest first. Versions follow the ESP
 
 Downloads are on the [releases page](https://github.com/Lottup/lottup-axeos/releases).
 
+## Unreleased
+
+### Changes
+* **The miner introduces itself as Lottup AxeOS.** Pools now see `lottup-axeos/<ASIC>/<version>` instead of `bitaxe/<ASIC>/<version>` when the miner connects over Stratum V1, and Stratum V2 pools get `lottup-axeos/<version>` in the firmware field. Pools that publish stats by user agent, like Public Pool, will show Lottup AxeOS miners on their own line.
+
 ## v2.15.4-lottup.4 (2026-12-20)
 
 ### A new look
