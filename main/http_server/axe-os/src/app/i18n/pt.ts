@@ -650,6 +650,9 @@ export const PT_PATTERNS: [string, string][] = [
   ['{} seconds', '{} segundos'],
   ['Screen on for {} minutes', 'Ecrã ligado durante {} minutos'],
   ['Screen on for {} hours', 'Ecrã ligado durante {} horas'],
+  // Lottup AxeOS 5
+  ['Uptime: {}', 'Tempo ligado: {}'],
+  ['{} ago', 'há {}'],
   // Generic, so they go last
   ['{} of {}', '{} de {}'],
   ['{} club', 'Clube {}'],

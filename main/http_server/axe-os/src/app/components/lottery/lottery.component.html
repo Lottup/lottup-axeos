@@ -110,7 +110,7 @@
       @if (adjustment && !net?.known) {
         <p class="mt-3">
           Next difficulty change in about {{ adjustment.remainingBlocks }} blocks
-          ({{ adjustment.estimatedRetargetDate | date: 'EEE d MMM' }}), expected
+          ({{ adjustment.estimatedRetargetDate | lottupDate: 'EEE d MMM' }}), expected
           <span class="font-medium" [class.text-green-500]="adjustment.difficultyChange < 0" [class.text-red-500]="adjustment.difficultyChange > 0">
             {{ adjustment.difficultyChange > 0 ? '+' : '' }}{{ adjustment.difficultyChange | number: '1.1-1' }}%</span>.
           @if (oneInAfterAdjustment) {
@@ -134,7 +134,7 @@
               {{ d.expectedChange > 0 ? '+' : '' }}{{ d.expectedChange | number: '1.1-1' }}%
             </div>
             <div class="text-secondary text-sm">
-              {{ d.retargetTime * 1000 | date: 'EEE d MMM' }}, in {{ d.remainingBlocks }} blocks.
+              {{ d.retargetTime * 1000 | lottupDate: 'EEE d MMM' }}, in {{ d.remainingBlocks }} blocks.
               @if (oneInYearAt(1 + d.expectedChange / 100)) {
                 Yearly odds 1 in {{ oneInYearAt(1) }} → 1 in {{ oneInYearAt(1 + d.expectedChange / 100) }}.
               }
@@ -144,7 +144,7 @@
         @if (net?.halving; as h) {
           <div class="lt-stat">
             <div class="lt-stat-label">Next halving</div>
-            <div class="lt-stat-value">{{ h.estimatedTime * 1000 | date: 'MMM yyyy' }}</div>
+            <div class="lt-stat-value">{{ h.estimatedTime * 1000 | lottupDate: 'MMM yyyy' }}</div>
             <div class="text-secondary text-sm">
               Block {{ h.height | number }}, in {{ h.blocksLeft | number }} blocks (about {{ h.blocksLeft / 144 | number: '1.0-0' }} days).
               Then a block pays {{ h.subsidyAfter }} BTC plus fees.
@@ -157,7 +157,7 @@
             <div class="lt-stat-value text-primary">{{ w.reward / 1e8 | number: '1.2-2' }} BTC</div>
             <div class="text-secondary text-sm">
               Block <a class="text-primary" [href]="'https://mempool.space/block/' + w.height" target="_blank" rel="noopener">{{ w.height | number }}</a>,
-              {{ w.pool }}, {{ w.time * 1000 | date: 'd MMM yyyy' }}.
+              {{ w.pool }}, {{ w.time * 1000 | lottupDate: 'd MMM yyyy' }}.
             </div>
           } @else {
             <div class="lt-stat-value">-</div>
@@ -216,7 +216,7 @@
       <p class="mt-2">
         <i class="pi pi-star-fill text-primary"></i>
         A share of <span class="font-medium">{{ closestCall.difficulty | diffSuffix }}</span>
-        on {{ closestCall.time * 1000 | date: 'yyyy-MM-dd HH:mm' }}:
+        on {{ closestCall.time * 1000 | lottupDate: 'yyyy-MM-dd HH:mm' }}:
         1/{{ bigNumber(info.networkDifficulty / closestCall.difficulty) }} of a block.
       </p>
     }
@@ -234,7 +234,7 @@
               <div class="font-semibold">{{ a.title }}</div>
               <div class="text-secondary text-sm">{{ a.description }}</div>
               @if (a.unlocked) {
-                <div class="text-sm mt-1 text-primary">Unlocked {{ a.unlocked * 1000 | date: 'd MMM yyyy' }}</div>
+                <div class="text-sm mt-1 text-primary">Unlocked {{ a.unlocked * 1000 | lottupDate: 'd MMM yyyy' }}</div>
               } @else if (a.kind !== 'flag') {
                 <div class="lt-badge-bar"><div [style.width.%]="progress(a) * 100"></div></div>
                 <div class="text-secondary text-xs mt-1">{{ progressText(a) }}</div>
@@ -261,7 +261,7 @@
               <tr>
                 <td>{{ s.difficulty | diffSuffix }}</td>
                 <td>{{ percent(s.difficulty / info.networkDifficulty) }}</td>
-                <td class="text-secondary">{{ s.ntime * 1000 | date: 'yyyy-MM-dd HH:mm' }}</td>
+                <td class="text-secondary">{{ s.ntime * 1000 | lottupDate: 'yyyy-MM-dd HH:mm' }}</td>
               </tr>
             }
           </tbody>

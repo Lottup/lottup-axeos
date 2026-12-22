@@ -15,6 +15,16 @@ const ATTRS = ['placeholder', 'title', 'aria-label'];
 
 interface Pattern { re: RegExp; to: string }
 
+function savedLang(): Lang {
+  try { return localStorage.getItem(LANG_KEY) === 'pt' ? 'pt' : 'en'; } catch { return 'en'; }
+}
+
+// The language in use, for pipes and helpers that format text without the service.
+let currentLang: Lang = savedLang();
+export function activeLang(): Lang {
+  return currentLang;
+}
+
 @Injectable({ providedIn: 'root' })
 export class LottupI18nService {
   public readonly lang$: BehaviorSubject<Lang>;
@@ -36,8 +46,8 @@ export class LottupI18nService {
       this.patterns.push({ re: new RegExp(`^${escaped}$`), to: pt });
     }
 
-    let saved: Lang = 'en';
-    try { saved = localStorage.getItem(LANG_KEY) === 'pt' ? 'pt' : 'en'; } catch { }
+    const saved = savedLang();
+    currentLang = saved;
     this.lang$ = new BehaviorSubject<Lang>(saved);
     if (saved === 'pt') this.start();
   }
@@ -49,6 +59,7 @@ export class LottupI18nService {
   setLang(lang: Lang) {
     if (lang === this.lang) return;
     try { localStorage.setItem(LANG_KEY, lang); } catch { }
+    currentLang = lang;
     this.lang$.next(lang);
     if (lang === 'pt') this.start();
     else this.stop();

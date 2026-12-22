@@ -23,7 +23,7 @@
         <p>
           <i class="pi pi-arrow-circle-up text-primary"></i>
           <span class="font-medium"> {{ check.latest }}</span> is available
-          @if (check.publishedAt) { (released {{ check.publishedAt | date: 'yyyy-MM-dd' }}) }.
+          @if (check.publishedAt) { (released {{ check.publishedAt | lottupDate: 'yyyy-MM-dd' }}) }.
           @if (check.notesUrl) { <a class="text-primary" [href]="check.notesUrl" target="_blank" rel="noopener">What's new</a> }
         </p>
         <button class="btn mt-3" (click)="install()">Install {{ check.latest }}</button>

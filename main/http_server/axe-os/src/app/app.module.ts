@@ -45,6 +45,7 @@ import { DesignComponent } from './components/design/design.component';
 import { AppLayoutModule } from './layout/app.layout.module';
 import { ANSIPipe } from './pipes/ansi.pipe';
 import { DateAgoPipe } from './pipes/date-ago.pipe';
+import { LottupDatePipe } from './pipes/lottup-date.pipe';
 import { HashSuffixPipe } from './pipes/hash-suffix.pipe';
 import { DiffSuffixPipe } from './pipes/diff-suffix.pipe';
 import { AddressPipe } from './pipes/address.pipe';
@@ -105,6 +106,7 @@ const components = [
     ProgressbarComponent,
     ANSIPipe,
     DateAgoPipe,
+    LottupDatePipe,
     HashSuffixPipe,
     DiffSuffixPipe,
     AddressPipe,

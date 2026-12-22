@@ -8,6 +8,7 @@ Downloads are on the [releases page](https://github.com/Lottup/lottup-axeos/rele
 
 ### Changes
 * **The miner introduces itself as Lottup AxeOS.** Pools now see `lottup-axeos/<ASIC>/<version>` instead of `bitaxe/<ASIC>/<version>` when the miner connects over Stratum V1, and Stratum V2 pools get `lottup-axeos/<version>` in the firmware field. Pools that publish stats by user agent, like Public Pool, will show Lottup AxeOS miners on their own line.
+* **Dates in Portuguese.** With the interface in Portuguese, dates read the Portuguese way ("terça, 22 de dezembro", "dezembro de 2026") and times like uptime are in Portuguese too ("3 dias, 4 horas", "Agora mesmo", "há 2 horas"). They switch with the language, no reload needed.
 
 ## v2.15.4-lottup.4 (2026-12-20)
 
