@@ -45,6 +45,7 @@ describe('LotteryComponent', () => {
     fixture.destroy();
     localStorage.removeItem('SWARM_DATA');
     localStorage.removeItem('LOTTUP_LOTTERY_SCOPE');
+    localStorage.removeItem('LOTTUP_TEAM_ACHIEVEMENTS');
   });
 
   it('shows only this miner without a swarm', async () => {
@@ -55,6 +56,18 @@ describe('LotteryComponent', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.miners.length).toBe(1);
     expect(fixture.nativeElement.textContent).toContain('Open Swarm once');
+    expect(fixture.nativeElement.textContent).toContain('20,000 times');   // 1e14 / 5e9
+  });
+
+  it('shows how the electricity per block is calculated', async () => {
+    start();
+    reply('/api/lottup/settings', { electricity: { price: 0.3, cheapPrice: 0, currency: '€' }, schedule: { cheapStart: 0, cheapEnd: 0 } });
+    fixture.detectChanges();
+    await settle();
+    replyOwn();
+    fixture.detectChanges();
+    // 140 W at 0.30 per kWh; 1e14 * 2^32 hashes at 9 TH/s
+    expect(fixture.nativeElement.textContent).toContain('(368 € per year × 1,512 years) of electricity');
   });
 
   it('adds up the swarm and can switch to this miner', async () => {
@@ -84,6 +97,50 @@ describe('LotteryComponent', () => {
     expect(c.hashesPerSecond).toBe(9000e9);
     expect(c.bestDiff).toBe(5e9);
     expect(c.blocksFound).toBe(0);
+  });
+
+  it('shows progress for every kind of achievement', () => {
+    start();
+    const c = fixture.componentInstance;
+    const a = (kind: any, value: number, target: number) => ({ id: 'x', title: '', description: '', unlocked: 0, kind, value, target });
+    expect(c.progressText(a('near', 86543, 100))).toBe('Closest so far: 1/86,543');
+    expect(c.progressText(a('hashrate', 1230, 5000))).toBe('1.2 TH/s of 5.0 TH/s');
+    expect(c.progress(a('hashrate', 1250, 5000))).toBe(0.25);
+    expect(c.progressText(a('hashrate', 0, 5000))).toBe('No full hour yet');
+    expect(c.progress(a('hashes', 25e18, 1e20))).toBe(0.25);
+    expect(c.progressText(a('efficiency', 0, 15))).toBe('No full hour yet');
+    expect(c.progress(a('efficiency', 0, 15))).toBe(0);
+    expect(c.progress(a('efficiency', 20, 15))).toBe(0.75);
+    expect(c.progressText(a('shares', 1234, 100000))).toBe('1,234 of 100,000');
+    expect(c.progressText(a('nights', 3, 7))).toBe('3 of 7 nights');
+  });
+
+  it('unlocks team achievements and keeps them when a miner goes offline', async () => {
+    start([{ connectionAddress: '10.0.0.2' }, { connectionAddress: '10.0.0.3' }]);
+    fixture.detectChanges();
+    await settle();
+    replyOwn();
+    expect(fixture.componentInstance.teamUnlockedCount).toBe(0);   // not a team yet
+    reply('http://10.0.0.2/api/system/info', { hostname: 'b', macAddr: 'BB', hashRate: 1000 });
+    reply('http://10.0.0.2/api/system/scoreboard', []);
+    reply('http://10.0.0.2/api/lottup/achievements', []);
+    reply('http://10.0.0.3/api/system/info', { hostname: 'c', macAddr: 'CC', hashRate: 500 });
+    reply('http://10.0.0.3/api/system/scoreboard', []);
+    reply('http://10.0.0.3/api/lottup/achievements', []);
+    fixture.detectChanges();
+
+    const c = fixture.componentInstance;
+    const unlocked = () => c.teamAchievements.filter(a => a.unlocked).map(a => a.id);
+    expect(unlocked()).toEqual(['team3', 'team10t']);
+    expect(fixture.nativeElement.textContent).toContain('Team achievements');
+    expect(fixture.nativeElement.textContent).toContain('Mining farm');
+    c.others = c.others.slice(0, 1);
+    expect(unlocked()).toEqual(['team3', 'team10t']);
+    expect(Object.keys(JSON.parse(localStorage.getItem('LOTTUP_TEAM_ACHIEVEMENTS')!))).toEqual(['team3', 'team10t']);
+
+    c.setScope('this');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).not.toContain('Team achievements');
   });
 
   describe('with a second miner that has run longer', () => {

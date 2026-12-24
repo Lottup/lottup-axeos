@@ -58,6 +58,7 @@ interface IDifficultyAdjustment {
 
 const NETWORK_INFO_KEY = 'LOTTUP_NETWORK_INFO';
 const SEEN_CLOSEST_KEY = 'LOTTUP_SEEN_CLOSEST';
+const TEAM_KEY = 'LOTTUP_TEAM_ACHIEVEMENTS';   // { id: unix time unlocked }
 const MEMPOOL = 'https://mempool.space/api/v1';
 
 /** Bitcoin network as the miner sees it (GET /api/lottup/network). */
@@ -75,7 +76,7 @@ interface IAchievement {
   id: string;
   title: string;
   description: string;
-  kind: 'best' | 'near' | 'uptime' | 'hashes' | 'flag';
+  kind: 'best' | 'near' | 'uptime' | 'hashes' | 'hashrate' | 'efficiency' | 'shares' | 'nights' | 'miners' | 'flag';
   target: number;
   value: number;
   unlocked: number;   // unix time, 0 = not yet
@@ -96,6 +97,7 @@ export class LotteryComponent implements OnDestroy {
   public others: ILotteryMiner[] = [];
   public scope: 'swarm' | 'this' = 'swarm';
   private ownTop: IScoreboardEntry[] = [];
+  private teamUnlocked: Record<string, number> = {};
   public electricity?: IElectricity;
   public payout?: { state: string; detail: string };
   public closestCall?: { difficulty: number; time: number };
@@ -121,6 +123,7 @@ export class LotteryComponent implements OnDestroy {
       this.cheapWindow = { cheapStart: s.schedule.cheapStart, cheapEnd: s.schedule.cheapEnd };
     });
     try { if (localStorage.getItem(SCOPE_KEY) === 'this') this.scope = 'this'; } catch { }
+    try { this.teamUnlocked = JSON.parse(localStorage.getItem(TEAM_KEY) || '{}') || {}; } catch { }
     try { this.networkInfo = localStorage.getItem(NETWORK_INFO_KEY) === 'on'; } catch { }
     if (this.networkInfo) this.startNetworkInfo();
 
@@ -144,12 +147,16 @@ export class LotteryComponent implements OnDestroy {
     ).subscribe(({ info, top }) => {
       if (info) this.info = info;
       this.ownTop = top || [];
+      this.unlockTeam();
     });
 
     timer(0, 30000).pipe(
       switchMap(() => this.loadOthers()),
       takeUntil(this.destroy$)
-    ).subscribe(others => this.others = others);
+    ).subscribe(others => {
+      this.others = others;
+      this.unlockTeam();
+    });
   }
 
   // ---- The other miners on the network ----
@@ -612,30 +619,61 @@ export class LotteryComponent implements OnDestroy {
     return this.achievements.filter(a => a.unlocked).length;
   }
 
-  /** 0..1 towards an achievement (log scale for the big numbers). */
+  /** Achievements of all the miners together. Only this browser sees them all, so it keeps the dates. */
+  get teamAchievements(): IAchievement[] {
+    const miners = this.miners;
+    const total = (pick: (m: ILotteryMiner) => number) => miners.reduce((t, m) => t + pick(m), 0);
+    const list: Omit<IAchievement, 'unlocked'>[] = [
+      { id: 'team3', title: 'Team player', description: '3 miners online at once', kind: 'miners', target: 3, value: total(m => m.online ? 1 : 0) },
+      { id: 'team10t', title: 'Mining farm', description: '10 TH/s together', kind: 'hashrate', target: 1e4, value: total(m => m.hashrate) },
+      { id: 'team100e', title: 'Teamwork', description: '100 EH of work done together', kind: 'hashes', target: 1e20, value: total(m => m.totalHashes) },
+    ];
+    return list.map(a => ({ ...a, unlocked: this.teamUnlocked[a.id] ?? 0 }));
+  }
+
+  get teamUnlockedCount(): number {
+    return this.teamAchievements.filter(a => a.unlocked).length;
+  }
+
+  private unlockTeam() {
+    if (!this.hasSwarm) return;
+    const reached = this.teamAchievements.filter(a => !a.unlocked && a.value >= a.target);
+    if (!reached.length) return;
+    reached.forEach(a => this.teamUnlocked[a.id] = Math.floor(Date.now() / 1000));
+    try { localStorage.setItem(TEAM_KEY, JSON.stringify(this.teamUnlocked)); } catch { }
+  }
+
+  /** 0..1 towards an achievement (log scale for shares, they're luck). */
   progress(a: IAchievement): number {
     if (a.unlocked) return 1;
     const v = a.value;
     let p = 0;
-    if (a.kind === 'best' || a.kind === 'hashes') p = v > 1 ? Math.log10(v) / Math.log10(a.target) : 0;
+    if (a.kind === 'best') p = v > 1 ? Math.log10(v) / Math.log10(a.target) : 0;
     else if (a.kind === 'near') p = v > 1 ? Math.log10(a.target) / Math.log10(v) : 0;
-    else if (a.kind === 'uptime') p = v / a.target;
+    else if (a.kind === 'efficiency') p = v > 0 ? a.target / v : 0;
+    else p = v / a.target;
     return Math.max(0, Math.min(1, p));
   }
 
   progressText(a: IAchievement): string {
     switch (a.kind) {
       case 'best': return `${this.shortDiff(a.value)} of ${this.shortDiff(a.target)}`;
-      case 'near': return a.value > 0 ? `Closest so far: 1/${this.bigNumber(a.value)}` : 'No near miss yet';
+      case 'near': return a.value > 0 ? `Closest so far: 1/${Math.round(a.value).toLocaleString()}` : 'No near miss yet';
       case 'uptime': return `${this.duration(a.value)} of ${this.duration(a.target)}`;
       case 'hashes': return `${this.shortDiff(a.value)} of ${this.shortDiff(a.target)}`;
+      case 'hashrate': return a.value <= 0 ? 'No full hour yet' : `${this.hashrate(a.value * 1e9)} of ${this.hashrate(a.target * 1e9)}`;
+      case 'efficiency': return a.value > 0 ? `Best hour since the restart: ${a.value.toFixed(1)} J/TH` : 'No full hour yet';
+      case 'shares': return `${a.value.toLocaleString()} of ${a.target.toLocaleString()}`;
+      case 'nights': return `${a.value} of ${a.target} nights`;
+      case 'miners': return `${a.value} of ${a.target} miners`;
       default: return '';
     }
   }
 
   icon(a: IAchievement): string {
-    const byId: Record<string, string> = { tuned: 'pi-sliders-h', block: 'pi-trophy' };
-    const byKind: Record<string, string> = { best: 'pi-star', near: 'pi-bolt', uptime: 'pi-clock', hashes: 'pi-microchip' };
+    const byId: Record<string, string> = { tuned: 'pi-sliders-h', halving: 'pi-calendar', block: 'pi-trophy' };
+    const byKind: Record<string, string> = { best: 'pi-star', near: 'pi-bolt', uptime: 'pi-clock', hashes: 'pi-microchip',
+      hashrate: 'pi-gauge', efficiency: 'pi-bullseye', shares: 'pi-check-circle', nights: 'pi-moon', miners: 'pi-users' };
     return byId[a.id] ?? byKind[a.kind] ?? 'pi-star';
   }
 
