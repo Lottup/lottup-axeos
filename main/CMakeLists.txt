@@ -63,6 +63,7 @@ SRCS
     "./lottup/lottup_payout.c"
     "./lottup/lottup_health.c"
     "./lottup/lottup_netwatch.c"
+    "./lottup/lottup_events.c"
     "./lottup/lottup_achievements.c"
     "./lottup/lottup_screen.c"
     "./lottup/lottup_logo.c"

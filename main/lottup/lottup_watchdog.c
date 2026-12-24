@@ -11,6 +11,7 @@
 
 #include "lottup_alerts.h"
 #include "lottup_config.h"
+#include "lottup_events.h"
 #include "lottup_watchdog.h"
 
 static const char * TAG = "lottup_watchdog";
@@ -86,7 +87,7 @@ static void restart_mining(void)
     GLOBAL_STATE->SYSTEM_MODULE.mining_paused = false;
 }
 
-static void trip(int64_t now, const char * title, const char * problem)
+static void trip(int64_t now, lottup_event_t event, const char * title, const char * problem)
 {
     char msg[192];
     bool restart = lottup_config_get_bool(KEY_RESTART, true);
@@ -98,6 +99,7 @@ static void trip(int64_t now, const char * title, const char * problem)
         lottup_alerts_send(LOTTUP_ALERT_HIGH, title, msg);
         snprintf(wd.last_event, sizeof(wd.last_event), "%.70s Restarted mining.", problem);
         restart_mining();
+        lottup_events_add(event);
         reset_timers(now);
     } else if (restart) {
         if (!wd.gave_up) {
@@ -145,7 +147,7 @@ void lottup_watchdog_tick(int64_t now)
             char problem[160];
             snprintf(problem, sizeof(problem), "Hashrate has been low for %d minutes: %.0f GH/s, expected about %.0f GH/s.",
                      minutes, actual, expected);
-            trip(now, "Hashrate low", problem);
+            trip(now, LOTTUP_EV_LOW_HASHRATE, "Hashrate low", problem);
             return;
         }
     } else {
@@ -162,7 +164,7 @@ void lottup_watchdog_tick(int64_t now)
         wd.shares_alerted = true;
         char problem[160];
         snprintf(problem, sizeof(problem), "No share has been accepted by the pool for %d minutes.", NO_SHARES_MIN);
-        trip(now, "No shares", problem);
+        trip(now, LOTTUP_EV_NO_SHARES, "No shares", problem);
     }
 }
 

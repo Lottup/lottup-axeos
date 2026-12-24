@@ -24,6 +24,7 @@
 #include "lottup_health.h"
 #include "lottup_pools.h"
 #include "lottup_netwatch.h"
+#include "lottup_events.h"
 #include "lottup_achievements.h"
 #include "lottup_screen.h"
 
@@ -263,6 +264,7 @@ static esp_err_t GET_lottup(httpd_req_t * req)
     if (path_is(req, "/api/lottup/update/check")) return send_json(req, lottup_update_check());
     if (path_is(req, "/api/lottup/update/status")) return send_json(req, lottup_update_status());
     if (path_is(req, "/api/lottup/network")) return send_json(req, lottup_netwatch_json());
+    if (path_is(req, "/api/lottup/events")) return send_json(req, lottup_events_json());
     if (path_is(req, "/api/lottup/achievements")) return send_json(req, lottup_achievements_json());
     if (path_is(req, "/api/lottup/history")) {
         uint32_t hours = query_u32(req, "hours", 168);

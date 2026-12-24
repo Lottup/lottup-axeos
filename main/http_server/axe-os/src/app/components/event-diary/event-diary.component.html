@@ -1,0 +1,24 @@
+<h3 class="mt-6">What happened</h3>
+<p class="text-secondary text-sm mt-1">
+  Restarts, power cuts, pool switches and stops, so you can see why there's a gap. Anything over in half a minute isn't listed.
+</p>
+@if (events?.length) {
+  <ul class="mt-3 text-sm">
+    @for (e of shown; track $index) {
+      <li class="flex gap-3 py-2 border-t border-surface">
+        <span class="text-secondary whitespace-nowrap">{{ e.time * 1000 | lottupDate: 'dd/MM HH:mm' }}</span>
+        <span>
+          <span [class.text-red-500]="bad(e)">{{ describe(e) }}</span>
+          @if (e.offSeconds) {
+            <span class="block text-secondary">{{ offFor(e) }}</span>
+          }
+        </span>
+      </li>
+    }
+  </ul>
+  @if (events!.length > shown.length) {
+    <button class="btn btn-secondary text-sm mt-3" (click)="showAll = true">Show all</button>
+  }
+} @else if (events) {
+  <p class="mt-3 text-secondary text-sm">Nothing yet.</p>
+}

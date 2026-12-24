@@ -41,6 +41,8 @@ static int count;
 static int head;                // next write position
 static char path[48];
 static bool persistent;
+static int since_boot;          // records added since the miner started
+static volatile bool ready;     // storage mounted and records loaded
 
 static void ring_push(const record_t * r)
 {
@@ -120,6 +122,7 @@ static void history_task(void * arg)
     mount_storage();
     xSemaphoreTake(lock, portMAX_DELAY);
     load();
+    ready = true;
     xSemaphoreGive(lock);
 
     double hr = 0, err = 0, temp = 0, vr = 0, power = 0, fan = 0;
@@ -161,9 +164,33 @@ static void history_task(void * arg)
 
         xSemaphoreTake(lock, portMAX_DELAY);
         ring_push(&r);
+        since_boot++;
         save(&r);
         xSemaphoreGive(lock);
     }
+}
+
+time_t lottup_history_on_until(void)
+{
+    time_t until = 0;
+    int untimed = 0;    // records from before the clock was set also mean it was on
+    if (!records || !lock) return 0;
+    xSemaphoreTake(lock, portMAX_DELAY);
+    for (int i = count - 1 - since_boot; i >= 0 && !until; i--) {
+        const record_t * r = ring_get(i);
+        if (r->timestamp) until = (time_t) r->timestamp + untimed * RECORD_EVERY_S;
+        else untimed++;
+    }
+    xSemaphoreGive(lock);
+    return until;
+}
+
+bool lottup_history_file(const char * name, char * out, size_t len)
+{
+    out[0] = '\0';
+    if (!ready) return false;
+    if (persistent) snprintf(out, len, "%s/%s", GLOBAL_STATE->filesystem_is_available ? "" : OWN_MOUNT, name);
+    return true;
 }
 
 void lottup_history_start(GlobalState * global_state)
