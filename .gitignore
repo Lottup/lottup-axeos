@@ -40,3 +40,6 @@ debug.log
 
 # Device list file for tools/upload2device.py
 devices.txt
+
+# ESP-IDF installer settings (local)
+eim_config.toml

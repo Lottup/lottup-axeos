@@ -29,6 +29,7 @@ It's built on top of [ESP-Miner](https://github.com/bitaxeorg/ESP-Miner), the op
 * **Electricity cost.** Enter what you pay per kWh (with a cheaper rate for off-peak hours if you have one) and see the cost per day, month and year.
 * **Alerts on your phone** through [ntfy](https://ntfy.sh) or Telegram: a found block, a new best share, a share above your own threshold, overheating, losing the pool, changed payout settings, and autotune news. Plus a daily summary with the last 24 hours at a glance.
 * **Near misses and lifetime stats.** An alert and confetti when a share comes within 1/100,000 of a block, your closest call ever, the hashes done since day one, and a share card to post.
+* **Lottup Wrapped.** Every December, your year as a solo miner in one picture to share: hashes, time mining, best share, closest call, achievements and electricity.
 * **Cooling check.** Notices when the fan has to work harder and harder for the same power, a sign the heatsink needs cleaning.
 * **Pool advisor.** Measures how quickly the miner reaches the known solo pools and yours.
 * **Hashrate watchdog.** If the hashrate stays well below what it should be, or the pool stops accepting shares, you get told and mining can restart on its own.
@@ -40,6 +41,7 @@ It's built on top of [ESP-Miner](https://github.com/bitaxeorg/ESP-Miner), the op
 
 **Stay safe**
 * **Payout check.** On solo pools, every piece of work is checked to make sure a found block would actually pay your address. If it wouldn't, you get an urgent alert, and mining can pause until it's fixed.
+* **Typo check on your address.** The Bitcoin address you type on the Pool page is checked against its checksum, so a mistyped address can't be saved by accident.
 * **Hardware health alerts.** A fan that stops spinning, a power supply that sags or a Wi-Fi signal that keeps dropping: you hear about it before it costs you.
 * **Payout lock.** An optional password protects your pools and payout address, firmware updates and these settings. Forgot it? Hold the BOOT button on the miner.
 * **Automatic rollback.** If a new firmware keeps crashing right after boot, the miner goes back to the previous one by itself.
@@ -54,9 +56,11 @@ You don't need any cables. If your Bitaxe already runs AxeOS, you can update it 
 
 1. Download `esp-miner.bin` from the [latest release](https://github.com/Lottup/lottup-axeos/releases/latest).
 2. Open your Bitaxe in the browser and go to **Update**.
-3. Upload the file under **Firmware** and wait for the device to restart.
+3. Under **Manual update**, upload the file with **Update Firmware** and wait for the device to restart.
 
 Your Wi-Fi, pools and tuning settings stay as they were. Once you're on Lottup AxeOS 3 or later, future updates can be installed straight from the **Update** page.
+
+Pools see the miner as `lottup-axeos/<ASIC>/<version>` instead of `bitaxe/...` (from Lottup AxeOS 5 on). Nothing else about how it mines changes.
 
 So far it has been tested on a **Bitaxe Gamma (601, BM1370)**. Other ESP32-S3 based Bitaxes running AxeOS 2.15 should work too, but I haven't tried them yet. If you do, please open an issue and tell me how it went.
 
@@ -72,7 +76,7 @@ Every new version is published on the [releases page](https://github.com/Lottup/
 
 ## Building it yourself
 
-You'll need [ESP-IDF](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/get-started/) v6.1 and [Node.js](https://nodejs.org/) for the web interface.
+You'll need [ESP-IDF](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/get-started/) v6.0.2 or later (releases are built with v6.1) and [Node.js](https://nodejs.org/) for the web interface.
 
 ```bash
 git clone --recursive https://github.com/Lottup/lottup-axeos.git
@@ -89,6 +93,8 @@ python tools/upload2device.py 192.168.1.50
 On Windows, keep the project in a path without spaces or accented letters (something like `C:\dev\lottup-axeos`). The ESP-IDF tools don't cope well with them.
 
 The original ESP-Miner documentation, including Docker builds and bitaxetool, lives in [doc/ESP-Miner.md](doc/ESP-Miner.md).
+
+Want to help? Pull requests are welcome; [CONTRIBUTING.md](CONTRIBUTING.md) explains how to build, test and keep changes easy to merge.
 
 ## What's in here
 

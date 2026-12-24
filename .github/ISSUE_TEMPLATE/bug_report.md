@@ -1,38 +1,31 @@
 ---
 name: Bug report
-about: Create a bug report to track and resolve issues -- support requests will be
-  deleted
+about: Something in Lottup AxeOS doesn't work as it should
 title: ''
-labels: ''
+labels: bug
 assignees: ''
 
 ---
 
-Note: Issues are not for customer support, configuration or discussion. For those topics please consult with your HW vendor or the OSMU Discord at: https://osmu.bitaxe.org
+**What happened**
+A clear description of the problem.
 
-**Describe the bug**
-A clear and concise description of what the bug is.
-
-**To Reproduce**
-Steps to reproduce the behavior:
+**Steps to reproduce**
 1. Go to '...'
-2. Click on '....'
-3. Scroll down to '....'
-4. See error
+2. Click on '...'
+3. See '...'
 
-**Expected behavior**
-A clear and concise description of what you expected to happen.
+**What you expected**
+What should have happened instead.
 
-**Screenshots & Photos**
-If applicable, add AxeOS screenshots and/or photos of your Bitaxe to help explain your problem.
+**Screenshots or logs**
+Screenshots of the page, or the relevant lines from the Logs page, if they help. Please hide your payout address, Wi-Fi name and any passwords.
 
-**Hardware (please complete the following information):**
- - Bitaxe HW version: [e.g. Ultra 205, Supra 401, etc]
- - Bitaxe HW vendor: [Where you purchased the Bitaxe, or self-built]
- - ESP-Miner FW version: [e.g. 2.1.1, etc]
- - Hash Frequency:
- - Voltage:
- - Pool URL, Port, User:
+**Your miner**
+ - Bitaxe model and board: [e.g. Gamma 601, Supra 401]
+ - Lottup AxeOS version (System page): [e.g. v2.15.4-lottup.5]
+ - Pool: [e.g. Public Pool, CKPool solo]
+ - Browser, if it's about the web interface: [e.g. Chrome on Android]
 
-**Additional context**
-Add any other context about the problem here.
+**Does it also happen on official ESP-Miner?**
+If you've tried the same thing on the official firmware, say so. If it happens there too, it's an ESP-Miner bug and is worth reporting at https://github.com/bitaxeorg/ESP-Miner/issues as well.
