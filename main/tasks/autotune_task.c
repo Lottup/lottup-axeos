@@ -303,7 +303,8 @@ static bool extra_point(uint16_t freq, uint16_t mv, int measure_s, const char * 
     if (*outcome == STEP_ABORT) {
         char msg[96];
         snprintf(msg, sizeof(msg), "Aborted: %s", r->note);
-        bool restore = strcmp(r->note, "mining was paused") == 0 || strcmp(r->note, "no samples") == 0;
+        bool restore = strcmp(r->note, "mining was paused") == 0 || strcmp(r->note, "no samples") == 0
+                       || strcmp(r->note, "hardware fault") == 0;
         finish(STATE_ABORTED, msg, restore);
         return false;
     }
@@ -381,7 +382,8 @@ static void run(void)
                 // Leave the settings alone if the user changed them, or if the
                 // firmware's own protection (overheat, fault) has taken over.
                 bool restore = strcmp(r->note, "mining was paused") == 0
-                            || strcmp(r->note, "no samples") == 0;
+                            || strcmp(r->note, "no samples") == 0
+                            || strcmp(r->note, "hardware fault") == 0;
                 finish(STATE_ABORTED, msg, restore);
                 return;
             }
@@ -450,12 +452,13 @@ pick:
     // Confirm the winner with a longer measurement before settling on it.
     set_message("Confirming the best point with a longer measurement");
     if (!extra_point(at.results[best].freq, at.results[best].mv, CONFIRM_S, "confirmation", &idx, &outcome)) return;
-    bool confirmed = outcome == STEP_OK && at.results[idx].ok
+    bool confirmed = idx >= 0 && outcome == STEP_OK && at.results[idx].ok
                   && at.results[idx].error_pct <= fmaxf(at.params.error_target * 1.5f, at.results[best].error_pct + 1.0f);
     if (confirmed) {
         best = idx;
     } else {
-        strlcpy(at.results[idx].note, "not confirmed", sizeof(at.results[idx].note));
+        // idx is -1 when the result table was already full
+        if (idx >= 0) strlcpy(at.results[idx].note, "not confirmed", sizeof(at.results[idx].note));
         best = coarse_best;
     }
 
@@ -549,7 +552,8 @@ static void keep_tuned_tick(void)
 
     float max_temp = lottup_config_get_float(KT_KEY_TEMP, 68);
     float max_vr = lottup_config_get_float(KT_KEY_VR, 80);
-    float max_power = lottup_config_get_float(KT_KEY_POWER, 25);
+    // Without an autotune run there is no limit saved yet: use the board's default
+    float max_power = lottup_config_get_float(KT_KEY_POWER, AUTOTUNE_default_max_power());
     float target = lottup_config_get_float(KT_KEY_ERR, 3);
     uint16_t tuned_freq = lottup_config_get_u16(KT_KEY_FREQ, cur_freq);
     uint16_t tuned_mv = lottup_config_get_u16(KT_KEY_MV, cur_mv);
@@ -711,6 +715,14 @@ bool AUTOTUNE_is_running(void)
     return at.state == STATE_RUNNING;
 }
 
+float AUTOTUNE_default_max_power(void)
+{
+    if (!GLOBAL_STATE) return 25;
+    const FamilyConfig * family = &GLOBAL_STATE->DEVICE_CONFIG.family;
+    // 5 V boards: what the usual power supply can do. 12 V boards: 90% of the board's limit.
+    return family->nominal_voltage > 5 ? roundf(family->max_power * 0.9f) : 25;
+}
+
 static const char * state_name(autotune_state_t s)
 {
     switch (s) {
@@ -733,6 +745,8 @@ cJSON * AUTOTUNE_status_json(void)
 
     cJSON_AddStringToObject(root, "state", state_name(at.state));
     cJSON_AddStringToObject(root, "message", at.message);
+    cJSON_AddNumberToObject(root, "defaultMaxPower", AUTOTUNE_default_max_power());
+    cJSON_AddNumberToObject(root, "maxPowerLimit", GLOBAL_STATE ? GLOBAL_STATE->DEVICE_CONFIG.family.max_power : 0);
 
     if (at.state != STATE_IDLE) {
         cJSON_AddStringToObject(root, "profile", at.params.profile == AUTOTUNE_PROFILE_EFFICIENCY ? "efficiency" : "max");
