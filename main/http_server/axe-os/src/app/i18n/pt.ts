@@ -179,8 +179,8 @@ export const PT_TEXTS: Record<string, string> = {
   '% of the reward to your address (leaves room for a small pool fee)': '% da recompensa para o teu endereço (deixa margem para uma pequena taxa da pool)',
   'Pause mining while the check fails': 'Pausar a mineração enquanto a verificação falhar',
   'Pool advisor': 'Conselheiro de pools',
-  'Measures how quickly the public solo pools, and the ones you have set up, answer this miner from where you are. The miner only says hello: nothing is mined and your address isn\'t sent.':
-    'Mede a rapidez com que as pools solo públicas, e as que tens configuradas, respondem a este mineiro a partir de onde estás. O mineiro só diz olá: nada é minerado e o teu endereço não é enviado.',
+  'Measures how quickly solo pools that have already found a block, and the ones you have set up, answer this miner from where you are. The miner only says hello: nothing is mined and your address isn\'t sent.':
+    'Mede a rapidez com que as pools solo que já encontraram um bloco, e as que tens configuradas, respondem a este mineiro a partir de onde estás. O mineiro só diz olá: nada é minerado e o teu endereço não é enviado.',
   "Don't switch for a few milliseconds: they hardly change your odds. The fee comes off your prize.":
     'Não mudes por causa de alguns milissegundos: quase não alteram as tuas probabilidades. A taxa sai do teu prémio.',
   'Your own server (optional)': 'O teu próprio servidor (opcional)',

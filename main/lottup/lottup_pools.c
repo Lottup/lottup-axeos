@@ -35,8 +35,9 @@ typedef struct {
     bool plain;            // Stratum V1 without TLS: we can ask it something
 } target_t;
 
-// Public Bitcoin solo pools that take a small miner without an account. The fee
-// is what each pool's own work kept back from the finder on 2026-12-25.
+// Public Bitcoin solo pools that have found a block (checked on the blockchain)
+// and take a small miner without an account. The fee is what each pool's own
+// work kept back from the finder on 2026-12-25.
 // Pools that share the reward (like Parasite) don't belong here.
 static const struct { const char * host; uint16_t port; const char * fee; } KNOWN[] = {
     { "stratum.ckpool.org",                  3333, "2%" },   // picks a region by itself
@@ -48,23 +49,7 @@ static const struct { const char * host; uint16_t port; const char * fee; } KNOW
     { "ausolo.ckpool.org",                   3333, "2%" },
     { "public-pool.io",                      3333, "0%" },
     { "solo.stratum.braiins.com",            3333, "0.5%" },
-    { "solo.atlaspool.io",                   3333, "1.5%" },
-    { "eu3.solopool.org",                    8005, "2%" },
-    { "us1.solopool.org",                    8005, "2%" },
-    { "stratum.sololuck.io",                 3333, "0%" },
-    { "stratum.bitaxe.de",                   3333, "0%" },
-    { "blitzpool.yourdevice.ch",             3333, "0%" },
-    { "pool.solomining.de",                  3333, "0%" },
-    { "pool.nerdminer.de",                   3333, "0%" },
-    { "pool.nerdminer.io",                   3333, "0%" },
-    { "stratum.findmyblock.xyz",             3335, "0%" },
     { "pool.noderunners.network",            1337, "0%" },
-    { "pool.satoshiradio.nl",                3333, "0%" },
-    { "solo.mineshop.eu",                    3333, "0%" },
-    { "btc.solominelab.com",                 3333, "0.2%" },
-    { "solo.solohash.co.uk",                 3333, "0.5%" },
-    { "btc.eu.stratum.solo.powerpool.io",    3333, "1%" },
-    { "btc.solofury.com",                    3333, "1%" },
 };
 #define KNOWN_COUNT (sizeof(KNOWN) / sizeof(KNOWN[0]))
 #define MAX_TARGETS (1 + KNOWN_COUNT + MAX_POOLS)
@@ -194,7 +179,12 @@ static bool is_solo_host(const char * host)
     for (size_t i = 0; i < KNOWN_COUNT; i++) {
         if (strcasecmp(KNOWN[i].host, host) == 0) return true;
     }
-    return strstr(host, "solo") || strstr(host, "public-pool");
+    // Not on the list, but solo when it's in your own settings
+    static const char * const NAMES[] = { "solo", "public-pool", "nerdminer", "blitzpool", "findmyblock", "satoshiradio", "bitaxe.de" };
+    for (size_t i = 0; i < sizeof(NAMES) / sizeof(NAMES[0]); i++) {
+        if (strstr(host, NAMES[i])) return true;
+    }
+    return false;
 }
 
 // The server at home, the known pools and the ones in the Pool settings.
