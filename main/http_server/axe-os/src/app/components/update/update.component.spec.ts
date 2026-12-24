@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { UpdateComponent } from './update.component';
+import { LottupUpdateComponent } from '../lottup-update/lottup-update.component';
 import { ModalComponent } from '../modal/modal.component';
 import { CheckboxComponent } from '../checkbox/checkbox.component';
 import { FormsModule } from '@angular/forms';
@@ -15,7 +16,7 @@ describe('UpdateComponent', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      declarations: [UpdateComponent, ModalComponent],
+      declarations: [UpdateComponent, LottupUpdateComponent, ModalComponent],
       imports: [CheckboxComponent, ProgressbarComponent, FormsModule],
       providers: [provideHttpClient(), provideToastr()]
     });
