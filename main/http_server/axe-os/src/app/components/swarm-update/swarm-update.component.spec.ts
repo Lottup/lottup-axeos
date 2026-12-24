@@ -1,0 +1,135 @@
+import { ComponentFixture, TestBed, fakeAsync, flush, tick } from '@angular/core/testing';
+import { HttpErrorResponse, HttpResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { of, throwError } from 'rxjs';
+
+import { SwarmUpdateComponent } from './swarm-update.component';
+
+const OLD = 'v2.15.4-lottup.5', NEW = 'v2.15.4-lottup.6';
+
+/** A pretend miner that takes 6 seconds to install and 30 to restart. */
+class Miner {
+  version = OLD;
+  hashRate = 1200;
+  paused = false;
+  tuning = false;
+  locked = false;
+  rollsBack = false;
+  hashesAfter = true;
+  answerLost = false;
+  downloadFails = false;
+  installedAt = 0;
+  constructor(public name: string, public mac: string) {}
+
+  answer(path: string): any {
+    const since = this.installedAt ? Date.now() - this.installedAt : 0;
+    if (this.installedAt && !this.downloadFails && since > 9000) {
+      if (since < 39000) return undefined;    // restarting
+      if (!this.rollsBack) this.version = NEW;
+      this.hashRate = this.hashesAfter && since > 60000 ? 1200 : 0;
+    }
+    switch (path) {
+      case '/api/system/info': return { version: this.version, hashRate: this.hashRate, hostname: this.name, macAddr: this.mac, miningPaused: this.paused };
+      case '/api/autotune': return { state: this.tuning ? 'running' : 'idle' };
+      case '/api/lottup/update/check': return { newer: this.version === OLD };
+      case '/api/lottup/update/install':
+        if (this.locked) return 403;
+        this.installedAt = Date.now();
+        return this.answerLost ? undefined : {};
+      case '/api/lottup/update/status':
+        if (since > 39000) return { state: 'idle', progress: 0 };
+        if (this.downloadFails && since > 3000) return { state: 'error', progress: 40, message: 'The download was interrupted' };
+        return since > 6000 ? { state: 'done', progress: 100 } : { state: 'downloading', progress: 50 };
+    }
+  }
+}
+
+describe('SwarmUpdateComponent', () => {
+  let fixture: ComponentFixture<SwarmUpdateComponent>;
+  let c: SwarmUpdateComponent;
+  let own: Miner, a: Miner, b: Miner;
+  let installs: string[];
+
+  beforeEach(() => {
+    own = new Miner('own', 'OO'); a = new Miner('a', 'AA'); b = new Miner('b', 'BB');
+    installs = [];
+    TestBed.configureTestingModule({
+      declarations: [SwarmUpdateComponent],
+      providers: [provideHttpClient(withInterceptors([req => {
+        const m = req.url.match(/^(?:http:\/\/([^/]+))?(\/.*)$/)!;
+        const miner = m[1] ? [a, b, own].find(x => x.name === m[1])! : own;
+        if (m[2].endsWith('/install')) {
+          // Whoever went before must be done
+          for (const x of [a, b, own]) if (x !== miner && x.installedAt && !x.downloadFails) expect(x.hashRate).toBeGreaterThan(0);
+          installs.push(miner.name);
+        }
+        const body = miner.answer(m[2]);
+        return body === undefined || typeof body === 'number'
+          ? throwError(() => new HttpErrorResponse({ status: body ?? 0 })) : of(new HttpResponse({ body }));
+      }]))],
+    });
+    fixture = TestBed.createComponent(SwarmUpdateComponent);
+    c = fixture.componentInstance;
+    c.miners = [own, a, b].map(m => ({ connectionAddress: m.name, displayName: m.name, macAddr: m.mac }));
+    spyOn(window, 'confirm').and.returnValue(true);
+  });
+
+  const run = () => {
+    c.updateAll();
+    tick(60 * 60000);
+    flush();
+    expect(c.busy).toBeFalse();
+    return c.rows.map(r => `${r.name} ${r.state}`);
+  };
+
+  it('updates one at a time, this miner last', fakeAsync(() => {
+    expect(run()).toEqual(['a updated', 'b updated', 'own updated']);
+    expect(installs).toEqual(['a', 'b', 'own']);
+    expect(c.rows[0].version).toBe(NEW);
+  }));
+
+  it('stops when a miner goes back to its old version', fakeAsync(() => {
+    a.rollsBack = true;
+    expect(run()).toEqual(['a failed', 'b notStarted', 'own notStarted']);
+    expect(installs).toEqual(['a']);
+    expect(c.stopped).toBeTrue();
+  }));
+
+  it("stops when a miner comes back but doesn't hash", fakeAsync(() => {
+    a.hashesAfter = false;
+    expect(run()).toEqual(['a failed', 'b notStarted', 'own notStarted']);
+    expect(c.rows[0].message).toContain('not hashing');
+  }));
+
+  it('leaves miners alone that are busy, locked or up to date, and goes on', fakeAsync(() => {
+    a.tuning = true;
+    b.version = NEW;
+    own.locked = true;
+    expect(run()).toEqual(['a skipped', 'b current', 'own skipped']);
+    expect(a.installedAt + b.installedAt + own.installedAt).toBe(0);
+  }));
+
+  it("doesn't update a miner that isn't hashing, since it can't prove the update works", fakeAsync(() => {
+    a.hashRate = 0;
+    expect(run()).toEqual(['a skipped', 'b updated', 'own updated']);
+    expect(installs).toEqual(['b', 'own']);
+  }));
+
+  it('still waits for a miner whose answer to the install got lost', fakeAsync(() => {
+    a.answerLost = true;
+    expect(run()).toEqual(['a updated', 'b updated', 'own updated']);
+  }));
+
+  it('goes on after a failed download, because that miner kept its version', fakeAsync(() => {
+    a.downloadFails = true;
+    expect(run()).toEqual(['a skipped', 'b updated', 'own updated']);
+    expect(c.rows[0].message).toBe('The download was interrupted');
+  }));
+
+  it('starts nothing more once the page is left', fakeAsync(() => {
+    c.updateAll();
+    tick(10000);
+    fixture.destroy();
+    tick(60 * 60000);
+    expect(installs).toEqual(['a']);
+  }));
+});
