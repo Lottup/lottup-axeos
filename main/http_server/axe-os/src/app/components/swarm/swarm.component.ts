@@ -155,11 +155,15 @@ export class SwarmComponent implements OnInit, OnDestroy {
       }
     }, 1000);
 
-    this.httpClient.get(`http://${window.location.hostname}/api/system/info`).subscribe({
-      next: (response: any) => {
-        this.currentDeviceIp = this.deviceIpv4(response) ?? null;
-        this.currentDeviceVersion = response.version;
-        this.initSwarm(response.version);
+    const ownUrl = `http://${window.location.hostname}/api/system`;
+    forkJoin({
+      info: this.httpClient.get<any>(`${ownUrl}/info`),
+      asic: this.httpClient.get<any>(`${ownUrl}/asic`).pipe(timeout(5000), catchError(() => of({})))
+    }).subscribe({
+      next: ({ info, asic }) => {
+        this.currentDeviceIp = this.deviceIpv4(info) ?? null;
+        this.currentDeviceVersion = info.version;
+        this.initSwarm(info.version, this.toOwnDevice(info, asic));
       },
       error: () => {
         this.currentDeviceIp = null;
@@ -169,7 +173,31 @@ export class SwarmComponent implements OnInit, OnDestroy {
     });
   }
 
-  private initSwarm(firmwareVersion: string | null) {
+  private toOwnDevice(info: any, asic: any): SwarmDevice {
+    const address = this.currentDeviceIp ?? window.location.hostname;
+    return this.fallbackDeviceModel({
+      address: info.fullHostname || info.hostname || address,
+      displayName: info.hostname ? info.hostname.replace(/\.local$/i, '') : address,
+      connectionAddress: address,
+      ...info,
+      ...asic,
+      ...this.numerizeDeviceBestDiffs(info),
+      ipv4: this.currentDeviceIp ?? undefined
+    });
+  }
+
+  /** This miner is always part of its own swarm, also when a scan misses it. */
+  private includeOwnDevice(own: SwarmDevice) {
+    // Replace older entries of this miner, for example under a previous IP address
+    const others = this.swarm.filter(device => !this.isThisDevice(device) &&
+      !(own['macAddr'] && device.macAddr === own['macAddr']));
+    this.swarm = [own, ...others];
+    this.sortSwarm();
+    this.saveSwarmData();
+    this.calculateTotals();
+  }
+
+  private initSwarm(firmwareVersion: string | null, own?: SwarmDevice) {
     const swarmData = this.localStorageService.getObject(SWARM_DATA);
     const storedVersion = this.localStorageService.getItem(SWARM_VERSION);
 
@@ -182,9 +210,11 @@ export class SwarmComponent implements OnInit, OnDestroy {
       if (!firmwareVersion) {
         this.localStorageService.removeItem(SWARM_VERSION);
       }
+      if (own) this.includeOwnDevice(own);
       this.scanNetwork();
     } else {
       this.swarm = swarmData;
+      if (own) this.includeOwnDevice(own);
       this.refreshList(true);
     }
   }

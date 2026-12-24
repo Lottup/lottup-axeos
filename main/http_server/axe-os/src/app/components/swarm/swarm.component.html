@@ -157,14 +157,16 @@
                       (click)="postAction(axe, 'identify')">
                       <i class="pi pi-lightbulb"></i>
                     </button>
-                    <button
-                      type="button"
-                      class="btn btn-secondary p-2 text-sm cursor-pointer hover:bg-red-500 hover:text-white"
-                      appTooltip="Remove"
-                      tooltipPosition="top"
-                      (click)="remove(axe)">
-                      <i class="pi pi-trash"></i>
-                    </button>
+                    @if (!isThisDevice(axe)) {
+                      <button
+                        type="button"
+                        class="btn btn-secondary p-2 text-sm cursor-pointer hover:bg-red-500 hover:text-white"
+                        appTooltip="Remove"
+                        tooltipPosition="top"
+                        (click)="remove(axe)">
+                        <i class="pi pi-trash"></i>
+                      </button>
+                    }
                     @if (getDeviceNotification(axe); as notification) {
                       <i
                         class="pi pi-exclamation-triangle cursor-pointer text-lg"
@@ -353,14 +355,16 @@
                         (click)="postAction(axe, 'identify')">
                         <i class="pi pi-lightbulb"></i>
                       </button>
-                      <button
-                        type="button"
-                        class="btn btn-secondary p-2 text-xs cursor-pointer hover:bg-red-500 hover:text-white"
-                        appTooltip="Remove"
-                        tooltipPosition="top"
-                        (click)="remove(axe)">
-                        <i class="pi pi-trash"></i>
-                      </button>
+                      @if (!isThisDevice(axe)) {
+                        <button
+                          type="button"
+                          class="btn btn-secondary p-2 text-xs cursor-pointer hover:bg-red-500 hover:text-white"
+                          appTooltip="Remove"
+                          tooltipPosition="top"
+                          (click)="remove(axe)">
+                          <i class="pi pi-trash"></i>
+                        </button>
+                      }
                     </div>
                   </td>
                 </tr>
