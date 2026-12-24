@@ -257,6 +257,7 @@ static void system_api_add_hashrate_monitor(cJSON *root, GlobalState *g) {
         
         cJSON_AddNumberToObject(asic, "total", g->HASHRATE_MONITOR_MODULE.total_measurement[i].hashrate);
         cJSON_AddNumberToObject(asic, "errorCount", g->HASHRATE_MONITOR_MODULE.error_measurement[i].value);
+        cJSON_AddNumberToObject(asic, "errorHashrate", g->HASHRATE_MONITOR_MODULE.error_measurement[i].hashrate);
         
         cJSON *domains = cJSON_CreateArray();
         cJSON_AddItemToObject(asic, "domains", domains);

@@ -37,6 +37,7 @@ import { SwarmComponent } from './components/swarm/swarm.component';
 import { ScoreboardComponent } from './components/scoreboard/scoreboard.component';
 import { AutotuneComponent } from './components/autotune/autotune.component';
 import { LotteryComponent } from './components/lottery/lottery.component';
+import { ChipsComponent } from './components/chips/chips.component';
 import { HistoryComponent } from './components/history/history.component';
 import { LottupSettingsComponent } from './components/lottup-settings/lottup-settings.component';
 import { LottupUpdateComponent } from './components/lottup-update/lottup-update.component';
@@ -76,6 +77,7 @@ const components = [
     ScoreboardComponent,
     AutotuneComponent,
     LotteryComponent,
+    ChipsComponent,
     HistoryComponent,
     LottupSettingsComponent,
     LottupUpdateComponent,

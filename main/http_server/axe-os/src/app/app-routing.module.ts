@@ -11,6 +11,7 @@ import { SwarmComponent } from './components/swarm/swarm.component';
 import { ScoreboardComponent } from './components/scoreboard/scoreboard.component';
 import { AutotuneComponent } from './components/autotune/autotune.component';
 import { LotteryComponent } from './components/lottery/lottery.component';
+import { ChipsComponent } from './components/chips/chips.component';
 import { HistoryComponent } from './components/history/history.component';
 import { LottupSettingsComponent } from './components/lottup-settings/lottup-settings.component';
 import { DesignComponent } from './components/design/design.component';
@@ -86,6 +87,11 @@ const routes: Routes = [
         path: 'lottery',
         component: LotteryComponent,
         title: `${TITLE_PREFIX} Lottery`,
+      },
+      {
+        path: 'chips',
+        component: ChipsComponent,
+        title: `${TITLE_PREFIX} Chips`,
       },
       {
         path: 'history',
