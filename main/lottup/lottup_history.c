@@ -207,6 +207,45 @@ bool lottup_history_stats(time_t since, float (*price_at)(time_t when), lottup_h
     return out->records > 0;
 }
 
+static double round_to(double value, int steps)
+{
+    return (int64_t) (value * steps + 0.5) / (double) steps;
+}
+
+cJSON * lottup_history_period_json(uint32_t from, uint32_t to)
+{
+    cJSON * root = cJSON_CreateObject();
+    if (!root || !records || !lock) return root;
+
+    double hr = 0, err = 0, temp = 0, vr = 0, power = 0, fan = 0;
+    int n = 0;
+    xSemaphoreTake(lock, portMAX_DELAY);
+    for (int i = 0; i < count; i++) {
+        const record_t * r = ring_get(i);
+        // A record covers the 15 minutes before its time: only whole ones count
+        if (!r->timestamp || r->timestamp > to || r->timestamp < (int64_t) from + RECORD_EVERY_S || r->hashrate <= 0) continue;
+        hr += r->hashrate;
+        err += r->error_pct;
+        temp += r->temp;
+        vr += r->vr_temp;
+        power += r->power;
+        fan += r->fan_pct;
+        n++;
+    }
+    xSemaphoreGive(lock);
+
+    cJSON_AddNumberToObject(root, "records", n);
+    cJSON_AddNumberToObject(root, "intervalSeconds", RECORD_EVERY_S);
+    if (!n) return root;
+    cJSON_AddNumberToObject(root, "hashrate", round_to(hr / n, 10));
+    cJSON_AddNumberToObject(root, "errorPercentage", round_to(err / n, 100));
+    cJSON_AddNumberToObject(root, "temp", round_to(temp / n, 10));
+    cJSON_AddNumberToObject(root, "vrTemp", round_to(vr / n, 10));
+    cJSON_AddNumberToObject(root, "power", round_to(power / n, 10));
+    cJSON_AddNumberToObject(root, "fanspeed", round_to(fan / n, 10));
+    return root;
+}
+
 int lottup_history_fan_per_watt(time_t since, double * fan_per_watt, double * avg_fan)
 {
     *fan_per_watt = 0;
