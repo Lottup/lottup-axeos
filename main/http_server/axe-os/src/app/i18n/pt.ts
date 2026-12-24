@@ -79,16 +79,25 @@ export const PT_TEXTS: Record<string, string> = {
   'Time mining': 'Tempo a minerar',
   'Chance so far': 'Probabilidade até agora',
   'Blocks found': 'Blocos encontrados',
-  '"Chance so far" is the probability that all the hashes this miner has ever done would have found at least one block, at today\'s difficulty.':
-    '"Probabilidade até agora" é a probabilidade de todos os hashes que este mineiro já fez terem encontrado pelo menos um bloco, à dificuldade de hoje.',
+  '"Chance so far" is the probability that all the hashes done so far would have found at least one block, at today\'s difficulty.':
+    '"Probabilidade até agora" é a probabilidade de todos os hashes feitos até agora terem encontrado pelo menos um bloco, à dificuldade de hoje.',
   'Closest call': 'Mais perto de sempre',
+  'All my miners': 'Todos os meus mineiros',
+  'Only this miner': 'Só este mineiro',
+  'Each miner': 'Cada mineiro',
+  'Miner': 'Mineiro',
+  'This session': 'Esta sessão',
+  'Chance in a year': 'Probabilidade num ano',
+  'More miners on this network?': 'Tens mais mineiros nesta rede?',
+  'Open Swarm once': 'Abre o Enxame uma vez',
+  "to find them, and they'll count here too.": 'para os encontrar, e também contam aqui.',
   'A share of': 'Um share de',
   'of a block.': 'de um bloco.',
   'Best shares': 'Melhores shares',
   'Of a block': 'De um bloco',
   'When': 'Quando',
-  "Odds use your 1 hour average hashrate and the current network difficulty. Over this miner's lifetime so far, at today's numbers, the chance of having found a block would be":
-    'As probabilidades usam o teu hashrate médio da última hora e a dificuldade atual da rede. Ao longo da vida deste mineiro, com os números de hoje, a probabilidade de já ter encontrado um bloco seria de',
+  "Odds use your 1 hour average hashrate and the current network difficulty. Over the lifetime so far, at today's numbers, the chance of having found a block would be":
+    'As probabilidades usam o teu hashrate médio da última hora e a dificuldade atual da rede. Ao longo do tempo de vida até agora, com os números de hoje, a probabilidade de já ter encontrado um bloco seria de',
   'Loading...': 'A carregar...',
   'Payout check:': 'Verificação do pagamento:',
   '! See Lottup settings.': '! Vê as Definições Lottup.',
@@ -564,6 +573,8 @@ export const PT_TEXTS: Record<string, string> = {
   'Achievements this year': 'Conquistas este ano',
   "Your year as a solo miner in one picture, ready to share. Hashes, time and best share are this miner's all-time totals.":
     'O teu ano como mineiro solo numa imagem, pronta a partilhar. Os hashes, o tempo e a melhor share são os totais de sempre deste mineiro.',
+  "Your year as a solo miner in one picture, ready to share. Hashes and best share are all-time numbers for all your miners, time is the longest any of them has been mining, and achievements are only this miner's.":
+    'O teu ano como mineiro solo numa imagem, pronta a partilhar. Os hashes e a melhor share são os números de sempre de todos os teus mineiros, o tempo é o do que está a minerar há mais tempo, e as conquistas são só deste mineiro.',
   'solo mining': 'mineração solo',
   'every one a lottery ticket': 'cada um, um bilhete de lotaria',
   'of a block': 'de um bloco',
@@ -611,8 +622,9 @@ export const PT_PATTERNS: [string, string][] = [
   ['{} times', '{} vezes'],
   ["Your best share ever is {}. A block needs {}, so you're", 'O teu melhor share de sempre é {}. Um bloco precisa de {}, por isso estás a'],
   ["away. This session's best: {}.", 'de distância. O melhor desta sessão: {}.'],
-  ["Odds use your 1 hour average hashrate and the current network difficulty. Over this miner's lifetime so far, at today's numbers, the chance of having found a block would be {}.",
-    'As probabilidades usam o teu hashrate médio da última hora e a dificuldade atual da rede. Ao longo da vida deste mineiro, com os números de hoje, a probabilidade de já ter encontrado um bloco seria de {}.'],
+  ['Found by {}.', 'Encontrado por {}.'],
+  ["Odds use your 1 hour average hashrate and the current network difficulty. Over the lifetime so far, at today's numbers, the chance of having found a block would be {}.",
+    'As probabilidades usam o teu hashrate médio da última hora e a dificuldade atual da rede. Ao longo do tempo de vida até agora, com os números de hoje, a probabilidade de já ter encontrado um bloco seria de {}.'],
   ['Next difficulty change in about {} blocks ({}), expected', 'Próxima mudança de dificuldade dentro de cerca de {} blocos ({}), prevista de'],
 
   // Autotune
@@ -672,6 +684,9 @@ export const PT_PATTERNS: [string, string][] = [
   ['Uptime: {}', 'Tempo ligado: {}'],
   ['{} ago', 'há {}'],
   ['Blocks found: {}!', 'Blocos encontrados: {}!'],
+  ['{} miners', '{} mineiros'],
+  ['All-time totals for all miners, except the closest call and achievements: {}, this year.',
+    'Totais de sempre de todos os mineiros, exceto o mais perto e as conquistas: {}, este ano.'],
   // Generic, so they go last
   ['{} of {}', '{} de {}'],
   ['{} club', 'Clube {}'],

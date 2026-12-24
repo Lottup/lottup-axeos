@@ -1,0 +1,169 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+
+import { LotteryComponent } from './lottery.component';
+import { DiffSuffixPipe } from 'src/app/pipes/diff-suffix.pipe';
+import { LottupDatePipe } from 'src/app/pipes/lottup-date.pipe';
+
+const own = { hostname: 'octaxe', macAddr: 'AA', hashRate: 9000, hashRate_1h: 9000, power: 140, networkDifficulty: 1e14,
+  bestDiff: 5e9, bestSessionDiff: 1e9, blockFound: 0, totalHashes: 1e18, uptimeSeconds: 100 };
+
+describe('LotteryComponent', () => {
+  let fixture: ComponentFixture<LotteryComponent>;
+  let http: HttpTestingController;
+
+  function start(swarm?: any[]) {
+    localStorage.removeItem('LOTTUP_LOTTERY_SCOPE');
+    if (swarm) localStorage.setItem('SWARM_DATA', JSON.stringify(swarm));
+    else localStorage.removeItem('SWARM_DATA');
+    TestBed.configureTestingModule({
+      declarations: [LotteryComponent],
+      imports: [DiffSuffixPipe, LottupDatePipe],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+      schemas: [NO_ERRORS_SCHEMA],
+    });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(LotteryComponent);
+  }
+
+  async function settle() {
+    await new Promise(r => setTimeout(r, 10));   // the first tick of the timers
+  }
+
+  function reply(url: string, body: any) {
+    http.match(r => r.url === url).forEach(r => body === null ? r.error(new ProgressEvent('error')) : r.flush(body));
+  }
+
+  function replyOwn() {
+    reply('/api/system/info', own);
+    reply('/api/system/scoreboard', [{ difficulty: 5e9, ntime: 1 }]);
+  }
+
+  afterEach(() => {
+    fixture.destroy();
+    localStorage.removeItem('SWARM_DATA');
+    localStorage.removeItem('LOTTUP_LOTTERY_SCOPE');
+  });
+
+  it('shows only this miner without a swarm', async () => {
+    start();
+    fixture.detectChanges();
+    await settle();
+    replyOwn();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.miners.length).toBe(1);
+    expect(fixture.nativeElement.textContent).toContain('Open Swarm once');
+  });
+
+  it('adds up the swarm and can switch to this miner', async () => {
+    start([{ connectionAddress: '10.0.0.2' }, { connectionAddress: '10.0.0.3', hostname: 'old', bestDiff: 7e9 }, { connectionAddress: '10.0.0.4' }]);
+    fixture.detectChanges();
+    await settle();
+    replyOwn();
+    reply('http://10.0.0.2/api/system/info', { hostname: 'nerd', macAddr: 'BB', hashRate: 1000, bestDiff: '6.5G', bestSessionDiff: '1M', blockFound: 1 });
+    reply('http://10.0.0.2/api/system/scoreboard', [{ difficulty: 6.5e9, ntime: 2 }]);
+    reply('http://10.0.0.3/api/system/info', null);
+    reply('http://10.0.0.3/api/system/scoreboard', null);
+    reply('http://10.0.0.4/api/system/info', { ...own });   // this miner under its IP address
+    reply('http://10.0.0.4/api/system/scoreboard', []);
+    fixture.detectChanges();
+
+    const c = fixture.componentInstance;
+    expect(c.miners.map(m => m.name)).toEqual(['octaxe', 'nerd', 'old']);
+    expect(c.hashesPerSecond).toBe(10000e9);
+    expect(c.blocksFound).toBe(1);
+    expect(c.bestDiff).toBe(7e9);
+    expect(c.bestMiner).toBe('old');
+    expect(c.top.map(s => s.miner)).toEqual(['nerd', 'octaxe']);
+    expect(fixture.nativeElement.textContent).toContain('Offline');
+
+    c.setScope('this');
+    expect(c.hashesPerSecond).toBe(9000e9);
+    expect(c.bestDiff).toBe(5e9);
+    expect(c.blocksFound).toBe(0);
+  });
+
+  describe('with a second miner that has run longer', () => {
+    const DAY = 86400;
+
+    async function startTwo(ownHashes = 1e18) {
+      start([{ connectionAddress: '10.0.0.2' }]);
+      spyOnProperty(fixture.componentInstance, 'wrappedYear', 'get').and.returnValue(2026);
+      fixture.detectChanges();
+      await settle();
+      reply('/api/lottup/settings', { electricity: { price: 0.2, cheapPrice: 0, currency: 'EUR' }, schedule: { cheapStart: 0, cheapEnd: 0 } });
+      reply('/api/system/info', { ...own, power: 100, uptimeSeconds: 10 * DAY, totalHashes: ownHashes });
+      reply('/api/system/scoreboard', []);
+      reply('http://10.0.0.2/api/system/info', { hostname: 'nerd', macAddr: 'BB', hashRate: 1000, power: 20, bestDiff: 8e9,
+        blockFound: 1, totalHashes: ownHashes && 2e18, uptimeSeconds: 100 * DAY });
+      reply('http://10.0.0.2/api/system/scoreboard', []);
+      fixture.detectChanges();
+      return fixture.componentInstance;
+    }
+
+    /** Everything written on the Wrapped picture, without downloading it. */
+    async function pictureText(): Promise<string> {
+      const fillText = spyOn(CanvasRenderingContext2D.prototype, 'fillText');
+      spyOn(HTMLCanvasElement.prototype, 'toBlob');
+      await fixture.componentInstance.wrappedImage();
+      return fillText.calls.allArgs().map(a => a[0]).join('\n');
+    }
+
+    it('shows the longest uptime and adds up the hashes', async () => {
+      const c = await startTwo();
+      expect(c.timeMining).toBe(100 * DAY);
+      expect(c.totalHashes).toBe(3e18);
+      c.setScope('this');
+      expect(c.timeMining).toBe(10 * DAY);
+      expect(c.totalHashes).toBe(1e18);
+    });
+
+    it('estimates the chance per miner when no hashes are reported', async () => {
+      const c = await startTwo(0);
+      const hashes = 9000e9 * 10 * DAY + 1000e9 * 100 * DAY;
+      expect(c.lifetimeChance).toBeCloseTo(-Math.expm1(-hashes / (1e14 * 2 ** 32)), 12);
+    });
+
+    it('counts energy and cost over each miner\'s own uptime', async () => {
+      const c = await startTwo();
+      expect(c.wrappedKwh).toBeCloseTo(24 + 48, 6);   // 100 W for 10 days, 20 W for 100 days
+      expect(parseFloat(c.wrappedCost.replace(',', '.'))).toBeCloseTo(14.4, 2);
+      c.setScope('this');
+      expect(c.wrappedKwh).toBeCloseTo(24, 6);
+    });
+
+    it('makes the Wrapped card follow the choice', async () => {
+      const c = await startTwo();
+      const card = () => fixture.nativeElement.querySelector('.lt-wrapped').textContent;
+      expect(card()).toContain(c.duration(100 * DAY));
+      expect(card()).toContain('all your miners');
+      c.setScope('this');
+      fixture.detectChanges();
+      expect(card()).toContain(c.duration(10 * DAY));
+      expect(card()).not.toContain('all your miners');
+    });
+
+    it('makes the Wrapped picture cover all miners', async () => {
+      const c = await startTwo();
+      const text = await pictureText();
+      expect(text).toContain('2 miners');
+      expect(text).toContain(c.diff(8e9));
+      expect(text).toContain(c.duration(100 * DAY));
+      expect(text).toContain('72 kWh');
+      expect(text).toContain('Blocks found: 1!');
+    });
+
+    it('makes the Wrapped picture cover only this miner', async () => {
+      const c = await startTwo();
+      c.setScope('this');
+      const text = await pictureText();
+      expect(text).toContain('octaxe');
+      expect(text).not.toContain('2 miners');
+      expect(text).toContain(c.diff(5e9));
+      expect(text).toContain('24 kWh');
+      expect(text).not.toContain('Blocks found');
+    });
+  });
+});
