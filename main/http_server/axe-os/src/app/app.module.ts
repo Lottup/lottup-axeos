@@ -34,6 +34,7 @@ import { UpdateComponent } from './components/update/update.component';
 import { NetworkComponent } from './components/network/network.component';
 import { SettingsComponent } from './components/settings/settings.component';
 import { SwarmComponent } from './components/swarm/swarm.component';
+import { SwarmCopyComponent } from './components/swarm-copy/swarm-copy.component';
 import { ScoreboardComponent } from './components/scoreboard/scoreboard.component';
 import { AutotuneComponent } from './components/autotune/autotune.component';
 import { LotteryComponent } from './components/lottery/lottery.component';
@@ -74,6 +75,7 @@ const components = [
     ...components,
 
     SwarmComponent,
+    SwarmCopyComponent,
     ScoreboardComponent,
     AutotuneComponent,
     LotteryComponent,

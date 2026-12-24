@@ -5,6 +5,7 @@ import { provideToastr } from 'ngx-toastr';
 import { of } from 'rxjs';
 
 import { SwarmComponent } from './swarm.component';
+import { SwarmCopyComponent } from '../swarm-copy/swarm-copy.component';
 import { ModalComponent } from '../modal/modal.component';
 import { TooltipTextIconComponent } from 'src/app/components/tooltip-text-icon/tooltip-text-icon.component';
 import { DropdownComponent } from 'src/app/components/dropdown/dropdown.component';
@@ -26,6 +27,7 @@ describe('SwarmComponent', () => {
     TestBed.configureTestingModule({
       declarations: [
         SwarmComponent,
+        SwarmCopyComponent,
         ModalComponent,
         TooltipTextIconComponent
       ],
