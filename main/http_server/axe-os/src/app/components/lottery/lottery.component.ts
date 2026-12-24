@@ -39,6 +39,7 @@ export interface ILotteryMiner {
   uptimeSeconds: number;
   macAddr?: string;
   top: IScoreboardEntry[];
+  achievements: IAchievement[];   // empty when its firmware has none
 }
 
 const SWARM_DATA = 'SWARM_DATA';   // written by the Swarm page
@@ -105,7 +106,7 @@ export class LotteryComponent implements OnDestroy {
   public prices?: IPrices;
   public adjustment?: IDifficultyAdjustment;
   public net?: INetwatch;
-  public achievements: IAchievement[] = [];
+  private ownAchievements: IAchievement[] = [];
 
   private destroy$ = new Subject<void>();
   private network$ = new Subject<void>();
@@ -131,7 +132,7 @@ export class LotteryComponent implements OnDestroy {
       takeUntil(this.destroy$)
     ).subscribe(({ net, achievements }) => {
       this.net = net;
-      this.achievements = achievements || [];
+      this.ownAchievements = achievements || [];
     });
 
     timer(0, 10000).pipe(
@@ -163,11 +164,13 @@ export class LotteryComponent implements OnDestroy {
       return forkJoin({
         info: this.http.get<any>(`${url}/api/system/info`).pipe(timeout(8000), catchError(() => of(undefined))),
         top: this.http.get<IScoreboardEntry[]>(`${url}/api/system/scoreboard`).pipe(timeout(8000), catchError(() => of([] as IScoreboardEntry[]))),
-      }).pipe(map(({ info, top }) => this.toMiner(info ?? device, !!info, Array.isArray(top) ? top : [], url)));
+        achievements: this.http.get<IAchievement[]>(`${url}/api/lottup/achievements`).pipe(timeout(8000), catchError(() => of([] as IAchievement[]))),
+      }).pipe(map(({ info, top, achievements }) =>
+        this.toMiner(info ?? device, !!info, Array.isArray(top) ? top : [], Array.isArray(achievements) ? achievements : [], url)));
     }));
   }
 
-  private toMiner(info: any, online: boolean, top: IScoreboardEntry[], link?: string): ILotteryMiner {
+  private toMiner(info: any, online: boolean, top: IScoreboardEntry[], achievements: IAchievement[], link?: string): ILotteryMiner {
     return {
       name: String(info.hostname || info.displayName || info.connectionAddress || link || '').replace(/\.local$/i, ''),
       link,
@@ -181,6 +184,7 @@ export class LotteryComponent implements OnDestroy {
       uptimeSeconds: info.totalUptimeSeconds ?? info.uptimeSeconds ?? 0,
       macAddr: info.macAddr,
       top,
+      achievements,
     };
   }
 
@@ -195,7 +199,7 @@ export class LotteryComponent implements OnDestroy {
   /** This miner first, then the others. */
   get miners(): ILotteryMiner[] {
     if (!this.info) return [];
-    const own = this.toMiner(this.info, true, this.ownTop);
+    const own = this.toMiner(this.info, true, this.ownTop, this.ownAchievements);
     const seen = new Set<string | undefined>([own.macAddr]);
     const others = this.others.filter(m => {
       if (!m.macAddr) return true;
@@ -240,6 +244,19 @@ export class LotteryComponent implements OnDestroy {
   get top(): (IScoreboardEntry & { miner: string })[] {
     return this.selected.flatMap(m => m.top.map(s => ({ ...s, miner: m.name })))
       .sort((a, b) => b.difficulty - a.difficulty).slice(0, this.selected.length > 1 ? 10 : 5);
+  }
+
+  /** Each achievement once: from the miner that earned it first, or else the one closest to it. */
+  get achievements(): (IAchievement & { miner: string })[] {
+    const best = new Map<string, IAchievement & { miner: string }>();
+    for (const m of this.selected) {
+      for (const a of m.achievements) {
+        const b = best.get(a.id);
+        const better = !b || (a.unlocked && b.unlocked ? a.unlocked < b.unlocked : this.progress(a) > this.progress(b));
+        if (better) best.set(a.id, { ...a, miner: m.name });
+      }
+    }
+    return [...best.values()];
   }
 
   /** "1 in N" for a year, for one miner. */
@@ -290,7 +307,7 @@ export class LotteryComponent implements OnDestroy {
 
   get timesAway(): string {
     const r = this.bestVsNetwork;
-    return r > 0 ? this.bigNumber(1 / r) : '∞';
+    return r > 0 ? Math.round(1 / r).toLocaleString() : '∞';
   }
 
   get lifetimeChance(): number {
@@ -384,7 +401,7 @@ export class LotteryComponent implements OnDestroy {
   // Follows the "All my miners / Only this miner" choice.
   // Hashes, time and best share are all-time totals (AxeOS doesn't
   // keep them per year); achievements and the closest call are this
-  // year's, and always this miner's own.
+  // year's, and the closest call is always this miner's own.
 
   get wrappedYear(): number | null {
     const now = new Date();
@@ -488,7 +505,7 @@ export class LotteryComponent implements OnDestroy {
     c.fillStyle = muted;
     c.font = `22px ${body}`;
     c.fillText(several
-      ? t(`All-time totals for all miners, except the closest call and achievements: ${host}, this year.`)
+      ? t(`All-time totals for all miners, except achievements (this year) and the closest call (this year, ${host} only).`)
       : t("All-time totals for this miner, except the closest call and achievements, which are this year's."), 80, h - 115, w - 160);
     c.fillStyle = text;
     c.font = `26px ${body}`;

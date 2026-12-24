@@ -68,6 +68,7 @@ describe('LotteryComponent', () => {
     reply('http://10.0.0.3/api/system/scoreboard', null);
     reply('http://10.0.0.4/api/system/info', { ...own });   // this miner under its IP address
     reply('http://10.0.0.4/api/system/scoreboard', []);
+    ['10.0.0.2', '10.0.0.3', '10.0.0.4'].forEach(ip => reply(`http://${ip}/api/lottup/achievements`, null));
     fixture.detectChanges();
 
     const c = fixture.componentInstance;
@@ -88,7 +89,7 @@ describe('LotteryComponent', () => {
   describe('with a second miner that has run longer', () => {
     const DAY = 86400;
 
-    async function startTwo(ownHashes = 1e18) {
+    async function startTwo(ownHashes = 1e18, mine: any = [], theirs: any = []) {
       start([{ connectionAddress: '10.0.0.2' }]);
       spyOnProperty(fixture.componentInstance, 'wrappedYear', 'get').and.returnValue(2026);
       fixture.detectChanges();
@@ -99,9 +100,33 @@ describe('LotteryComponent', () => {
       reply('http://10.0.0.2/api/system/info', { hostname: 'nerd', macAddr: 'BB', hashRate: 1000, power: 20, bestDiff: 8e9,
         blockFound: 1, totalHashes: ownHashes && 2e18, uptimeSeconds: 100 * DAY });
       reply('http://10.0.0.2/api/system/scoreboard', []);
+      reply('/api/lottup/network', null);
+      reply('/api/lottup/achievements', mine);
+      reply('http://10.0.0.2/api/lottup/achievements', theirs);
       fixture.detectChanges();
       return fixture.componentInstance;
     }
+
+    it('combines achievements: first to earn it, else the closest', async () => {
+      const a = (id: string, value: number, unlocked: number, target = 1e10) => ({ id, title: id, description: '', kind: 'best', target, value, unlocked });
+      const at = (y: number) => Date.UTC(y, 5, 1) / 1000;
+      const c = await startTwo(1e18,
+        [a('both', 2e10, at(2026)), a('other', 5e9, 0), a('locked', 5e9, 0), a('mine', 2e10, at(2026))],
+        [a('both', 2e10, at(2025)), a('other', 2e10, at(2026)), a('locked', 8e9, 0), a('mine', 1e9, 0)]);
+      expect(c.achievements.map(x => [x.id, x.miner, !!x.unlocked])).toEqual(
+        [['both', 'nerd', true], ['other', 'nerd', true], ['locked', 'nerd', false], ['mine', 'octaxe', true]]);
+      expect(c.unlockedCount).toBe(3);
+      expect(c.wrappedAchievements.map(x => x.id).sort()).toEqual(['mine', 'other']);   // 'both' was first earned in 2025
+      c.setScope('this');
+      expect(c.unlockedCount).toBe(2);
+      expect(c.achievements.every(x => x.miner === 'octaxe')).toBeTrue();
+    });
+
+    it('still adds up a miner whose firmware has no achievements', async () => {
+      const c = await startTwo(1e18, [], null);
+      expect(c.miners.length).toBe(2);
+      expect(c.achievements).toEqual([]);
+    });
 
     /** Everything written on the Wrapped picture, without downloading it. */
     async function pictureText(): Promise<string> {

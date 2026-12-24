@@ -573,8 +573,8 @@ export const PT_TEXTS: Record<string, string> = {
   'Achievements this year': 'Conquistas este ano',
   "Your year as a solo miner in one picture, ready to share. Hashes, time and best share are this miner's all-time totals.":
     'O teu ano como mineiro solo numa imagem, pronta a partilhar. Os hashes, o tempo e a melhor share são os totais de sempre deste mineiro.',
-  "Your year as a solo miner in one picture, ready to share. Hashes and best share are all-time numbers for all your miners, time is the longest any of them has been mining, and achievements are only this miner's.":
-    'O teu ano como mineiro solo numa imagem, pronta a partilhar. Os hashes e a melhor share são os números de sempre de todos os teus mineiros, o tempo é o do que está a minerar há mais tempo, e as conquistas são só deste mineiro.',
+  "Your year as a solo miner in one picture, ready to share. Hashes, best share and achievements cover all your miners, and time is the longest any of them has been mining.":
+    'O teu ano como mineiro solo numa imagem, pronta a partilhar. Os hashes, a melhor share e as conquistas são de todos os teus mineiros, e o tempo é o do que está a minerar há mais tempo.',
   'solo mining': 'mineração solo',
   'every one a lottery ticket': 'cada um, um bilhete de lotaria',
   'of a block': 'de um bloco',
@@ -623,6 +623,7 @@ export const PT_PATTERNS: [string, string][] = [
   ["Your best share ever is {}. A block needs {}, so you're", 'O teu melhor share de sempre é {}. Um bloco precisa de {}, por isso estás a'],
   ["away. This session's best: {}.", 'de distância. O melhor desta sessão: {}.'],
   ['Found by {}.', 'Encontrado por {}.'],
+  ['({} per year × {} years)', '({} por ano × {} anos)'],
   ["Odds use your 1 hour average hashrate and the current network difficulty. Over the lifetime so far, at today's numbers, the chance of having found a block would be {}.",
     'As probabilidades usam o teu hashrate médio da última hora e a dificuldade atual da rede. Ao longo do tempo de vida até agora, com os números de hoje, a probabilidade de já ter encontrado um bloco seria de {}.'],
   ['Next difficulty change in about {} blocks ({}), expected', 'Próxima mudança de dificuldade dentro de cerca de {} blocos ({}), prevista de'],
@@ -685,8 +686,8 @@ export const PT_PATTERNS: [string, string][] = [
   ['{} ago', 'há {}'],
   ['Blocks found: {}!', 'Blocos encontrados: {}!'],
   ['{} miners', '{} mineiros'],
-  ['All-time totals for all miners, except the closest call and achievements: {}, this year.',
-    'Totais de sempre de todos os mineiros, exceto o mais perto e as conquistas: {}, este ano.'],
+  ['All-time totals for all miners, except achievements (this year) and the closest call (this year, {} only).',
+    'Totais de sempre de todos os mineiros, exceto as conquistas (deste ano) e o mais perto (deste ano, só {}).'],
   // Generic, so they go last
   ['{} of {}', '{} de {}'],
   ['{} club', 'Clube {}'],

@@ -42,7 +42,7 @@
         </div>
         <p class="text-secondary text-sm mt-3 mb-0">
           @if (selected.length > 1) {
-            Your year as a solo miner in one picture, ready to share. Hashes and best share are all-time numbers for all your miners, time is the longest any of them has been mining, and achievements are only this miner's.
+            Your year as a solo miner in one picture, ready to share. Hashes, best share and achievements cover all your miners, and time is the longest any of them has been mining.
           } @else {
             Your year as a solo miner in one picture, ready to share. Hashes, time and best share are this miner's all-time totals.
           }
@@ -147,7 +147,7 @@
       </div>
       <p class="text-secondary mt-2">
         At this rate, finding a block would take on average
-        <span class="text-main font-medium">{{ cost(expectedSeconds) }}</span> of electricity.
+        <span class="text-main font-medium">{{ cost(expectedSeconds) }}</span>&ngsp;<span>({{ cost(365.25 * 86400) }} per year × {{ expectedSeconds / (365.25 * 86400) | number: '1.0-0' }} years)</span> of electricity.
         That's the price of the lottery: most solo miners never get there, and the ones who do get the whole reward.
       </p>
     } @else {
@@ -298,7 +298,6 @@
     @if (achievements.length) {
       <div class="flex flex-wrap items-baseline gap-x-3 mt-6">
         <h3 class="m-0">Achievements</h3>
-        @if (hasSwarm) { <span class="text-secondary text-sm">Only this miner</span> }
         <span class="text-secondary text-sm">{{ unlockedCount }} of {{ achievements.length }}</span>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 mt-3">
@@ -309,10 +308,10 @@
               <div class="font-semibold">{{ a.title }}</div>
               <div class="text-secondary text-sm">{{ a.description }}</div>
               @if (a.unlocked) {
-                <div class="text-sm mt-1 text-primary">Unlocked {{ a.unlocked * 1000 | lottupDate: 'd MMM yyyy' }}</div>
+                <div class="text-sm mt-1 text-primary">Unlocked {{ a.unlocked * 1000 | lottupDate: 'd MMM yyyy' }}@if (selected.length > 1) {&ngsp;<span class="text-secondary">· {{ a.miner }}</span> }</div>
               } @else if (a.kind !== 'flag') {
                 <div class="lt-badge-bar"><div [style.width.%]="progress(a) * 100"></div></div>
-                <div class="text-secondary text-xs mt-1">{{ progressText(a) }}</div>
+                <div class="text-secondary text-xs mt-1">{{ progressText(a) }}@if (selected.length > 1) {&ngsp;<span>· {{ a.miner }}</span> }</div>
               }
             </div>
           </div>
