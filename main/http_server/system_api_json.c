@@ -224,7 +224,8 @@ static void system_api_add_config(cJSON *root, GlobalState *g) {
     cJSON_AddNumberToObject(root, "useCustomWWW", nvs_config_get_bool(NVS_CONFIG_USE_CUSTOM_WWW) ? 1 : 0);
     cJSON_AddNumberToObject(root, "overclockEnabled", nvs_config_get_bool(NVS_CONFIG_OVERCLOCK_ENABLED) ? 1 : 0);
     char *disp_name = nvs_config_get_string(NVS_CONFIG_DISPLAY);
-    cJSON_AddStringToObject(root, "display", disp_name ? disp_name : "");
+    // Boards with a built-in colour display ignore the setting
+    cJSON_AddStringToObject(root, "display", g->DEVICE_CONFIG.pins.i80 ? g->DISPLAY_CONFIG.name : disp_name ? disp_name : "");
     free(disp_name);
     cJSON_AddNumberToObject(root, "rotation", nvs_config_get_u16(NVS_CONFIG_ROTATION));
     cJSON_AddNumberToObject(root, "invertscreen", nvs_config_get_bool(NVS_CONFIG_INVERT_SCREEN) ? 1 : 0);

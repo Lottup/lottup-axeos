@@ -13,6 +13,7 @@
 #define EPSILON 0.0001f
 #define POLL_TIME_MS 100
 #define LOG_TIME_MS 2000
+#define STALL_TIME_MS 3000
 
 #define PID_P 5.0
 #define PID_I 0.1
@@ -20,11 +21,12 @@
 
 static const char * TAG = "fan_controller";
 static const char * prev_context = "";
+static float fan_floor = 0; // lowest speed at which every fan turns
 
 static void update_fan_speed(GlobalState * GLOBAL_STATE, float target_perc, const char * context)
 {
     if (target_perc > 100.0f) target_perc = 100.0f;
-    if (target_perc < 0.0f) target_perc = 0.0f;
+    if (target_perc < fan_floor) target_perc = fan_floor;
 
     bool target_changed = fabs(GLOBAL_STATE->POWER_MANAGEMENT_MODULE.fan_perc - target_perc) > EPSILON;
     if (strcmp(context, prev_context) != 0) {
@@ -57,6 +59,7 @@ void FAN_CONTROLLER_task(void * pvParameters)
     uint16_t pid_output_min = 0;
     float pid_output_max = 100;
     int log_counter = 0;
+    int stalled_ms = 0;
     float filtered_input = -1.0f;
 
     GlobalState * GLOBAL_STATE = (GlobalState *) pvParameters;
@@ -101,6 +104,12 @@ void FAN_CONTROLLER_task(void * pvParameters)
                         raw_temp = power_management->chip_temp_avg;
                     }
                     
+                    // Both fans follow the hottest part. The regulator may run 10 °C
+                    // warmer than the ASICs (as in ESP-Miner-NerdQAxePlus).
+                    if (GLOBAL_STATE->DEVICE_CONFIG.TPS53667) {
+                        raw_temp = fmaxf(raw_temp, power_management->vr_temp - 10.0f);
+                    }
+
                     // Simple EMA filter to reduce jitter from sensor noise
                     // alpha = 0.2 means 20% new value, 80% old value
                     if (filtered_input < 0) {
@@ -140,6 +149,17 @@ void FAN_CONTROLLER_task(void * pvParameters)
 
         power_management->fan_rpm = Thermal_get_fan_speed(&GLOBAL_STATE->DEVICE_CONFIG);
         power_management->fan2_rpm = Thermal_get_fan2_speed(&GLOBAL_STATE->DEVICE_CONFIG);
+
+        // This board needs both fans. If one stalls, run them faster until the
+        // next restart. If it still doesn't turn, check_safety() cuts the power.
+        if (GLOBAL_STATE->DEVICE_CONFIG.TPS53667 && fan_floor < GUARD_FAN_MIN_PERC) {
+            bool stalled = power_management->fan_rpm == 0 || power_management->fan2_rpm == 0;
+            stalled_ms = stalled ? stalled_ms + POLL_TIME_MS : 0;
+            if (stalled_ms >= STALL_TIME_MS) {
+                ESP_LOGW(TAG, "A fan stands still, minimum speed raised to %d%%", GUARD_FAN_MIN_PERC);
+                fan_floor = GUARD_FAN_MIN_PERC;
+            }
+        }
 
         vTaskDelayUntil(&taskWakeTime, POLL_TIME_MS / portTICK_PERIOD_MS);
     }

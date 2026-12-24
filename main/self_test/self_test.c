@@ -181,6 +181,8 @@ static void self_test_set_fan_percent(GlobalState * GLOBAL_STATE, float fan_perc
 {
     if (fan_percent > SELF_TEST_MAX_FAN_PERCENT) fan_percent = SELF_TEST_MAX_FAN_PERCENT;
     if (fan_percent < 0.0f) fan_percent = 0.0f;
+    // 8 ASICs with board-mounted sensors: never let the airflow drop far
+    if (GLOBAL_STATE->DEVICE_CONFIG.TPS53667 && fan_percent < 50.0f) fan_percent = 50.0f;
 
     GLOBAL_STATE->POWER_MANAGEMENT_MODULE.fan_perc = fan_percent;
     if (Thermal_set_fan_percent(&GLOBAL_STATE->DEVICE_CONFIG, fan_percent / 100.0f) != ESP_OK) {

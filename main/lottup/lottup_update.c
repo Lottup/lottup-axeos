@@ -20,6 +20,7 @@
 #include "lottup_alerts.h"
 #include "lottup_config.h"
 #include "lottup_update.h"
+#include "nvs_config.h"
 #include <time.h>
 
 static const char * TAG = "lottup_update";
@@ -64,6 +65,19 @@ static int compare_versions(const version_t * a, const version_t * b)
     if (a->minor != b->minor) return a->minor - b->minor;
     if (a->patch != b->patch) return a->patch - b->patch;
     return a->lottup - b->lottup;
+}
+
+// The NerdOctaxe is only supported since this version. Anything older leaves it
+// without mining.
+#define NERDOCTAXE_BOARD "nerdoctaxe-3.1"
+static const version_t NERDOCTAXE_SINCE = { .major = 2, .minor = 15, .patch = 4, .lottup = 6 };
+
+static bool is_nerdoctaxe(void)
+{
+    char * board = nvs_config_get_string(NVS_CONFIG_BOARD_VERSION);
+    bool match = board && strcmp(board, NERDOCTAXE_BOARD) == 0;
+    free(board);
+    return match;
 }
 
 // ---------------------------------------------------------------------------
@@ -159,6 +173,11 @@ static cJSON * do_check(void)
     bool lat_ok = parse_version(tag->valuestring, &lat);
     bool newer = lat_ok && (!cur_ok || compare_versions(&lat, &cur) > 0);
 
+    if (is_nerdoctaxe() && (!lat_ok || compare_versions(&lat, &NERDOCTAXE_SINCE) < 0)) {
+        newer = false;
+        bin_url[0] = '\0'; // not installable
+    }
+
     cJSON_AddStringToObject(out, "latest", tag->valuestring);
     cJSON_AddBoolToObject(out, "newer", newer && bin_url[0] && sha_url[0]);
     cJSON_AddBoolToObject(out, "installable", bin_url[0] && sha_url[0]);
@@ -250,6 +269,27 @@ static bool partition_sha256(const esp_partition_t * part, size_t len, char out_
     return true;
 }
 
+// Whether the first `len` bytes of a partition contain `text`
+static bool partition_contains(const esp_partition_t * part, size_t len, const char * text)
+{
+    size_t text_len = strlen(text), kept = 0;
+    char * buf = heap_caps_malloc(4096, MALLOC_CAP_DEFAULT);
+    if (!buf) return false;
+    bool found = false;
+    for (size_t off = 0; !found && off < len;) {
+        size_t n = 4096 - kept;
+        if (n > len - off) n = len - off;
+        if (esp_partition_read(part, off, buf + kept, n) != ESP_OK) break;
+        off += n;
+        n += kept;
+        found = memmem(buf, n, text, text_len) != NULL;
+        kept = n < text_len ? n : text_len - 1; // it may continue in the next block
+        memmove(buf, buf + n - kept, kept);
+    }
+    free(buf);
+    return found;
+}
+
 static void fail(const char * msg)
 {
     up.state = ST_ERROR;
@@ -315,6 +355,12 @@ static void install_task(void * arg)
     if (strcasecmp(actual, expected) != 0) {
         esp_https_ota_abort(handle);
         fail("The download doesn't match its checksum, nothing was changed");
+        goto done;
+    }
+
+    if (is_nerdoctaxe() && !partition_contains(target, downloaded, NERDOCTAXE_BOARD)) {
+        esp_https_ota_abort(handle);
+        fail("This version doesn't support the NerdOctaxe. Keeping the current one.");
         goto done;
     }
 

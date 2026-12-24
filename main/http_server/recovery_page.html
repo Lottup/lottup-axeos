@@ -30,6 +30,12 @@ body {
 DO NOT restart the device until response is received</p>
 <input type="file" id="wwwfile" name="wwwfile"><br>
 <button id="upload">Upload</button>
+<p>To go back to the firmware your miner came with, take both files from the same release:<br>
+1. Upload its www.bin above. The device restarts: wait a minute, then open /recovery again.<br>
+2. Upload its firmware file for exactly this miner here (esp-miner*.bin, not a "factory" file)</p>
+<input type="file" id="fwfile" name="fwfile"><br>
+<button id="uploadfw">Upload firmware</button>
+<br>
 <small id="status"></small>
 <br>
 <button id="disable_custom">Disable Custom Web UI</button>
@@ -58,6 +64,29 @@ function handleUpload() {
   };
   statusMsg.innerHTML = 'uploading...';
   upload_xhr.send(file);
+}
+document.getElementById('uploadfw').addEventListener('click', handleFirmware);
+async function handleFirmware() {
+  const file = document.getElementById('fwfile').files[0];
+  if (!file) return;
+  // App images start with E9 and carry the app description at byte 32. This keeps out www.bin and factory images.
+  const head = new Uint8Array(await file.slice(0, 36).arrayBuffer());
+  const isApp = head[0] === 0xE9 && head[32] === 0x32 && head[33] === 0x54 && head[34] === 0xCD && head[35] === 0xAB;
+  if (!isApp || file.size > 4 * 1024 * 1024) {
+    statusMsg.innerHTML = 'This is not a firmware update file. Nothing was changed.';
+    return;
+  }
+  if (!confirm('Install ' + file.name + '? Firmware for another miner model can damage this one.')) return;
+  const fw_xhr = new XMLHttpRequest();
+  fw_xhr.open('POST', '/api/system/OTA', true);
+  fw_xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+  fw_xhr.onload = function() {
+    statusMsg.innerHTML = fw_xhr.status === 200 ? 'Firmware installed! Device will restart...' : 'Error uploading!';
+    responseMsg.innerHTML = fw_xhr.responseText;
+  };
+  fw_xhr.onerror = function() { statusMsg.innerHTML = 'Connection lost. The current firmware stays installed unless the upload was complete.'; };
+  statusMsg.innerHTML = 'uploading firmware...';
+  fw_xhr.send(file);
 }
 document.getElementById('disable_custom').addEventListener('click', handleDisableCustom);
 function handleDisableCustom() {

@@ -176,6 +176,10 @@ void app_main(void)
     if (system_init_ret == ESP_OK) {
         if (xTaskCreate(POWER_MANAGEMENT_task, "power management", 8192, (void *) &GLOBAL_STATE, 10, NULL) != pdPASS) {
             ESP_LOGE(TAG, "Error creating power management task");
+            if (GLOBAL_STATE.DEVICE_CONFIG.TPS53667) {
+                // It starts the safety checks: without them the ASICs don't stay on
+                POWER_MANAGEMENT_fault(&GLOBAL_STATE, "The safety checks didn't start");
+            }
         }
         if (!GLOBAL_STATE.SELF_TEST_MODULE.is_active) {
             if (xTaskCreate(FAN_CONTROLLER_task, "fan_controller", 8192, (void *) &GLOBAL_STATE, 5, NULL) != pdPASS) {
@@ -234,6 +238,10 @@ void app_main(void)
 
     if (system_init_ret == ESP_OK) {
         if (asic_initialize(&GLOBAL_STATE, ASIC_INIT_COLD_BOOT, 0) == 0) {
+            if (GLOBAL_STATE.DEVICE_CONFIG.TPS53667) {
+                // Don't leave a board that isn't working powered
+                POWER_MANAGEMENT_fault(&GLOBAL_STATE, GLOBAL_STATE.SYSTEM_MODULE.asic_status);
+            }
             if (!GLOBAL_STATE.SELF_TEST_MODULE.is_active) {
                 return;
             }

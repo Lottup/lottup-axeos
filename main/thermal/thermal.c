@@ -4,6 +4,8 @@
 
 #include "esp_log.h"
 #include "esp_check.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 
 #include "EMC2101.h"
 #include "EMC2103.h"
@@ -15,6 +17,31 @@ static const char * TAG = "thermal";
 #define BM1373_TEMP_SCALE 0.9613546f
 #define BM1373_TEMP_OFFSET (-5.0858026f)
 #define NAJA_DUO_DIODE2_TEMP_OFFSET (-10.7f)
+#define NERDOCTAXE_VR_TEMP_OFFSET 8.0f // from ESP-Miner-NerdQAxePlus
+
+// Up to 200 W: don't turn the ASICs on unless every temperature sensor answers
+// and both fans turn. Core power is still off at this point.
+static esp_err_t check_cooling(void)
+{
+    float temp1 = TMP1075_read_temperature(0);
+    float temp2 = TMP1075_read_temperature(1);
+    float vr_temp = Thermal_get_vr_temp();
+    ESP_LOGI(TAG, "ASIC %.1f C / %.1f C, regulator %.1f C", temp1, temp2, vr_temp);
+    ESP_RETURN_ON_FALSE(temp1 > 0 && temp2 > 0 && vr_temp > 0, ESP_ERR_INVALID_RESPONSE, TAG, "A temperature sensor doesn't answer");
+
+    uint16_t rpm1 = 0, rpm2 = 0;
+    for (int i = 0; i < 50; i++) {
+        rpm1 = EMC2302_get_fan_speed();
+        rpm2 = EMC2302_get_fan2_speed();
+        if (rpm1 > 0 && rpm2 > 0) {
+            ESP_LOGI(TAG, "Fans: %u / %u RPM", rpm1, rpm2);
+            return ESP_OK;
+        }
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
+    ESP_LOGE(TAG, "Not every fan is turning: fan 1 %u RPM, fan 2 %u RPM", rpm1, rpm2);
+    return ESP_ERR_NOT_FOUND;
+}
 
 esp_err_t Thermal_init(DeviceConfig * DEVICE_CONFIG)
 {
@@ -50,10 +77,13 @@ esp_err_t Thermal_init(DeviceConfig * DEVICE_CONFIG)
         }
     }
     if (DEVICE_CONFIG->EMC2302) {
-        ESP_RETURN_ON_ERROR(EMC2302_init(), TAG, "Failed to initialise EMC2302");
+        ESP_RETURN_ON_ERROR(EMC2302_init(DEVICE_CONFIG->emc2302_addr), TAG, "Failed to initialise EMC2302");
     }
     if (DEVICE_CONFIG->TMP1075) {
-        ESP_RETURN_ON_ERROR(TMP1075_init(DEVICE_CONFIG->temp_offset), TAG, "Failed to initialise TMP1075");
+        ESP_RETURN_ON_ERROR(TMP1075_init(DEVICE_CONFIG->temp_offset, DEVICE_CONFIG->tmp1075_addr), TAG, "Failed to initialise TMP1075");
+    }
+    if (DEVICE_CONFIG->TPS53667) {
+        ESP_RETURN_ON_ERROR(check_cooling(), TAG, "Cooling check failed, the ASICs stay off");
     }
 
     return ESP_OK;
@@ -98,7 +128,8 @@ uint16_t Thermal_get_fan2_speed(DeviceConfig * DEVICE_CONFIG)
 
 float Thermal_get_chip_temp(GlobalState * GLOBAL_STATE)
 {
-    if (!GLOBAL_STATE->ASIC_initalized) {
+    // The NerdOctaxe sensors sit on the board and also work with the ASICs off
+    if (!GLOBAL_STATE->ASIC_initalized && !GLOBAL_STATE->DEVICE_CONFIG.TPS53667) {
         return -1;
     }
 
@@ -120,7 +151,8 @@ float Thermal_get_chip_temp(GlobalState * GLOBAL_STATE)
 
 float Thermal_get_chip_temp2(GlobalState * GLOBAL_STATE)
 {
-    if (!GLOBAL_STATE->ASIC_initalized) {
+    // The NerdOctaxe sensors sit on the board and also work with the ASICs off
+    if (!GLOBAL_STATE->ASIC_initalized && !GLOBAL_STATE->DEVICE_CONFIG.TPS53667) {
         return -1;
     }
     if (GLOBAL_STATE->DEVICE_CONFIG.EMC2103) {
@@ -130,4 +162,10 @@ float Thermal_get_chip_temp2(GlobalState * GLOBAL_STATE)
         return TMP1075_read_temperature(1);
     }
     return -1;
+}
+
+float Thermal_get_vr_temp(void)
+{
+    float temp = TMP1075_read_temperature(TMP1075_VR_INDEX);
+    return temp == -1 ? -1 : temp + NERDOCTAXE_VR_TEMP_OFFSET;
 }

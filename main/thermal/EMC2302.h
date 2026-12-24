@@ -53,7 +53,10 @@
 
 #define _TEMP_LSB 0.125                   ///< single bit value for internal temperature readings
 
-esp_err_t EMC2302_init(void);
+// address 0 uses the default (EMC2302-2) and leaves the PWM outputs as they are.
+// Any other address (NerdOctaxe) also sets up 19.5 kHz push-pull PWM and starts
+// both fans at full speed.
+esp_err_t EMC2302_init(uint8_t address);
 esp_err_t EMC2302_set_fan_speed(float);
 uint16_t EMC2302_get_fan_speed(void);
 uint16_t EMC2302_get_fan2_speed(void);
