@@ -1,11 +1,24 @@
 import { Component, OnDestroy } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Subject, catchError, of, switchMap, takeUntil, timer } from 'rxjs';
+import { Observable, Subject, catchError, concatMap, from, map, of, switchMap, takeUntil, timer } from 'rxjs';
 import { ToastrService } from 'ngx-toastr';
 import { IElectricity } from 'src/app/services/lottup-electricity';
 import { screenOnMessage } from '../edit/edit.component';
 
 // Lottup AxeOS: alerts, tariff schedule and the payout lock.
+
+interface IPoolTest {
+  host: string;
+  port: number;
+  fee?: string;
+  solo: boolean;
+  configured: boolean;
+  own: boolean;
+  connectMs?: number;
+  ms?: number;        // time until the pool answered
+  error?: string;
+  tested?: boolean;
+}
 
 interface ILottupSettings {
   hasPassword: boolean;
@@ -44,6 +57,7 @@ interface ILottupSettings {
   network: { enabled: boolean; soloAlerts: boolean; dateAlerts: boolean };
   achievements: { alerts: boolean };
   screen: { nightOff: boolean; start: number; end: number; offNow: boolean };
+  poolAdvisor?: { ownServer: string };
   watchdog: {
     enabled: boolean;
     percent: number;
@@ -69,7 +83,8 @@ export class LottupSettingsComponent implements OnDestroy {
   public quiet?: ILottupSettings['quiet'];
   public payout?: ILottupSettings['payout'];
   public healthEnabled = true;
-  public poolTest?: { host: string; port: number; fee?: string; solo: boolean; configured: boolean; ms?: number; error?: string }[];
+  public poolTest?: IPoolTest[];
+  public ownServer = '';
   public testingPools = false;
   public quietStart = '22:00';
   public quietEnd = '07:00';
@@ -127,6 +142,7 @@ export class LottupSettingsComponent implements OnDestroy {
     this.healthEnabled = s.health.enabled;
     this.network = s.network ? { ...s.network } : undefined;
     this.achievementAlerts = s.achievements?.alerts ?? true;
+    this.ownServer = s.poolAdvisor?.ownServer ?? '';
     if (s.screen) {
       this.screenNightOff = s.screen.nightOff;
       this.screenStart = this.toTime(s.screen.start);
@@ -188,6 +204,7 @@ export class LottupSettingsComponent implements OnDestroy {
       health: { enabled: this.healthEnabled },
       network: this.network,
       achievements: { alerts: this.achievementAlerts },
+      poolAdvisor: { ownServer: this.ownServer.trim() },
       screen: { nightOff: this.screenNightOff, start: this.fromTime(this.screenStart), end: this.fromTime(this.screenEnd) },
       quiet: this.quiet ? {
         enabled: this.quiet.enabled,
@@ -288,19 +305,49 @@ export class LottupSettingsComponent implements OnDestroy {
     });
   }
 
+  /** One server at a time, so the times don't disturb each other and the page stays responsive. */
   testPools() {
     this.testingPools = true;
-    this.http.post<any>('/api/lottup/pools/test', {}).subscribe({
+    const own = this.ownServer.trim();
+    const saved = this.settings?.poolAdvisor?.ownServer ?? '';
+    const save$: Observable<ILottupSettings | undefined> = own === saved ? of(undefined) : this.http.post<ILottupSettings>('/api/lottup/settings', { poolAdvisor: { ownServer: own } });
+    save$.pipe(
+      switchMap(s => {
+        if (s && this.settings) {
+          this.settings.poolAdvisor = s.poolAdvisor;
+          this.ownServer = s.poolAdvisor?.ownServer ?? own;
+        }
+        return this.http.get<{ pools: IPoolTest[] }>('/api/lottup/pools');
+      }),
+      switchMap(({ pools }) => {
+        this.poolTest = pools;
+        return from(pools);
+      }),
+      concatMap(p => this.http.post<IPoolTest>('/api/lottup/pools/test', { host: p.host, port: p.port }).pipe(
+        catchError(() => of({ ...p, error: 'not tested' })),
+        map(r => ({ ...r, tested: true })),
+      )),
+      takeUntil(this.destroy$),
+    ).subscribe({
       next: r => {
-        this.testingPools = false;
-        this.poolTest = (r.pools ?? []).sort((a: any, b: any) => (a.ms ?? 1e9) - (b.ms ?? 1e9));
+        // Answered (fastest first), then the ones still to test, then the rest
+        const rank = (p: IPoolTest) => p.ms ?? (p.tested ? 1e9 : 1e8);
+        this.poolTest = this.poolTest!
+          .map(p => p.host === r.host && p.port === r.port ? r : p)
+          .sort((a, b) => rank(a) - rank(b));
       },
       error: err => { this.testingPools = false; this.handleError(err, 'Could not test the pools'); },
+      complete: () => this.testingPools = false,
     });
   }
 
-  get fastestSolo(): string | undefined {
-    return this.poolTest?.find(p => p.solo && p.ms !== undefined)?.host;
+  get poolsTested(): number {
+    return this.poolTest?.filter(p => p.tested).length ?? 0;
+  }
+
+  /** The fastest public solo pool. Your own server has its own label. */
+  get fastestPool(): IPoolTest | undefined {
+    return this.testingPools ? undefined : this.poolTest?.find(p => p.solo && !p.own && p.ms !== undefined);
   }
 
   resetCooling() {

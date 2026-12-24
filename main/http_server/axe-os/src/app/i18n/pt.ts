@@ -179,15 +179,27 @@ export const PT_TEXTS: Record<string, string> = {
   '% of the reward to your address (leaves room for a small pool fee)': '% da recompensa para o teu endereço (deixa margem para uma pequena taxa da pool)',
   'Pause mining while the check fails': 'Pausar a mineração enquanto a verificação falhar',
   'Pool advisor': 'Conselheiro de pools',
-  'Measures how long it takes the miner to reach well-known solo pools and the ones you have set up. A closer pool gets new work to the miner a little sooner. Nothing is mined or sent: each connection is closed straight away. Fees are as published by each pool.':
-    'Mede quanto tempo o mineiro demora a chegar às pools solo mais conhecidas e às que tens configuradas. Uma pool mais próxima entrega trabalho novo um pouco mais depressa. Nada é minerado nem enviado: cada ligação é fechada logo a seguir. As taxas são as publicadas por cada pool.',
+  'Measures how quickly the public solo pools, and the ones you have set up, answer this miner from where you are. The miner only says hello: nothing is mined and your address isn\'t sent.':
+    'Mede a rapidez com que as pools solo públicas, e as que tens configuradas, respondem a este mineiro a partir de onde estás. O mineiro só diz olá: nada é minerado e o teu endereço não é enviado.',
+  "Don't switch for a few milliseconds: they hardly change your odds. The fee comes off your prize.":
+    'Não mudes por causa de alguns milissegundos: quase não alteram as tuas probabilidades. A taxa sai do teu prémio.',
+  'Your own server (optional)': 'O teu próprio servidor (opcional)',
+  "For a Bitcoin node at home. The node alone isn't enough: it also needs mining software on top, such as Public Pool or ckpool. Enter the address and port of that software.":
+    'Para um nó Bitcoin em casa. O nó sozinho não chega: também precisa de software de mineração por cima, como o Public Pool ou o ckpool. Indica o endereço e a porta desse software.',
+  "Fees are what each pool's own work kept back in December 2026; check the pool's site before you switch. Pools with TLS or Stratum V2 in your settings aren't measured.":
+    'As taxas são o que o trabalho de cada pool retinha em dezembro de 2026; confirma no site da pool antes de mudares. As pools com TLS ou Stratum V2 nas tuas definições não são medidas.',
+  "Your own server: use an address like 192.168.1.20:3333": 'O teu próprio servidor: usa um endereço como 192.168.1.20:3333',
+  'your own server': 'o teu próprio servidor',
+  'not tested': 'não testada',
+  'no answer': 'não respondeu',
+  'not a mining server': 'não é um servidor de mineração',
   'Test pools': 'Testar pools',
   'Testing...': 'A testar...',
-  'Connect time': 'Tempo de ligação',
+  'Answers in': 'Responde em',
   'Fee': 'Taxa',
   'in your pools': 'nas tuas pools',
   'not solo': 'não é solo',
-  'closest solo pool': 'pool solo mais próxima',
+  'fastest pool': 'pool mais rápida',
   'To switch, change your pool on the Pool page (keep your own Bitcoin address as the user).': 'Para mudar, altera a pool na página Pool (mantém o teu endereço Bitcoin como utilizador).',
   'timed out': 'sem resposta',
   'refused': 'recusada',
@@ -575,6 +587,7 @@ export const PT_TEXTS: Record<string, string> = {
 
 // Texts with values in them: {} stands for the changing part.
 export const PT_PATTERNS: [string, string][] = [
+  ['{} of {} tested', '{} de {} testadas'],
   // Lottup AxeOS 4
   ['{} is waiting to be installed.', '{} está à espera de ser instalada.'],
   ['{}, in {} blocks.', '{}, daqui a {} blocos.'],
