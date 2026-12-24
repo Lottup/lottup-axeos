@@ -140,6 +140,8 @@ export const PT_TEXTS: Record<string, string> = {
   'not measured': 'não medido',
   'applied': 'aplicado',
   'Keep tuned': 'Manter afinado',
+  "Between full runs, the miner makes small corrections on its own: it slows down a step if it runs hot, adds a little voltage if ASIC errors creep up, and steps back up when it's cool again. It never goes past your current settings.":
+    'Entre testes completos, o mineiro faz pequenas correções sozinho: abranda um passo se aquecer, junta um pouco de tensão se os erros do ASIC subirem e volta a subir quando arrefece. Nunca passa das tuas definições atuais.',
   "Between full runs, the miner makes small corrections on its own: it slows down a step if it runs hot, adds a little voltage if ASIC errors creep up, and steps back up when it's cool again. It never goes past":
     'Entre testes completos, o mineiro faz pequenas correções sozinho: abranda um passo se aquecer, junta um pouco de tensão se os erros do ASIC subirem e volta a subir quando arrefece. Nunca passa dos',
   'MHz, the point your last autotune found (or your own settings).': 'MHz, o ponto que o último autotune encontrou (ou as tuas próprias definições).',
@@ -616,6 +618,8 @@ export const PT_PATTERNS: [string, string][] = [
   ['Next difficulty change in about {} blocks ({}), expected', 'Próxima mudança de dificuldade dentro de cerca de {} blocos ({}), prevista de'],
 
   // Autotune
+  ['Depends on your power supply: enter at most 80% of its rating in watts. This board allows up to {} W.',
+    'Depende da tua fonte de alimentação: introduz no máximo 80% da potência dela em watts. Esta placa permite até {} W.'],
   ["Between full runs, the miner makes small corrections on its own: it slows down a step if it runs hot, adds a little voltage if ASIC errors creep up, and steps back up when it's cool again. It never goes past {} MHz, the point your last autotune found (or your own settings).",
     'Entre testes completos, o mineiro faz pequenas correções sozinho: abranda um passo se aquecer, junta um pouco de tensão se os erros do ASIC subirem e volta a subir quando arrefece. Nunca passa dos {} MHz, o ponto que o último autotune encontrou (ou as tuas próprias definições).'],
   ['Running hot (ASIC {} C, VR {} C, fan {}%, {} W): now {} MHz / {} mV', 'A aquecer (ASIC {} C, VR {} C, ventoinha {}%, {} W): agora {} MHz / {} mV'],
