@@ -407,11 +407,15 @@ esp_err_t SYSTEM_init_peripherals(GlobalState * GLOBAL_STATE) {
     if (ret != ESP_OK) {
         self_test_show_message(GLOBAL_STATE, "VCORE:FAIL");
         ESP_LOGE(TAG, "VCORE init failed");
+        if (GLOBAL_STATE->DEVICE_CONFIG.TPS53667) {
+            POWER_MANAGEMENT_fault(GLOBAL_STATE, "The regulator didn't start, see the log");
+        }
         return ret;
     }
 
     // For self-test, we set a stable known voltage before ASIC initialization
-    if (GLOBAL_STATE->SELF_TEST_MODULE.is_active) {
+    // (the TPS53667 waits until cooling is known to work, see below)
+    if (GLOBAL_STATE->SELF_TEST_MODULE.is_active && !GLOBAL_STATE->DEVICE_CONFIG.TPS53667) {
         vTaskDelay(500 / portTICK_PERIOD_MS);
 
         ret = VCORE_set_voltage(GLOBAL_STATE, (float)GLOBAL_STATE->DEVICE_CONFIG.family.asic.default_voltage_mv / 1000.0f);
@@ -426,7 +430,28 @@ esp_err_t SYSTEM_init_peripherals(GlobalState * GLOBAL_STATE) {
     if (ret != ESP_OK) {
         self_test_show_message(GLOBAL_STATE, "THERMAL:FAIL");
         ESP_LOGE(TAG, "Thermal init failed");
+        if (GLOBAL_STATE->DEVICE_CONFIG.TPS53667) {
+            POWER_MANAGEMENT_fault(GLOBAL_STATE, "A fan or temperature sensor doesn't work, see the log");
+        }
         return ret;
+    }
+
+    // The regulator starts with its output off. Turn it on here, now that cooling
+    // is known to work: the ASICs may be probed as soon as Wi-Fi is connected.
+    if (GLOBAL_STATE->DEVICE_CONFIG.TPS53667) {
+        uint16_t voltage = GLOBAL_STATE->SELF_TEST_MODULE.is_active
+                            ? GLOBAL_STATE->DEVICE_CONFIG.family.asic.default_voltage_mv
+                            : nvs_config_get_u16(NVS_CONFIG_ASIC_VOLTAGE);
+        uint16_t max_voltage = GLOBAL_STATE->DEVICE_CONFIG.family.max_voltage_mv;
+        if (voltage > max_voltage) voltage = max_voltage;
+        ret = VCORE_set_voltage(GLOBAL_STATE, voltage / 1000.0f);
+        if (ret != ESP_OK) {
+            self_test_show_message(GLOBAL_STATE, "VCORE:FAIL");
+            ESP_LOGE(TAG, "VCORE set failed");
+            POWER_MANAGEMENT_fault(GLOBAL_STATE, "Setting the core voltage failed");
+            return ret;
+        }
+        vTaskDelay(500 / portTICK_PERIOD_MS);
     }
 
     return ESP_OK;

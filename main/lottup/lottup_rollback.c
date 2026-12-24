@@ -59,6 +59,11 @@ void lottup_rollback_check(void)
 
     esp_app_desc_t desc;
     if (esp_ota_get_partition_description(other, &desc) != ESP_OK) {
+        // After the first update the previous firmware is still in the factory partition
+        const esp_partition_t * factory = esp_partition_find_first(ESP_PARTITION_TYPE_APP, ESP_PARTITION_SUBTYPE_APP_FACTORY, NULL);
+        if (factory && factory != running) other = factory;
+    }
+    if (esp_ota_get_partition_description(other, &desc) != ESP_OK) {
         ESP_LOGE(TAG, "The other partition (%s) holds no valid firmware", other->label);
         return;
     }
