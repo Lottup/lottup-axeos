@@ -1,0 +1,30 @@
+@if (lost) {
+  <h3 class="mt-6">Lost tickets</h3>
+  <p class="text-secondary text-sm mt-1">
+    Every hash is a ticket. This is how many the miner missed because it wasn't mining. Restarts under 15 minutes aren't counted.
+  </p>
+  <div class="grid grid-cols-2 xl:grid-cols-4 gap-4 mt-3">
+    <div class="lt-stat">
+      <div class="lt-stat-label">Time spent mining</div>
+      <div class="lt-stat-value">{{ percent }}%</div>
+      @if (partial) {
+        <div class="text-secondary text-sm mt-1">{{ 'of the last ' + duration(lost.seconds!) }}</div>
+      }
+    </div>
+    <div class="lt-stat">
+      <div class="lt-stat-label">Switched off</div>
+      <div class="lt-stat-value">{{ duration(lost.offSeconds) }}</div>
+      @if (lost.offTimes > 1) {
+        <div class="text-secondary text-sm mt-1">{{ lost.offTimes + ' times, the longest ' + duration(lost.longestOffSeconds) }}</div>
+      }
+    </div>
+    <div class="lt-stat">
+      <div class="lt-stat-label">On, but not mining</div>
+      <div class="lt-stat-value">{{ duration(lost.idleSeconds) }}</div>
+    </div>
+    <div class="lt-stat">
+      <div class="lt-stat-label">Hashes missed</div>
+      <div class="lt-stat-value">{{ lostHashes ? hashes(lostHashes) : lostSeconds ? '--' : '0' }}</div>
+    </div>
+  </div>
+}

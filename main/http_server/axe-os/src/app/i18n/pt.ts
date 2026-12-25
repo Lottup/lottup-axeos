@@ -105,16 +105,77 @@ export const PT_TEXTS: Record<string, string> = {
   'Temperature': 'Temperatura',
   'Power': 'Consumo',
   'ASIC errors': 'Erros do ASIC',
+  'What happened': 'O que aconteceu',
+  'Restarts, power cuts, pool switches and stops, so you can see why there\'s a gap. Anything over in half a minute isn\'t listed.': 'Reinícios, falhas de energia, mudanças de pool e paragens, para perceberes o porquê de uma falha no gráfico. O que passa em meio minuto não aparece.',
+  'Power came on': 'A energia ligou-se',
+  'Restarted on request, after an update or by itself': 'Reiniciou a pedido, após uma atualização ou sozinho',
+  'Restarted after a crash': 'Reiniciou depois de um erro do firmware',
+  'Restarted because the firmware got stuck': 'Reiniciou porque o firmware bloqueou',
+  'Restarted because the supply voltage dropped': 'Reiniciou porque a tensão da fonte baixou',
+  'Started': 'Arrancou',
+  'Switched to the backup pool': 'Mudou para a pool de reserva',
+  'Back on the main pool': 'De volta à pool principal',
+  'No pool could be reached, mining stopped': 'Nenhuma pool respondeu, a mineração parou',
+  'A pool can be reached again': 'Já há uma pool a responder',
+  'Mining paused': 'Mineração em pausa',
+  'Mining resumed': 'Mineração retomada',
+  'Overheated, mining stopped': 'Sobreaqueceu, a mineração parou',
+  'Cooled down': 'Arrefeceu',
+  'Hardware fault, mining stopped': 'Falha de hardware, a mineração parou',
+  'Hardware fault gone': 'Falha de hardware resolvida',
+  'Wi-Fi connection lost': 'Ligação Wi-Fi perdida',
+  'Wi-Fi connected again': 'Wi-Fi ligado de novo',
+  'Hashrate too low, the watchdog restarted mining': 'Hashrate demasiado baixo, o vigilante reiniciou a mineração',
+  'No accepted shares, the watchdog restarted mining': 'Sem shares aceites, o vigilante reiniciou a mineração',
+  'Show all': 'Mostrar tudo',
+  'Nothing yet.': 'Ainda nada.',
   'Average hashrate': 'Hashrate médio',
   'Average ASIC temperature': 'Temperatura média do ASIC',
   'Average power': 'Consumo médio',
+  'Lost tickets': 'Bilhetes perdidos',
+  'Every hash is a ticket. This is how many the miner missed because it wasn\'t mining. Restarts under 15 minutes aren\'t counted.': 'Cada hash é um bilhete. Estes são os que o mineiro perdeu por não estar a minerar. Os reinícios com menos de 15 minutos não contam.',
+  'Time spent mining': 'Tempo a minerar',
+  'Switched off': 'Desligado',
+  'On, but not mining': 'Ligado, mas sem minerar',
+  'Hashes missed': 'Hashes perdidos',
   'Energy used': 'Energia gasta',
   'Electricity cost': 'Custo da eletricidade',
+  'Before and after': 'Antes e depois',
+  'Changed something, like a heatsink, a fan or a setting? Enter when, and see what it did.': 'Mudaste alguma coisa, como um dissipador, uma ventoinha ou uma definição? Indica quando e vê o efeito.',
+  'When you changed it': 'Quando mudaste',
+  'Compare': 'Comparar',
+  'Before and after, each': 'Antes e depois, cada',
+  '14 days': '14 dias',
+  'Before': 'Antes',
+  'After': 'Depois',
+  'Change': 'Diferença',
+  'ASIC temperature': 'Temperatura do ASIC',
+  'Regulator temperature': 'Temperatura do regulador',
+  'Time measured': 'Tempo medido',
+  'Could not read the history.': 'Não foi possível ler o histórico.',
+  'One side has much less data than the other, so the time of day may explain part of the difference.': 'Um dos lados tem muito menos dados do que o outro, por isso a hora do dia pode explicar parte da diferença.',
+  'Averages while mining. The room counts too: a colder week also lowers the temperatures.': 'Médias enquanto minera. A divisão também conta: uma semana mais fria também baixa as temperaturas.',
+  'Not enough data: both sides need at least an hour of mining, and the history goes back 30 days.': 'Dados insuficientes: os dois lados precisam de pelo menos uma hora a minerar, e o histórico guarda 30 dias.',
   'Set your price': 'Define o teu preço',
   'Not enough data yet. The first point appears 15 minutes after the miner starts, and the chart fills in from there.':
     'Ainda não há dados suficientes. O primeiro ponto aparece 15 minutos depois de o mineiro arrancar e o gráfico vai-se preenchendo a partir daí.',
   'No flash storage was available, so this history only lasts until the next restart.':
     'Não havia memória flash disponível, por isso este histórico só dura até ao próximo reinício.',
+
+  // ---------------- Chips ----------------
+  'Chips': 'Chips',
+  "How each chip in this miner is doing, averaged over the last minute. A chip that stays behind the others is the one holding back your overclock, or it doesn't touch the heatsink well.":
+    'Como está cada chip deste mineiro, em média no último minuto. Um chip que fica atrás dos outros é o que limita o teu overclock, ou não está bem encostado ao dissipador.',
+  'Mining is paused, so the chips are off.': 'A mineração está em pausa, por isso os chips estão desligados.',
+  'Working well': 'A funcionar bem',
+  'Expected per chip': 'Esperado por chip',
+  'Settings now': 'Definições atuais',
+  'Good': 'Bom',
+  'Many errors': 'Muitos erros',
+  'Low hashrate': 'Hashrate baixo',
+  'Not hashing': 'Parado',
+  "The small bars are the hashing domains inside each chip, in GH/s. The chips don't report their own temperature: the temperatures come from the miner's sensors.":
+    'As barras pequenas são os domínios de hashing dentro de cada chip, em GH/s. Os chips não indicam a sua própria temperatura: as temperaturas vêm dos sensores do mineiro.',
 
   // ---------------- Autotune ----------------
   'Finds the best frequency and core voltage for your chip. It steps through operating points, measures hashrate, ASIC errors, temperature and power at each one, and applies the best point for the profile you pick. A full run takes about one and a half to two and a half hours, including a fine-tuning pass around the best point and a longer final check, and the miner keeps mining the whole time.':
@@ -179,15 +240,27 @@ export const PT_TEXTS: Record<string, string> = {
   '% of the reward to your address (leaves room for a small pool fee)': '% da recompensa para o teu endereço (deixa margem para uma pequena taxa da pool)',
   'Pause mining while the check fails': 'Pausar a mineração enquanto a verificação falhar',
   'Pool advisor': 'Conselheiro de pools',
-  'Measures how long it takes the miner to reach well-known solo pools and the ones you have set up. A closer pool gets new work to the miner a little sooner. Nothing is mined or sent: each connection is closed straight away. Fees are as published by each pool.':
-    'Mede quanto tempo o mineiro demora a chegar às pools solo mais conhecidas e às que tens configuradas. Uma pool mais próxima entrega trabalho novo um pouco mais depressa. Nada é minerado nem enviado: cada ligação é fechada logo a seguir. As taxas são as publicadas por cada pool.',
+  'Measures how quickly solo pools that have already found a block, and the ones you have set up, answer this miner from where you are. The miner only says hello: nothing is mined and your address isn\'t sent.':
+    'Mede a rapidez com que as pools solo que já encontraram um bloco, e as que tens configuradas, respondem a este mineiro a partir de onde estás. O mineiro só diz olá: nada é minerado e o teu endereço não é enviado.',
+  "Don't switch for a few milliseconds: they hardly change your odds. The fee comes off your prize.":
+    'Não mudes por causa de alguns milissegundos: quase não alteram as tuas probabilidades. A taxa sai do teu prémio.',
+  'Your own server (optional)': 'O teu próprio servidor (opcional)',
+  "For a Bitcoin node at home. The node alone isn't enough: it also needs mining software on top, such as Public Pool or ckpool. Enter the address and port of that software.":
+    'Para um nó Bitcoin em casa. O nó sozinho não chega: também precisa de software de mineração por cima, como o Public Pool ou o ckpool. Indica o endereço e a porta desse software.',
+  "Fees are what each pool's own work kept back in December 2026; check the pool's site before you switch. Pools with TLS or Stratum V2 in your settings aren't measured.":
+    'As taxas são o que o trabalho de cada pool retinha em dezembro de 2026; confirma no site da pool antes de mudares. As pools com TLS ou Stratum V2 nas tuas definições não são medidas.',
+  "Your own server: use an address like 192.168.1.20:3333": 'O teu próprio servidor: usa um endereço como 192.168.1.20:3333',
+  'your own server': 'o teu próprio servidor',
+  'not tested': 'não testada',
+  'no answer': 'não respondeu',
+  'not a mining server': 'não é um servidor de mineração',
   'Test pools': 'Testar pools',
   'Testing...': 'A testar...',
-  'Connect time': 'Tempo de ligação',
+  'Answers in': 'Responde em',
   'Fee': 'Taxa',
   'in your pools': 'nas tuas pools',
   'not solo': 'não é solo',
-  'closest solo pool': 'pool solo mais próxima',
+  'fastest pool': 'pool mais rápida',
   'To switch, change your pool on the Pool page (keep your own Bitcoin address as the user).': 'Para mudar, altera a pool na página Pool (mantém o teu endereço Bitcoin como utilizador).',
   'timed out': 'sem resposta',
   'refused': 'recusada',
@@ -597,6 +670,7 @@ export const PT_TEXTS: Record<string, string> = {
 
 // Texts with values in them: {} stands for the changing part.
 export const PT_PATTERNS: [string, string][] = [
+  ['{} of {} tested', '{} de {} testadas'],
   // Lottup AxeOS 4
   ['{} is waiting to be installed.', '{} está à espera de ser instalada.'],
   ['{}, in {} blocks.', '{}, daqui a {} blocos.'],
@@ -611,6 +685,8 @@ export const PT_PATTERNS: [string, string][] = [
   ['You found {} block!', 'Encontraste {} bloco!'],
   ['You found {} blocks!', 'Encontraste {} blocos!'],
   ['1 in {}', '1 em {}'],
+  ['of the last {}', 'dos últimos {}'],
+  ['{} times, the longest {}', '{} vezes, a mais longa de {}'],
   ['{} years', '{} anos'],
   ['{} days', '{} dias'],
   ['{} hours', '{} horas'],
@@ -636,6 +712,11 @@ export const PT_PATTERNS: [string, string][] = [
   ["Odds use your 1 hour average hashrate and the current network difficulty. Over this miner's lifetime so far, at today's numbers, the chance of having found a block would be {}.",
     'As probabilidades usam o teu hashrate médio da última hora e a dificuldade atual da rede. Ao longo da vida deste mineiro, com os números de hoje, a probabilidade de já ter encontrado um bloco seria de {}.'],
   ['Next difficulty change in about {} blocks ({}), expected', 'Próxima mudança de dificuldade dentro de cerca de {} blocos ({}), prevista de'],
+
+  // Chips
+  ['Chip {}', 'Chip {}'],
+  ['{}% of expected', '{}% do esperado'],
+  ['{}% errors', '{}% de erros'],
 
   // Autotune
   ["Between full runs, the miner makes small corrections on its own: it slows down a step if it runs hot, adds a little voltage if ASIC errors creep up, and steps back up when it's cool again. It never goes past {} MHz, the point your last autotune found (or your own settings).",
@@ -675,6 +756,8 @@ export const PT_PATTERNS: [string, string][] = [
   ['Running the {} hours settings.', 'A usar as definições das horas de {}.'],
   ['Miner time now: {}.', 'Hora do mineiro agora: {}.'],
 
+  ['Now running {}', 'A usar agora {}'],
+  ['Off for about {}', 'Desligado durante cerca de {}'],
   // Updates
   ['Running {}', 'A correr {}'],
   ["You're up to date ({} is the latest release).", 'Estás atualizado ({} é a versão mais recente).'],

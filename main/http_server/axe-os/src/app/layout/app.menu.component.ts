@@ -31,6 +31,7 @@ export class AppMenuComponent implements OnInit {
           { label: 'Dashboard', icon: 'pi pi-fw pi-home', routerLink: ['/'] },
           { label: 'Lottery', icon: 'pi pi-fw pi-ticket', routerLink: ['lottery'] },
           { label: 'Scoreboard', icon: 'pi pi-fw pi-trophy', routerLink: ['scoreboard'] },
+          { label: 'Chips', icon: 'pi pi-fw pi-microchip', routerLink: ['chips'] },
           { label: 'History', icon: 'pi pi-fw pi-chart-line', routerLink: ['history'] },
           { label: 'Swarm', icon: 'pi pi-fw pi-sitemap', routerLink: ['swarm'] },
           { label: 'Logs', icon: 'pi pi-fw pi-list', routerLink: ['logs'] },

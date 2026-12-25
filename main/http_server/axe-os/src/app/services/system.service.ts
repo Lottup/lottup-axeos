@@ -206,6 +206,7 @@ export class SystemApiService {
             total: 441.2579,
             domains: [114.9901, 98.6658, 103.8136, 122.7133],
             errorCount: 4,
+            errorHashrate: 0.9,
           }],
           hashrate: 441.2579,
         },

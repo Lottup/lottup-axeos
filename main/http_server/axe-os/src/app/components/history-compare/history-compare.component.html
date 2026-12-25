@@ -1,0 +1,68 @@
+<div class="card">
+  <h2>Before and after</h2>
+  <p class="text-secondary mt-2">
+    Changed something, like a heatsink, a fan or a setting? Enter when, and see what it did.
+  </p>
+
+  <div class="flex flex-wrap items-end gap-3 mt-4">
+    <div>
+      <label class="block text-sm text-secondary mb-1" for="compareMoment">When you changed it</label>
+      <input id="compareMoment" type="datetime-local" class="input-text" [(ngModel)]="moment" />
+    </div>
+    <button class="btn" [disabled]="!moment" (click)="compare()">Compare</button>
+  </div>
+  <div class="flex flex-wrap items-center gap-2 mt-3">
+    <span class="text-sm text-secondary">Before and after, each</span>
+    @for (l of lengths; track l.days) {
+      <button class="btn text-sm" [class.btn-secondary]="days !== l.days" (click)="setDays(l.days)">{{ l.label }}</button>
+    }
+  </div>
+
+  @if (failed) {
+    <p class="mt-4 text-red-500">Could not read the history.</p>
+  } @else if (rows.length) {
+    <div class="overflow-x-auto mt-4">
+      <table class="w-full text-sm">
+        <thead>
+          <tr class="text-left">
+            <th class="py-2 pr-3"></th>
+            <th class="py-2 pr-3">Before</th>
+            <th class="py-2 pr-3">After</th>
+            <th class="py-2">Change</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (r of rows; track r.label) {
+            <tr class="border-t border-surface">
+              <td class="py-2 pr-3">{{ r.label }}</td>
+              <td class="py-2 pr-3 whitespace-nowrap">{{ r.before | number: r.digits }} {{ r.unit }}</td>
+              <td class="py-2 pr-3 whitespace-nowrap">{{ r.after | number: r.digits }} {{ r.unit }}</td>
+              <td class="py-2 whitespace-nowrap"
+                [class.text-green-500]="r.verdict === 'better'" [class.text-red-500]="r.verdict === 'worse'">
+                {{ r.change > 0 ? '+' : '' }}{{ r.change | number: '1.1-1' }} {{ r.changeUnit }}
+              </td>
+            </tr>
+          }
+          <tr class="border-t border-surface text-secondary">
+            <td class="py-2 pr-3">Time measured</td>
+            <td class="py-2 pr-3">{{ hoursOf(before) }} h</td>
+            <td class="py-2 pr-3">{{ hoursOf(after) }} h</td>
+            <td></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    @if (uneven) {
+      <p class="text-secondary text-sm mt-3">
+        One side has much less data than the other, so the time of day may explain part of the difference.
+      </p>
+    }
+    <p class="text-secondary text-sm mt-3">
+      Averages while mining. The room counts too: a colder week also lowers the temperatures.
+    </p>
+  } @else if (before) {
+    <p class="mt-4 text-secondary">
+      Not enough data: both sides need at least an hour of mining, and the history goes back 30 days.
+    </p>
+  }
+</div>
