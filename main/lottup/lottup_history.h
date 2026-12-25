@@ -14,6 +14,13 @@ typedef struct GlobalState GlobalState;
 
 void lottup_history_start(GlobalState * global_state);
 
+// Until when the miner was on before this boot, to within 15 minutes. 0 if unknown.
+time_t lottup_history_on_until(void);
+
+// Where another module can keep a file next to the history. Returns false until
+// the storage has been set up; `path` stays empty if there is none.
+bool lottup_history_file(const char * name, char * out, size_t len);
+
 typedef struct {
     int records;          // 15 minute records in the period
     int mining_records;   // of which the miner was hashing
