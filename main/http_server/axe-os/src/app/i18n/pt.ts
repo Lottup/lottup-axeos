@@ -644,6 +644,52 @@ export const PT_TEXTS: Record<string, string> = {
   "All-time totals for this miner, except the closest call and achievements, which are this year's.":
     'Totais de sempre deste mineiro, exceto o mais perto e as conquistas, que são deste ano.',
   'Every hash is a lottery ticket.': 'Cada hash é um bilhete de lotaria.',
+
+  // ---------------- Tooltips ----------------
+  "Approximate number of your total accumulated hashes (personal mining effort).":
+    "Número aproximado de todos os hashes que já fizeste (o teu esforço de mineração).",
+  "Best Diff":
+    "Melhor dificuldade",
+  "Best Session Diff":
+    "Melhor dificuldade da sessão",
+  "Choose a certificate file":
+    "Escolhe um ficheiro de certificado",
+  "Enable decoding of the coinbase transaction to show payout addresses. Disable when mining on non-Bitcoin chains.":
+    "Liga a descodificação da transação coinbase para mostrar os endereços de pagamento. Desliga ao minerar noutras moedas que não a Bitcoin.",
+  "Extended Channels are recommended for external pools — the pool sends the coinbase template so the miner can verify it. Standard Channels should only be used with a locally deployed SV2 node or JD client.":
+    "Os Extended Channels são recomendados para pools externas: a pool envia o modelo da coinbase, para que o mineiro o possa verificar. Os Standard Channels só devem ser usados com um nó SV2 ou um cliente JD instalado localmente.",
+  "Grid View":
+    "Vista em grelha",
+  "Hash error percentage as reported by the ASIC. A small amount of errors every few seconds is normal. Frequency changes, agressive overclocking, undervoltage or a bad power supply can significantly increase the error rate.":
+    "Percentagem de erros de hash indicada pelo ASIC. Alguns erros de poucos em poucos segundos são normais. Mudanças de frequência, overclock agressivo, tensão baixa demais ou uma fonte de alimentação fraca podem aumentar muito a taxa de erros.",
+  "Indicates to the server that the client supports the mining.set_extranonce method. Required by some pools, check the pool documentation.":
+    "Indica ao servidor que o cliente suporta o método mining.set_extranonce. Algumas pools exigem-no; consulta a documentação da pool.",
+  "List View":
+    "Vista em lista",
+  "Name of the device on your local network":
+    "Nome do dispositivo na tua rede local",
+  "Percentage of the bitcoin block reward that will be paid out to the pool if you find a block.":
+    "Percentagem da recompensa do bloco que vai para a pool se encontrares um bloco.",
+  "Percentage of the bitcoin block reward that will be paid out to your address if you find a block.":
+    "Percentagem da recompensa do bloco que vai para o teu endereço se encontrares um bloco.",
+  "Pool Diff":
+    "Dificuldade da pool",
+  "Refuse to connect unless the server certificate is verified against the Authority Pubkey above. Protects against the man-in-the-middle redirect described for the Authority Pubkey. When enabled without a key set, the miner will not connect.":
+    "Recusa a ligação se o certificado do servidor não for verificado com a Authority Pubkey acima. Protege contra o desvio man-in-the-middle descrito na Authority Pubkey. Se ligares isto sem uma chave definida, o mineiro não se liga.",
+  "Select Stratum protocol version. Note: Not all pools support Stratum V2.":
+    "Escolhe a versão do protocolo Stratum. Nota: nem todas as pools suportam o Stratum V2.",
+  "Shares Accepted":
+    "Shares aceites",
+  "Shares Rejected":
+    "Shares rejeitadas",
+  "The pool operator provides this key to prove you are connecting to the real pool and not an impersonator. Without it, the connection is still encrypted but a man-in-the-middle attack could redirect your hashrate.":
+    "O operador da pool fornece esta chave para provar que te estás a ligar à pool verdadeira e não a um impostor. Sem ela, a ligação continua encriptada, mas um ataque man-in-the-middle pode desviar o teu hashrate.",
+  "Time it takes for the pool to respond to a share":
+    "Tempo que a pool demora a responder a uma share",
+  "Total value of transaction outputs in BTC. For non-bitcoin chains, disable 'Decode Coinbase Tx' in Advanced Pool Options.":
+    "Valor total das saídas da transação, em BTC. Noutras moedas que não a Bitcoin, desliga 'Decode Coinbase Tx' nas opções avançadas da pool.",
+  "Used to indicate a preference for share difficulty to the pool. Servers are not required to honour this request, even if they support the stratum method. (0 to disable)":
+    "Indica à pool a dificuldade de share que preferes. Os servidores não são obrigados a respeitar o pedido, mesmo que suportem este método do stratum. (0 para desligar)",
 };
 
 // Texts with values in them: {} stands for the changing part.

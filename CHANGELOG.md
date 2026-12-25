@@ -14,6 +14,7 @@ Downloads are on the [releases page](https://github.com/Lottup/lottup-axeos/rele
 * **Pool advisor: proven solo pools, and your own server.** Tests the solo pools that have already found a block from where your miner is, ranks them by how fast they answer, and shows their fee. Add your own mining server to compare it too. Thanks to @meligo.
 
 ### Fixes
+* **Every tooltip in Portuguese.** The 22 tips behind the ? icons and table headers that were still in English (Dashboard, Pool, Network, Swarm) now follow the interface language.
 * **Scrollbars that fit the design.** The side menu and tables that scroll sideways get a thin scrollbar in the theme's colours instead of the system's light bar, and the page scrollbar follows the dark or light scheme.
 * **Swarm: this miner is always in the list.** The miner you're connected to is added as soon as the page opens, so the totals include it even when the network scan misses it. Thanks to @meligo.
 * The web interface unit tests pass again. Thanks to @meligo.
