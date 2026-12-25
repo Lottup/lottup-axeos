@@ -20,6 +20,9 @@ void lottup_netwatch_init(GlobalState * global_state);
 // Called every few seconds by the Lottup monitor task.
 void lottup_netwatch_tick(int64_t now_us);
 
+// Last known block height, 0 = not known.
+uint32_t lottup_netwatch_height(void);
+
 // Caller owns the returned object.
 cJSON * lottup_netwatch_json(void);
 

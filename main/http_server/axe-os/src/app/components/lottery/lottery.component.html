@@ -14,6 +14,17 @@
   </p>
 
   @if (info) {
+    @if (hasSwarm) {
+      <div class="flex flex-wrap gap-2 mt-4">
+        <button class="btn text-sm" [class.btn-secondary]="scope !== 'swarm'" (click)="setScope('swarm')">All my miners</button>
+        <button class="btn text-sm" [class.btn-secondary]="scope !== 'this'" (click)="setScope('this')">Only this miner</button>
+      </div>
+    } @else {
+      <p class="text-secondary text-sm mt-2">
+        More miners on this network? <a class="text-primary" routerLink="/swarm">Open Swarm once</a> to find them, and they'll count here too.
+      </p>
+    }
+
     @if (wrappedYear) {
       <div class="lt-wrapped mt-4">
         <div class="flex flex-wrap items-center gap-3">
@@ -25,26 +36,30 @@
         </div>
         <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-3">
           <div class="lt-stat"><div class="lt-stat-label">Hashes done</div><div class="lt-stat-value">{{ lifetimeTickets }}</div></div>
-          <div class="lt-stat"><div class="lt-stat-label">Time mining</div><div class="lt-stat-value">{{ duration(info.totalUptimeSeconds ?? info.uptimeSeconds) }}</div></div>
-          <div class="lt-stat"><div class="lt-stat-label">Best share ever</div><div class="lt-stat-value">{{ info.bestDiff | diffSuffix }}</div></div>
+          <div class="lt-stat"><div class="lt-stat-label">Time mining</div><div class="lt-stat-value">{{ duration(timeMining) }}</div></div>
+          <div class="lt-stat"><div class="lt-stat-label">Best share ever</div><div class="lt-stat-value">{{ bestDiff | diffSuffix }}</div></div>
           <div class="lt-stat"><div class="lt-stat-label">Achievements this year</div><div class="lt-stat-value">{{ wrappedAchievements.length }}</div></div>
         </div>
         <p class="text-secondary text-sm mt-3 mb-0">
-          Your year as a solo miner in one picture, ready to share. Hashes, time and best share are this miner's all-time totals.
+          @if (selected.length > 1) {
+            Your year as a solo miner in one picture, ready to share. Hashes, best share and achievements cover all your miners, and time is the longest any of them has been mining.
+          } @else {
+            Your year as a solo miner in one picture, ready to share. Hashes, time and best share are this miner's all-time totals.
+          }
         </p>
       </div>
     }
 
-    @if (info.blockFound > 0) {
+    @if (blocksFound > 0) {
       <div class="mt-4 p-4 rounded-lg border-2 border-green-500">
-        <h3 class="text-green-500">You found {{ info.blockFound }} block{{ info.blockFound > 1 ? 's' : '' }}!</h3>
+        <h3 class="text-green-500">You found {{ blocksFound }} block{{ blocksFound > 1 ? 's' : '' }}!</h3>
       </div>
     }
 
     <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
       <div class="lt-stat">
         <div class="lt-stat-label">Your hashrate</div>
-        <div class="lt-stat-value">{{ hashrate(info.hashRate * 1e9) }}</div>
+        <div class="lt-stat-value">{{ hashrate(hashesPerSecond) }}</div>
       </div>
       <div class="lt-stat">
         <div class="lt-stat-label">Bitcoin network</div>
@@ -55,6 +70,40 @@
         <div class="lt-stat-value">1 in {{ bigNumber(1 / shareOfNetwork) }}</div>
       </div>
     </div>
+
+    @if (hasSwarm) {
+      <h3 class="mt-6">Each miner</h3>
+      <div class="mt-2 overflow-x-auto">
+        <table class="lottup-table">
+          <thead>
+            <tr>
+              <th class="text-secondary font-medium text-left">Miner</th>
+              <th class="text-secondary font-medium text-left">Hashrate</th>
+              <th class="text-secondary font-medium text-left">Best share ever</th>
+              <th class="text-secondary font-medium text-left">This session</th>
+              <th class="text-secondary font-medium text-left">Chance in a year</th>
+              <th class="text-secondary font-medium text-left">Blocks found</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (m of miners; track $index) {
+              <tr>
+                <td>
+                  @if (m.link) { <a class="text-primary" [href]="m.link">{{ m.name }}</a> } @else { <span class="font-medium">{{ m.name }}</span> }
+                </td>
+                <td>
+                  @if (m.online) { {{ hashrate(m.hashrate * 1e9) }} } @else { <span class="text-red-500">Offline</span> }
+                </td>
+                <td>{{ m.bestDiff | diffSuffix }}</td>
+                <td>{{ m.bestSessionDiff | diffSuffix }}</td>
+                <td class="text-secondary">{{ oneInYearFor(m) }}</td>
+                <td [class.text-green-500]="m.blockFound > 0">{{ m.blockFound }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
 
     <h3 class="mt-6">Chance of finding a block</h3>
     <div class="mt-2 overflow-x-auto">
@@ -94,11 +143,11 @@
         <div class="lt-stat"><div class="lt-stat-label">Per day</div><div class="lt-stat-value">{{ cost(86400) }}</div></div>
         <div class="lt-stat"><div class="lt-stat-label">Per month</div><div class="lt-stat-value">{{ cost(30.44 * 86400) }}</div></div>
         <div class="lt-stat"><div class="lt-stat-label">Per year</div><div class="lt-stat-value">{{ cost(365.25 * 86400) }}</div></div>
-        <div class="lt-stat"><div class="lt-stat-label">Power now</div><div class="lt-stat-value">{{ info.power | number: '1.1-1' }} W</div></div>
+        <div class="lt-stat"><div class="lt-stat-label">Power now</div><div class="lt-stat-value">{{ power | lottupNumber: '1.1-1' }} W</div></div>
       </div>
       <p class="text-secondary mt-2">
         At this rate, finding a block would take on average
-        <span class="text-main font-medium">{{ cost(expectedSeconds) }}</span> of electricity.
+        <span class="text-main font-medium">{{ cost(expectedSeconds) }}</span>&ngsp;<span>({{ cost(365.25 * 86400) }} per year × {{ expectedSeconds / (365.25 * 86400) | lottupNumber: '1.0-0' }} years)</span> of electricity.
         That's the price of the lottery: most solo miners never get there, and the ones who do get the whole reward.
       </p>
     } @else {
@@ -133,7 +182,7 @@
           Next difficulty change in about {{ adjustment.remainingBlocks }} blocks
           ({{ adjustment.estimatedRetargetDate | lottupDate: 'EEE d MMM' }}), expected
           <span class="font-medium" [class.text-green-500]="adjustment.difficultyChange < 0" [class.text-red-500]="adjustment.difficultyChange > 0">
-            {{ adjustment.difficultyChange > 0 ? '+' : '' }}{{ adjustment.difficultyChange | number: '1.1-1' }}%</span>.
+            {{ adjustment.difficultyChange > 0 ? '+' : '' }}{{ adjustment.difficultyChange | lottupNumber: '1.1-1' }}%</span>.
           @if (oneInAfterAdjustment) {
             Your odds for a year would then be 1 in {{ oneInAfterAdjustment }}.
           }
@@ -152,7 +201,7 @@
           <div class="lt-stat">
             <div class="lt-stat-label">Next difficulty change</div>
             <div class="lt-stat-value" [class.text-green-500]="d.expectedChange < 0" [class.text-red-500]="d.expectedChange > 0">
-              {{ d.expectedChange > 0 ? '+' : '' }}{{ d.expectedChange | number: '1.1-1' }}%
+              {{ d.expectedChange > 0 ? '+' : '' }}{{ d.expectedChange | lottupNumber: '1.1-1' }}%
             </div>
             <div class="text-secondary text-sm">
               {{ d.retargetTime * 1000 | lottupDate: 'EEE d MMM' }}, in {{ d.remainingBlocks }} blocks.
@@ -167,7 +216,7 @@
             <div class="lt-stat-label">Next halving</div>
             <div class="lt-stat-value">{{ h.estimatedTime * 1000 | lottupDate: 'MMM yyyy' }}</div>
             <div class="text-secondary text-sm">
-              Block {{ h.height | number }}, in {{ h.blocksLeft | number }} blocks (about {{ h.blocksLeft / 144 | number: '1.0-0' }} days).
+              Block {{ h.height | lottupNumber }}, in {{ h.blocksLeft | lottupNumber }} blocks (about {{ h.blocksLeft / 144 | lottupNumber: '1.0-0' }} days).
               Then a block pays {{ h.subsidyAfter }} BTC plus fees.
             </div>
           </div>
@@ -175,9 +224,9 @@
         <div class="lt-stat">
           <div class="lt-stat-label">Last solo win</div>
           @if (net?.lastSoloWin; as w) {
-            <div class="lt-stat-value text-primary">{{ w.reward / 1e8 | number: '1.2-2' }} BTC</div>
+            <div class="lt-stat-value text-primary">{{ w.reward / 1e8 | lottupNumber: '1.2-2' }} BTC</div>
             <div class="text-secondary text-sm">
-              Block <a class="text-primary" [href]="'https://mempool.space/block/' + w.height" target="_blank" rel="noopener">{{ w.height | number }}</a>,
+              Block <a class="text-primary" [href]="'https://mempool.space/block/' + w.height" target="_blank" rel="noopener">{{ w.height | lottupNumber }}</a>,
               {{ w.pool }}, {{ w.time * 1000 | lottupDate: 'd MMM yyyy' }}.
             </div>
           } @else {
@@ -205,30 +254,33 @@
         }
         <p class="mt-2">
           The block reward right now is
-          <span class="text-primary font-medium">{{ rewardBtc | number: '1.2-4' }} BTC</span>,
+          <span class="text-primary font-medium">{{ rewardBtc | lottupNumber: '1.2-4' }} BTC</span>,
           all of it yours with a solo pool.
         </p>
       </div>
       <div>
         <h3>How close you've been</h3>
         <p class="mt-2">
-          Your best share ever is {{ info.bestDiff | diffSuffix }}. A block needs
+          Your best share ever is {{ bestDiff | diffSuffix }}. A block needs
           {{ info.networkDifficulty | diffSuffix }}, so you're
           <span class="font-medium">{{ timesAway }} times</span> away.
-          This session's best: {{ info.bestSessionDiff | diffSuffix }}.
+          This session's best: {{ bestSessionDiff | diffSuffix }}.
         </p>
+        @if (selected.length > 1) {
+          <p class="text-secondary text-sm mt-1">Found by {{ bestMiner }}.</p>
+        }
       </div>
     </div>
 
     <h3 class="mt-6">Lifetime</h3>
     <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-2">
       <div class="lt-stat"><div class="lt-stat-label">Hashes done</div><div class="lt-stat-value">{{ lifetimeTickets }}</div></div>
-      <div class="lt-stat"><div class="lt-stat-label">Time mining</div><div class="lt-stat-value">{{ duration(info.totalUptimeSeconds ?? info.uptimeSeconds) }}</div></div>
+      <div class="lt-stat"><div class="lt-stat-label">Time mining</div><div class="lt-stat-value">{{ duration(timeMining) }}</div></div>
       <div class="lt-stat"><div class="lt-stat-label">Chance so far</div><div class="lt-stat-value">{{ percent(lifetimeChance) }}</div></div>
-      <div class="lt-stat"><div class="lt-stat-label">Blocks found</div><div class="lt-stat-value">{{ info.blockFound }}</div></div>
+      <div class="lt-stat"><div class="lt-stat-label">Blocks found</div><div class="lt-stat-value">{{ blocksFound }}</div></div>
     </div>
     <p class="text-secondary text-sm mt-2">
-      "Chance so far" is the probability that all the hashes this miner has ever done would have found at least one
+      "Chance so far" is the probability that all the hashes done so far would have found at least one
       block, at today's difficulty.
     </p>
 
@@ -239,6 +291,7 @@
         A share of <span class="font-medium">{{ closestCall.difficulty | diffSuffix }}</span>
         on {{ closestCall.time * 1000 | lottupDate: 'yyyy-MM-dd HH:mm' }}:
         1/{{ bigNumber(info.networkDifficulty / closestCall.difficulty) }} of a block.
+        @if (hasSwarm) { <span class="text-secondary text-sm">Only this miner</span> }
       </p>
     }
 
@@ -249,19 +302,20 @@
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 mt-3">
         @for (a of achievements; track a.id) {
-          <div class="lt-badge" [class.lt-badge-on]="a.unlocked">
-            <span class="lt-badge-icon"><i class="pi {{ icon(a) }}"></i></span>
-            <div class="min-w-0 flex-1">
-              <div class="font-semibold">{{ a.title }}</div>
-              <div class="text-secondary text-sm">{{ a.description }}</div>
-              @if (a.unlocked) {
-                <div class="text-sm mt-1 text-primary">Unlocked {{ a.unlocked * 1000 | lottupDate: 'd MMM yyyy' }}</div>
-              } @else if (a.kind !== 'flag') {
-                <div class="lt-badge-bar"><div [style.width.%]="progress(a) * 100"></div></div>
-                <div class="text-secondary text-xs mt-1">{{ progressText(a) }}</div>
-              }
-            </div>
-          </div>
+          <ng-container *ngTemplateOutlet="badge; context: { $implicit: a }"></ng-container>
+        }
+      </div>
+    }
+
+    @if (hasSwarm && scope === 'swarm') {
+      <div class="flex flex-wrap items-baseline gap-x-3 mt-6">
+        <h3 class="m-0">Team achievements</h3>
+        <span class="text-secondary text-sm">All your miners, kept in this browser</span>
+        <span class="text-secondary text-sm">{{ teamUnlockedCount }} of {{ teamAchievements.length }}</span>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 mt-3">
+        @for (a of teamAchievements; track a.id) {
+          <ng-container *ngTemplateOutlet="badge; context: { $implicit: a }"></ng-container>
         }
       </div>
     }
@@ -273,6 +327,7 @@
           <thead>
             <tr>
               <th class="text-secondary font-medium text-left">Difficulty</th>
+              @if (selected.length > 1) { <th class="text-secondary font-medium text-left">Miner</th> }
               <th class="text-secondary font-medium text-left">Of a block</th>
               <th class="text-secondary font-medium text-left">When</th>
             </tr>
@@ -281,6 +336,7 @@
             @for (s of top; track $index) {
               <tr>
                 <td>{{ s.difficulty | diffSuffix }}</td>
+                @if (selected.length > 1) { <td>{{ s.miner }}</td> }
                 <td>{{ percent(s.difficulty / info.networkDifficulty) }}</td>
                 <td class="text-secondary">{{ s.ntime * 1000 | lottupDate: 'yyyy-MM-dd HH:mm' }}</td>
               </tr>
@@ -291,10 +347,26 @@
     }
 
     <p class="text-secondary text-sm mt-6">
-      Odds use your 1 hour average hashrate and the current network difficulty. Over this miner's lifetime so far,
+      Odds use your 1 hour average hashrate and the current network difficulty. Over the lifetime so far,
       at today's numbers, the chance of having found a block would be {{ percent(lifetimeChance) }}.
     </p>
   } @else {
     <p class="mt-4 text-secondary">Loading...</p>
   }
 </div>
+
+<ng-template #badge let-a>
+  <div class="lt-badge" [class.lt-badge-on]="a.unlocked">
+    <span class="lt-badge-icon"><i class="pi {{ icon(a) }}"></i></span>
+    <div class="min-w-0 flex-1">
+      <div class="font-semibold">{{ a.title }}</div>
+      <div class="text-secondary text-sm">{{ a.description }}</div>
+      @if (a.unlocked) {
+        <div class="text-sm mt-1 text-primary">Unlocked {{ a.unlocked * 1000 | lottupDate: 'd MMM yyyy' }}@if (selected.length > 1 && a.miner) {&ngsp;<span class="text-secondary">· {{ a.miner }}</span> }</div>
+      } @else if (a.kind !== 'flag') {
+        <div class="lt-badge-bar"><div [style.width.%]="progress(a) * 100"></div></div>
+        <div class="text-secondary text-xs mt-1">{{ progressText(a) }}@if (selected.length > 1 && a.miner) {&ngsp;<span>· {{ a.miner }}</span> }</div>
+      }
+    </div>
+  </div>
+</ng-template>

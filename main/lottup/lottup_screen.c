@@ -66,6 +66,11 @@ void lottup_screen_init(void)
     end = lottup_config_get_u16(KEY_END, DEFAULT_END);
 }
 
+bool lottup_screen_night_enabled(void)
+{
+    return on;
+}
+
 bool lottup_screen_night(void)
 {
     if (!on || start == end) return false;

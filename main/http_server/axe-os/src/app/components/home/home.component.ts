@@ -1,3 +1,4 @@
+import { lottupLocale } from 'src/app/pipes/lottup-number.pipe';
 import { Component, OnInit, ViewChild, Input, OnDestroy, ElementRef, HostListener, effect, NgZone, ChangeDetectionStrategy, ChangeDetectorRef } from '@angular/core';
 import { map, Observable, shareReplay, Subscription, switchMap, tap, first, Subject, takeUntil, BehaviorSubject, filter, combineLatest, catchError, of, startWith } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -1506,7 +1507,7 @@ export class HomeComponent implements OnInit, OnDestroy {
         return ByteSuffixPipe.transform(value, args);
       default:
         const settings = HomeComponent.getSettingsForLabel(datasetLabel);
-        return value.toLocaleString(undefined, { useGrouping: false, maximumFractionDigits: args?.tickmark ? undefined : settings.precision }) + settings.suffix;
+        return value.toLocaleString(lottupLocale(), { useGrouping: false, maximumFractionDigits: args?.tickmark ? undefined : settings.precision }) + settings.suffix;
     }
   }
 

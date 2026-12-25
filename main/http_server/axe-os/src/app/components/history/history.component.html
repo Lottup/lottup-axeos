@@ -23,19 +23,19 @@
     <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-4 mt-4">
       <div class="lt-stat">
         <div class="lt-stat-label">Average hashrate</div>
-        <div class="lt-stat-value">{{ average(history.hashrate) | number: '1.0-0' }} GH/s</div>
+        <div class="lt-stat-value">{{ average(history.hashrate) | lottupNumber: '1.0-0' }} GH/s</div>
       </div>
       <div class="lt-stat">
         <div class="lt-stat-label">Average ASIC temperature</div>
-        <div class="lt-stat-value">{{ average(history.temp) | number: '1.1-1' }} °C</div>
+        <div class="lt-stat-value">{{ average(history.temp) | lottupNumber: '1.1-1' }} °C</div>
       </div>
       <div class="lt-stat">
         <div class="lt-stat-label">Average power</div>
-        <div class="lt-stat-value">{{ average(history.power) | number: '1.1-1' }} W</div>
+        <div class="lt-stat-value">{{ average(history.power) | lottupNumber: '1.1-1' }} W</div>
       </div>
       <div class="lt-stat">
         <div class="lt-stat-label">Energy used</div>
-        <div class="lt-stat-value">{{ energyKwh | number: '1.2-2' }} kWh</div>
+        <div class="lt-stat-value">{{ energyKwh | lottupNumber: '1.2-2' }} kWh</div>
       </div>
       <div class="lt-stat">
         <div class="lt-stat-label">Electricity cost</div>

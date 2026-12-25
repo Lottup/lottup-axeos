@@ -56,7 +56,7 @@
                   <tbody>
                     <tr>
                       <td class="p-0 text-center leading-none">
-                        {{info.errorPercentage | number: '1.2-2'}}%
+                        {{info.errorPercentage | lottupNumber: '1.2-2'}}%
                       </td>
                       @if (info.expectedHashrate) {
                         <td class="p-0 pl-3 text-center leading-none whitespace-nowrap">
@@ -106,7 +106,7 @@
             @if (!info.power_fault) {
               <div class="flex items-center justify-between gap-2 mb-4">
                 <span class="font-medium text-2xl whitespace-nowrap">
-                  {{efficiency | number: '1.2-2'}} J/Th
+                  {{efficiency | lottupNumber: '1.2-2'}} J/Th
                 </span>
                 <table class="text-sm">
                   <thead>
@@ -119,7 +119,7 @@
                   <tbody>
                     <tr>
                       <td class="p-0 text-center leading-none whitespace-nowrap">
-                        {{expectedEfficiency | number: '1.2-2'}} J/Th
+                        {{expectedEfficiency | lottupNumber: '1.2-2'}} J/Th
                       </td>
                     </tr>
                   </tbody>
@@ -128,7 +128,7 @@
 
               <div>
                 <span class="text-primary font-medium whitespace-nowrap">
-                  {{efficiencyAverage | number: '1.2-2'}} J/Th
+                  {{efficiencyAverage | lottupNumber: '1.2-2'}} J/Th
                 </span>
                 <span class="text-secondary">
                   Average
@@ -153,7 +153,7 @@
                 <i class="pi pi-times transition-opacity duration-500 ml-1 text-sm align-middle text-red-500" [ngClass]="{'opacity-100': flashShareRejected, 'opacity-0': !flashShareRejected}" appTooltip="Share Rejected" tooltipPosition="top"></i>
               </span>
               <div class="font-medium text-2xl">
-                {{info.sharesAccepted | number: '1.0-0'}}
+                {{info.sharesAccepted | lottupNumber: '1.0-0'}}
                 @if ((info.sharesPending ?? 0) > 0) {
                   <span class="text-base font-medium text-yellow-500 ml-2" pTooltip="Shares submitted to the pool but not yet acknowledged. The pool may batch acks, so this clears once it catches up." tooltipPosition="top">{{ info.sharesPending }} pending</span>
                 }
@@ -169,13 +169,13 @@
             @for (sharesRejectedReason of sortedRejectionReasons; track trackByReason($index, sharesRejectedReason)) {
               <div>
                 <span class="text-red-500 font-medium">
-                  {{ sharesRejectedReason.count | number: '1.0-0' }}
+                  {{ sharesRejectedReason.count | lottupNumber: '1.0-0' }}
                 </span>
                 <span class="text-secondary">
                   {{ sharesRejectedReason.message }}
                 </span>
                 <tooltip-text-icon
-                  [text]="'(' + (sharesRejectedReason.percentage | number:'1.2-2') + ' %)'"
+                  [text]="'(' + (sharesRejectedReason.percentage | lottupNumber:'1.2-2') + ' %)'"
                   [tooltip]="getRejectionExplanation(sharesRejectedReason.message)"
                   [split]=false />
               </div>
@@ -193,7 +193,7 @@
             <div>
               <span class="block text-lg font-medium mb-4">Best Difficulty</span>
               <div class="font-medium text-2xl">
-                <span class="cursor-pointer" appTooltip="{{info.bestDiff | number:'1.0-0'}}" tooltipPosition="bottom">
+                <span class="cursor-pointer" appTooltip="{{info.bestDiff | lottupNumber:'1.0-0'}}" tooltipPosition="bottom">
                   {{info.bestDiff | diffSuffix}}
                 </span>
                 <span class="text-secondary text-lg">all-time best</span>
@@ -202,7 +202,7 @@
             </div>
           </div>
           <div>
-            <span class="font-medium cursor-pointer" appTooltip="{{info.bestSessionDiff | number:'1.0-0'}}" tooltipPosition="bottom">
+            <span class="font-medium cursor-pointer" appTooltip="{{info.bestSessionDiff | lottupNumber:'1.0-0'}}" tooltipPosition="bottom">
               {{info.bestSessionDiff | diffSuffix}}
             </span>
             <span class="text-secondary text-lg">session best</span>
@@ -268,7 +268,7 @@
 
           <div class="mb-4">
             <h6 class="flex justify-between mb-1">
-              ASIC Frequency<span>{{info.actualFrequency | number: '1.0-4'}} MHz</span>
+              ASIC Frequency<span>{{info.actualFrequency | lottupNumber: '1.0-4'}} MHz</span>
             </h6>
             <app-progressbar [value]="(info.actualFrequency / maxFrequency) * 100"></app-progressbar>
           </div>
@@ -440,7 +440,7 @@
                 />
               </div>
               @if (info.responseTime > 0) {
-                {{ info.responseTime | number:'1.1-1' }} ms
+                {{ info.responseTime | lottupNumber:'1.1-1' }} ms
                 @if ((info.responseShareBatch ?? 0) > 1) {
                   <span class="text-neutral-500" appTooltip="The pool acknowledged {{ info.responseShareBatch }} shares in one batch; the time reflects the most recent share, so it may include the pool's batching window" tooltipPosition="top">&nbsp;(batched ×{{ info.responseShareBatch }})</span>
                 }
@@ -456,7 +456,7 @@
                     <tooltip-text-icon text="Fee" tooltip="Percentage of the bitcoin block reward that will be paid out to the pool if you find a block." />
                   </div>
                   <div [style.color]="percentage < 100 ? 'inherit' : 'green'">
-                    {{ 100 - percentage | number:'1.0-1' }}%
+                    {{ 100 - percentage | lottupNumber:'1.0-1' }}%
                   </div>
                 } @else {
                   <div class="w-24 shrink-0 text-secondary">
@@ -464,7 +464,7 @@
                   </div>
                   @if (percentage !== -1) {
                     <div [style.color]="'red'">
-                      {{ percentage | number:'1.0-1' }}%
+                      {{ percentage | lottupNumber:'1.0-1' }}%
                     </div>
                   } @else {
                     --
@@ -523,7 +523,7 @@
               <span>Difficulty</span>
             </div>
             @if (info.networkDifficulty) {
-              <div class="cursor-pointer" appTooltip="{{info.networkDifficulty | number:'1.0-0'}}" tooltipPosition="bottom">
+              <div class="cursor-pointer" appTooltip="{{info.networkDifficulty | lottupNumber:'1.0-0'}}" tooltipPosition="bottom">
                 {{ info.networkDifficulty | diffSuffix }}
               </div>
             }
@@ -665,8 +665,8 @@
                 />
               </div>
               <div>
-                <span class="cursor-pointer font-medium" appTooltip="{{info.totalHashes | number}} total hashes" tooltipPosition="bottom">
-                  2<sup class="leading-none align-baseline relative -top-[0.4em]">{{info.totalLog2Work | number:'1.6-6'}}</sup>
+                <span class="cursor-pointer font-medium" appTooltip="{{info.totalHashes | lottupNumber}} total hashes" tooltipPosition="bottom">
+                  2<sup class="leading-none align-baseline relative -top-[0.4em]">{{info.totalLog2Work | lottupNumber:'1.6-6'}}</sup>
                 </span>
               </div>
             </div>

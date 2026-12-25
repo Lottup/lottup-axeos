@@ -50,6 +50,7 @@ import { AppLayoutModule } from './layout/app.layout.module';
 import { ANSIPipe } from './pipes/ansi.pipe';
 import { DateAgoPipe } from './pipes/date-ago.pipe';
 import { LottupDatePipe } from './pipes/lottup-date.pipe';
+import { LottupNumberPipe } from './pipes/lottup-number.pipe';
 import { HashSuffixPipe } from './pipes/hash-suffix.pipe';
 import { DiffSuffixPipe } from './pipes/diff-suffix.pipe';
 import { AddressPipe } from './pipes/address.pipe';
@@ -115,6 +116,7 @@ const components = [
     ANSIPipe,
     DateAgoPipe,
     LottupDatePipe,
+    LottupNumberPipe,
     HashSuffixPipe,
     DiffSuffixPipe,
     AddressPipe,
