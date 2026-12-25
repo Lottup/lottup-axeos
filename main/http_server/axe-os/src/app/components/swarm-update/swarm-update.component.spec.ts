@@ -174,6 +174,13 @@ describe('SwarmUpdateComponent', () => {
     expect(c.rows[0].version).toBe(FILE);
   }));
 
+  it('forgets an earlier result when a file is chosen', fakeAsync(() => {
+    run();
+    expect(c.rows.length).toBe(3);
+    c.chooseFile({ files: [], value: '' } as any);
+    expect(c.rows).toEqual([]);
+  }));
+
   it('with a file, leaves locked miners and other firmware alone, and goes on', fakeAsync(() => {
     a.locked = true; b.lottup = false;
     expect(runFile()).toEqual(['a skipped', 'b skipped', 'own updated']);

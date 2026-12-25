@@ -58,6 +58,7 @@ export class SwarmUpdateComponent implements OnDestroy {
     input.value = '';
     this.file = undefined;
     this.fileError = '';
+    if (!this.busy) this.rows = [];   // an earlier result says nothing about this file
     if (!chosen) return;
     const data = await chosen.arrayBuffer();
     const version = firmwareVersion(data);
