@@ -163,7 +163,6 @@ export const PT_TEXTS: Record<string, string> = {
     'Não havia memória flash disponível, por isso este histórico só dura até ao próximo reinício.',
 
   // ---------------- Chips ----------------
-  'ASIC temperature': 'Temperatura do ASIC',
   'Chips': 'Chips',
   "How each chip in this miner is doing, averaged over the last minute. A chip that stays behind the others is the one holding back your overclock, or it doesn't touch the heatsink well.":
     'Como está cada chip deste mineiro, em média no último minuto. Um chip que fica atrás dos outros é o que limita o teu overclock, ou não está bem encostado ao dissipador.',
