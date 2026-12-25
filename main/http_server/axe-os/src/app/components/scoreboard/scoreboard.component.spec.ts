@@ -24,9 +24,10 @@ describe('ScoreboardComponent', () => {
 
   const clear = () => ['SWARM_DATA', 'SCOREBOARD_VIEW', 'SCOREBOARD_SORTING'].forEach(k => localStorage.removeItem(k));
 
-  function create(swarm?: any[]) {
+  function create(swarm?: any[], stored?: any) {
     clear();
     if (swarm) localStorage.setItem('SWARM_DATA', JSON.stringify(swarm));
+    if (stored) localStorage.setItem('SCOREBOARD_VIEW', JSON.stringify(stored));
     TestBed.configureTestingModule({
       declarations: [ScoreboardComponent],
       imports: [CommonModule, TooltipDirective, DiffSuffixPipe, DateAgoPipe, LottupDatePipe],
@@ -96,8 +97,7 @@ describe('ScoreboardComponent', () => {
     create([{ connectionAddress: '192.168.1.20', hostname: 'peer' }, { connectionAddress: '192.168.1.30', hostname: 'gone' },
       { connectionAddress: window.location.hostname, hostname: 'own' }]);
     expect(component.others.map(o => o.name)).toEqual(['peer', 'gone']);
-    expect((await view()).rows[0].difficulty).toBe(682893669);
-    component.toggle('allMiners');
+    expect(component.allMiners).toBeTrue();
     const v = await view();
     fixture.detectChanges();
     expect(v.miners).toBe(2);
@@ -106,6 +106,16 @@ describe('ScoreboardComponent', () => {
     expect(v.rows.filter(r => r.miner === 'peer').length).toBe(2);
     expect(v.hashrate).toBe(2000);
     expect(text()).toContain('Miners that answered: 2 / 3');
+
+    component.toggle('allMiners');
+    expect((await view()).rows[0].miner).toBe('own');
+    expect(localStorage.getItem('SCOREBOARD_VIEW')).toContain('"allMiners":false');
+  });
+
+  it('stays on this miner only when that was chosen before', async () => {
+    create([{ connectionAddress: '192.168.1.20', hostname: 'peer' }], { allMiners: false });
+    expect(component.allMiners).toBeFalse();
+    expect((await view()).rows[0].difficulty).toBe(682893669);
   });
 
   it('has no button for all miners without a swarm', async () => {

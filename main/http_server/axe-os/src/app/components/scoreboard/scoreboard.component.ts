@@ -74,7 +74,8 @@ export class ScoreboardComponent implements OnInit, OnDestroy {
     const storedView = this.localStorageService.getObject(SCOREBOARD_VIEW) ?? {};
     this.details = !!storedView.details;
     this.others = this.swarmMiners();
-    this.allMiners = !!storedView.allMiners && this.others.length > 0;
+    // All miners, unless "This miner only" was chosen before
+    this.allMiners = storedView.allMiners !== false && this.others.length > 0;
 
     this.view$ = merge(timer(0, 5000), this.refresh$).pipe(
       switchMap(() => this.load().pipe(
