@@ -5,6 +5,7 @@ import { provideToastr } from 'ngx-toastr';
 import { of, throwError } from 'rxjs';
 
 import { SwarmComponent } from './swarm.component';
+import { SwarmCopyComponent } from '../swarm-copy/swarm-copy.component';
 import { ModalComponent } from '../modal/modal.component';
 import { TooltipTextIconComponent } from 'src/app/components/tooltip-text-icon/tooltip-text-icon.component';
 import { DropdownComponent } from 'src/app/components/dropdown/dropdown.component';
@@ -26,6 +27,7 @@ describe('SwarmComponent', () => {
     TestBed.configureTestingModule({
       declarations: [
         SwarmComponent,
+        SwarmCopyComponent,
         ModalComponent,
         TooltipTextIconComponent
       ],
@@ -120,7 +122,7 @@ describe('SwarmComponent own miner', () => {
       localStorage.setItem('SWARM_VERSION', 'v1');
     }
     TestBed.configureTestingModule({
-      declarations: [SwarmComponent, ModalComponent, TooltipTextIconComponent],
+      declarations: [SwarmComponent, ModalComponent, TooltipTextIconComponent, SwarmCopyComponent],
       imports: [ReactiveFormsModule, FormsModule, TooltipDirective, DropdownComponent, SliderComponent,
         HashSuffixPipe, DiffSuffixPipe, DateAgoPipe, AddressPipe, SatsPipe],
       providers: [provideHttpClient(), provideToastr()]
