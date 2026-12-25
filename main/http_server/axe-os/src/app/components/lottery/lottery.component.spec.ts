@@ -6,6 +6,8 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { LotteryComponent } from './lottery.component';
 import { DiffSuffixPipe } from 'src/app/pipes/diff-suffix.pipe';
 import { LottupDatePipe } from 'src/app/pipes/lottup-date.pipe';
+import { LottupNumberPipe } from 'src/app/pipes/lottup-number.pipe';
+import { LottupI18nService } from 'src/app/services/lottup-i18n.service';
 
 const own = { hostname: 'octaxe', macAddr: 'AA', hashRate: 9000, hashRate_1h: 9000, power: 140, networkDifficulty: 1e14,
   bestDiff: 5e9, bestSessionDiff: 1e9, blockFound: 0, totalHashes: 1e18, uptimeSeconds: 100 };
@@ -20,7 +22,7 @@ describe('LotteryComponent', () => {
     else localStorage.removeItem('SWARM_DATA');
     TestBed.configureTestingModule({
       declarations: [LotteryComponent],
-      imports: [DiffSuffixPipe, LottupDatePipe],
+      imports: [DiffSuffixPipe, LottupDatePipe, LottupNumberPipe],
       providers: [provideHttpClient(), provideHttpClientTesting()],
       schemas: [NO_ERRORS_SCHEMA],
     });
@@ -113,6 +115,31 @@ describe('LotteryComponent', () => {
     expect(c.progress(a('efficiency', 20, 15))).toBe(0.75);
     expect(c.progressText(a('shares', 1234, 100000))).toBe('1,234 of 100,000');
     expect(c.progressText(a('nights', 3, 7))).toBe('3 of 7 nights');
+  });
+
+  it('writes numbers in the interface language, not the browser\'s', async () => {
+    start();
+    reply('/api/lottup/settings', { electricity: { price: 0.3, cheapPrice: 0, currency: '€' }, schedule: { cheapStart: 0, cheapEnd: 0 } });
+    fixture.detectChanges();
+    await settle();
+    replyOwn();
+    const i18n = TestBed.inject(LottupI18nService);
+    const c = fixture.componentInstance;
+    const a = (kind: any, value: number, target: number) => ({ id: 'x', title: '', description: '', unlocked: 0, kind, value, target });
+    const plain = (text: string) => text.replace(/\s/g, ' ');
+    try {
+      i18n.setLang('pt');
+      fixture.detectChanges();
+      expect(plain(c.progressText(a('near', 86543, 100)))).toBe('Closest so far: 1/86 543');
+      expect(plain(c.progressText(a('shares', 12345, 100000)))).toBe('12 345 of 100 000');
+      expect(plain(c.timesAway)).toBe('20 000');
+      expect(plain(fixture.nativeElement.textContent)).toContain('140,0 W');
+    } finally {
+      i18n.setLang('en');
+    }
+    fixture.detectChanges();
+    expect(c.timesAway).toBe('20,000');
+    expect(fixture.nativeElement.textContent).toContain('140.0 W');
   });
 
   it('unlocks team achievements and keeps them when a miner goes offline', async () => {

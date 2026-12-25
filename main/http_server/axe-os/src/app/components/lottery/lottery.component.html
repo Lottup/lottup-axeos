@@ -143,11 +143,11 @@
         <div class="lt-stat"><div class="lt-stat-label">Per day</div><div class="lt-stat-value">{{ cost(86400) }}</div></div>
         <div class="lt-stat"><div class="lt-stat-label">Per month</div><div class="lt-stat-value">{{ cost(30.44 * 86400) }}</div></div>
         <div class="lt-stat"><div class="lt-stat-label">Per year</div><div class="lt-stat-value">{{ cost(365.25 * 86400) }}</div></div>
-        <div class="lt-stat"><div class="lt-stat-label">Power now</div><div class="lt-stat-value">{{ power | number: '1.1-1' }} W</div></div>
+        <div class="lt-stat"><div class="lt-stat-label">Power now</div><div class="lt-stat-value">{{ power | lottupNumber: '1.1-1' }} W</div></div>
       </div>
       <p class="text-secondary mt-2">
         At this rate, finding a block would take on average
-        <span class="text-main font-medium">{{ cost(expectedSeconds) }}</span>&ngsp;<span>({{ cost(365.25 * 86400) }} per year × {{ expectedSeconds / (365.25 * 86400) | number: '1.0-0' }} years)</span> of electricity.
+        <span class="text-main font-medium">{{ cost(expectedSeconds) }}</span>&ngsp;<span>({{ cost(365.25 * 86400) }} per year × {{ expectedSeconds / (365.25 * 86400) | lottupNumber: '1.0-0' }} years)</span> of electricity.
         That's the price of the lottery: most solo miners never get there, and the ones who do get the whole reward.
       </p>
     } @else {
@@ -182,7 +182,7 @@
           Next difficulty change in about {{ adjustment.remainingBlocks }} blocks
           ({{ adjustment.estimatedRetargetDate | lottupDate: 'EEE d MMM' }}), expected
           <span class="font-medium" [class.text-green-500]="adjustment.difficultyChange < 0" [class.text-red-500]="adjustment.difficultyChange > 0">
-            {{ adjustment.difficultyChange > 0 ? '+' : '' }}{{ adjustment.difficultyChange | number: '1.1-1' }}%</span>.
+            {{ adjustment.difficultyChange > 0 ? '+' : '' }}{{ adjustment.difficultyChange | lottupNumber: '1.1-1' }}%</span>.
           @if (oneInAfterAdjustment) {
             Your odds for a year would then be 1 in {{ oneInAfterAdjustment }}.
           }
@@ -201,7 +201,7 @@
           <div class="lt-stat">
             <div class="lt-stat-label">Next difficulty change</div>
             <div class="lt-stat-value" [class.text-green-500]="d.expectedChange < 0" [class.text-red-500]="d.expectedChange > 0">
-              {{ d.expectedChange > 0 ? '+' : '' }}{{ d.expectedChange | number: '1.1-1' }}%
+              {{ d.expectedChange > 0 ? '+' : '' }}{{ d.expectedChange | lottupNumber: '1.1-1' }}%
             </div>
             <div class="text-secondary text-sm">
               {{ d.retargetTime * 1000 | lottupDate: 'EEE d MMM' }}, in {{ d.remainingBlocks }} blocks.
@@ -216,7 +216,7 @@
             <div class="lt-stat-label">Next halving</div>
             <div class="lt-stat-value">{{ h.estimatedTime * 1000 | lottupDate: 'MMM yyyy' }}</div>
             <div class="text-secondary text-sm">
-              Block {{ h.height | number }}, in {{ h.blocksLeft | number }} blocks (about {{ h.blocksLeft / 144 | number: '1.0-0' }} days).
+              Block {{ h.height | lottupNumber }}, in {{ h.blocksLeft | lottupNumber }} blocks (about {{ h.blocksLeft / 144 | lottupNumber: '1.0-0' }} days).
               Then a block pays {{ h.subsidyAfter }} BTC plus fees.
             </div>
           </div>
@@ -224,9 +224,9 @@
         <div class="lt-stat">
           <div class="lt-stat-label">Last solo win</div>
           @if (net?.lastSoloWin; as w) {
-            <div class="lt-stat-value text-primary">{{ w.reward / 1e8 | number: '1.2-2' }} BTC</div>
+            <div class="lt-stat-value text-primary">{{ w.reward / 1e8 | lottupNumber: '1.2-2' }} BTC</div>
             <div class="text-secondary text-sm">
-              Block <a class="text-primary" [href]="'https://mempool.space/block/' + w.height" target="_blank" rel="noopener">{{ w.height | number }}</a>,
+              Block <a class="text-primary" [href]="'https://mempool.space/block/' + w.height" target="_blank" rel="noopener">{{ w.height | lottupNumber }}</a>,
               {{ w.pool }}, {{ w.time * 1000 | lottupDate: 'd MMM yyyy' }}.
             </div>
           } @else {
@@ -254,7 +254,7 @@
         }
         <p class="mt-2">
           The block reward right now is
-          <span class="text-primary font-medium">{{ rewardBtc | number: '1.2-4' }} BTC</span>,
+          <span class="text-primary font-medium">{{ rewardBtc | lottupNumber: '1.2-4' }} BTC</span>,
           all of it yours with a solo pool.
         </p>
       </div>

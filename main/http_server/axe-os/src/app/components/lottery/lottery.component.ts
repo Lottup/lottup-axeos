@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable, Subject, catchError, forkJoin, map, of, switchMap, takeUntil, timeout, timer } from 'rxjs';
 import { ICheapWindow, IElectricity, costOf, hasPrices, money } from 'src/app/services/lottup-electricity';
 import { LottupI18nService } from 'src/app/services/lottup-i18n.service';
+import { lottupNumber } from 'src/app/pipes/lottup-number.pipe';
 
 // Lottup AxeOS: your real odds of finding a block, solo.
 
@@ -314,7 +315,7 @@ export class LotteryComponent implements OnDestroy {
 
   get timesAway(): string {
     const r = this.bestVsNetwork;
-    return r > 0 ? Math.round(1 / r).toLocaleString() : '∞';
+    return r > 0 ? lottupNumber(Math.round(1 / r)) : '∞';
   }
 
   get lifetimeChance(): number {
@@ -658,12 +659,12 @@ export class LotteryComponent implements OnDestroy {
   progressText(a: IAchievement): string {
     switch (a.kind) {
       case 'best': return `${this.shortDiff(a.value)} of ${this.shortDiff(a.target)}`;
-      case 'near': return a.value > 0 ? `Closest so far: 1/${Math.round(a.value).toLocaleString()}` : 'No near miss yet';
+      case 'near': return a.value > 0 ? `Closest so far: 1/${lottupNumber(Math.round(a.value))}` : 'No near miss yet';
       case 'uptime': return `${this.duration(a.value)} of ${this.duration(a.target)}`;
       case 'hashes': return `${this.shortDiff(a.value)} of ${this.shortDiff(a.target)}`;
       case 'hashrate': return a.value <= 0 ? 'No full hour yet' : `${this.hashrate(a.value * 1e9)} of ${this.hashrate(a.target * 1e9)}`;
       case 'efficiency': return a.value > 0 ? `Best hour since the restart: ${a.value.toFixed(1)} J/TH` : 'No full hour yet';
-      case 'shares': return `${a.value.toLocaleString()} of ${a.target.toLocaleString()}`;
+      case 'shares': return `${lottupNumber(a.value)} of ${lottupNumber(a.target)}`;
       case 'nights': return `${a.value} of ${a.target} nights`;
       case 'miners': return `${a.value} of ${a.target} miners`;
       default: return '';
