@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed, fakeAsync, flush, tick } from '@angular/core
 import { HttpErrorResponse, HttpResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
 
-import { SwarmUpdateComponent } from './swarm-update.component';
+import { SwarmUpdateComponent, firmwareVersion } from './swarm-update.component';
 
 const OLD = 'v2.15.4-lottup.5', NEW = 'v2.15.4-lottup.6';
 
@@ -17,6 +17,8 @@ class Miner {
   hashesAfter = true;
   answerLost = false;
   downloadFails = false;
+  lottup = true;
+  next = NEW;             // the version it runs after an install
   installedAt = 0;
   constructor(public name: string, public mac: string) {}
 
@@ -24,7 +26,7 @@ class Miner {
     const since = this.installedAt ? Date.now() - this.installedAt : 0;
     if (this.installedAt && !this.downloadFails && since > 9000) {
       if (since < 39000) return undefined;    // restarting
-      if (!this.rollsBack) this.version = NEW;
+      if (!this.rollsBack) this.version = this.next;
       this.hashRate = this.hashesAfter && since > 60000 ? 1200 : 0;
     }
     switch (path) {
@@ -35,7 +37,12 @@ class Miner {
         if (this.locked) return 403;
         this.installedAt = Date.now();
         return this.answerLost ? undefined : {};
+      case '/api/system/OTA':
+        if (this.locked) return 403;
+        this.installedAt = Date.now();
+        return undefined;    // it restarts without a readable answer
       case '/api/lottup/update/status':
+        if (!this.lottup) return undefined;
         if (since > 39000) return { state: 'idle', progress: 0 };
         if (this.downloadFails && since > 3000) return { state: 'error', progress: 40, message: 'The download was interrupted' };
         return since > 6000 ? { state: 'done', progress: 100 } : { state: 'downloading', progress: 50 };
@@ -57,7 +64,7 @@ describe('SwarmUpdateComponent', () => {
       providers: [provideHttpClient(withInterceptors([req => {
         const m = req.url.match(/^(?:http:\/\/([^/]+))?(\/.*)$/)!;
         const miner = m[1] ? [a, b, own].find(x => x.name === m[1])! : own;
-        if (m[2].endsWith('/install')) {
+        if (m[2].endsWith('/install') || m[2].endsWith('/OTA')) {
           // Whoever went before must be done
           for (const x of [a, b, own]) if (x !== miner && x.installedAt && !x.downloadFails) expect(x.hashRate).toBeGreaterThan(0);
           installs.push(miner.name);
@@ -131,5 +138,50 @@ describe('SwarmUpdateComponent', () => {
     fixture.destroy();
     tick(60 * 60000);
     expect(installs).toEqual(['a']);
+  }));
+
+  /** An esp-miner.bin, as far as the page looks at it. */
+  const image = (version: string, project = 'esp-miner') => {
+    const bytes = new Uint8Array(256);
+    bytes[0] = 0xE9;
+    new DataView(bytes.buffer).setUint32(32, 0xABCD5432, true);
+    bytes.set(new TextEncoder().encode(version), 48);
+    bytes.set(new TextEncoder().encode(project), 80);
+    return bytes.buffer;
+  };
+  const FILE = 'v2.15.4-lottup.8-dev';
+  const runFile = () => {
+    for (const m of [own, a, b]) m.next = FILE;
+    c.file = { name: 'esp-miner.bin', version: FILE, data: image(FILE) };
+    c.updateAll(true);
+    tick(60 * 60000);
+    flush();
+    expect(c.busy).toBeFalse();
+    return c.rows.map(r => `${r.name} ${r.state}`);
+  };
+
+  it('reads the version from a firmware file, and refuses other files', () => {
+    expect(firmwareVersion(image(FILE))).toBe(FILE);
+    expect(firmwareVersion(image(FILE, 'something-else'))).toBe('');
+    expect(firmwareVersion(new Uint8Array(4000).buffer)).toBe('');
+    expect(firmwareVersion(new Uint8Array(10).buffer)).toBe('');
+  });
+
+  it('sends a chosen file to the miners that are not on its version', fakeAsync(() => {
+    own.version = FILE;
+    expect(runFile()).toEqual(['a updated', 'b updated', 'own current']);
+    expect(installs).toEqual(['a', 'b']);
+    expect(c.rows[0].version).toBe(FILE);
+  }));
+
+  it('with a file, leaves locked miners and other firmware alone, and goes on', fakeAsync(() => {
+    a.locked = true; b.lottup = false;
+    expect(runFile()).toEqual(['a skipped', 'b skipped', 'own updated']);
+    expect(installs).toEqual(['a', 'own']);
+  }));
+
+  it('with a file, stops when a miner comes back on its old version', fakeAsync(() => {
+    a.rollsBack = true;
+    expect(runFile()).toEqual(['a failed', 'b notStarted', 'own notStarted']);
   }));
 });

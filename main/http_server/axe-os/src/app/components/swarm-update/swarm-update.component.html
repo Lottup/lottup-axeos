@@ -13,6 +13,21 @@
 
       <button class="btn mt-4" [disabled]="busy" (click)="updateAll()">{{ busy ? 'Updating...' : 'Update one by one' }}</button>
 
+      <p class="text-secondary text-sm mt-5">
+        Or choose a firmware file (esp-miner.bin). It goes to every miner that isn't on that version yet.
+      </p>
+      <input #picker type="file" accept=".bin" class="hidden" (change)="chooseFile(picker)">
+      <div class="flex flex-wrap items-center gap-3 mt-3">
+        <button class="btn btn-secondary" [disabled]="busy" (click)="picker.click()">Choose a file</button>
+        @if (file) {
+          <span class="notranslate text-sm">{{ file.name }}: {{ file.version }}</span>
+          <button class="btn" [disabled]="busy" (click)="updateAll(true)">Install this file one by one</button>
+        }
+      </div>
+      @if (fileError) {
+        <p class="text-red-500 text-sm mt-3">{{ fileError }}</p>
+      }
+
       @if (busy) {
         <p class="text-secondary text-sm mt-3">Keep this page open. If you leave, the miner being updated finishes and the rest don't start.</p>
       }

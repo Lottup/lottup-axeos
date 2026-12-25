@@ -1,11 +1,14 @@
 import { Component, Input, OnDestroy } from '@angular/core';
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpEventType } from '@angular/common/http';
 import { catchError, firstValueFrom, of, timeout, timer } from 'rxjs';
 import { LottupI18nService } from 'src/app/services/lottup-i18n.service';
 
 // Lottup AxeOS: update every miner in the Swarm, one at a time. The next one
 // only starts when the last one is back on the new version and hashing, so a
 // bad release stops at the first miner. This miner goes last.
+//
+// Either each miner fetches the latest release itself, or a firmware file
+// chosen here is sent to every miner that isn't on that file's version yet.
 
 export interface IMiner {
   connectionAddress: string;
@@ -42,11 +45,29 @@ export class SwarmUpdateComponent implements OnDestroy {
   public stopped = false;
   public rows: IRow[] = [];
 
+  public file?: { name: string; version: string; data: ArrayBuffer };
+  public fileError = '';
+
   private gone = false;
 
   constructor(private http: HttpClient, private i18n: LottupI18nService) {}
 
-  async updateAll() {
+  /** Reads the version out of a chosen esp-miner.bin. */
+  async chooseFile(input: HTMLInputElement) {
+    const chosen = input.files?.[0];
+    input.value = '';
+    this.file = undefined;
+    this.fileError = '';
+    if (!chosen) return;
+    const data = await chosen.arrayBuffer();
+    const version = firmwareVersion(data);
+    if (version) this.file = { name: chosen.name, version, data };
+    else this.fileError = "This isn't an AxeOS firmware file (esp-miner.bin)";
+  }
+
+  async updateAll(file = false) {
+    const target = file ? this.file : undefined;
+    if (file && !target) return;
     if (this.busy || !confirm(this.i18n.t('Update all miners, one by one? Each one stops mining for a minute or two.'))) return;
     this.busy = true;
     this.stopped = false;
@@ -64,7 +85,7 @@ export class SwarmUpdateComponent implements OnDestroy {
       for (const r of this.rows) {
         if (this.gone) return;
         if (this.stopped) r.state = 'notStarted';
-        else if (!await this.update(r)) this.stopped = true;
+        else if (!await this.update(r, target)) this.stopped = true;
       }
     } finally {
       this.busy = false;
@@ -72,7 +93,7 @@ export class SwarmUpdateComponent implements OnDestroy {
   }
 
   /** False when the miner didn't come back well, so the others must not follow. */
-  private async update(r: IRow): Promise<boolean> {
+  private async update(r: IRow, file?: { version: string; data: ArrayBuffer }): Promise<boolean> {
     r.state = 'checking';
     const before = await this.get<any>(`${r.url}/api/system/info`);
     if (!before) return this.leave(r, 'No answer');
@@ -83,36 +104,53 @@ export class SwarmUpdateComponent implements OnDestroy {
     const tune = await this.get<any>(`${r.url}/api/autotune`);
     if (tune?.state === 'running') return this.leave(r, 'Autotune is running there');
 
-    const check = await this.get<any>(`${r.url}/api/lottup/update/check`, 45000);
-    if (!check) return this.leave(r, 'It could not check for updates. Is it running Lottup AxeOS?');
-    if (check.error) return this.leave(r, check.error);
-    if (!check.newer) {
-      r.state = 'current';
-      return true;
-    }
-
-    try {
-      await firstValueFrom(this.http.post(`${r.url}/api/lottup/update/install`, {}).pipe(timeout(10000)));
-    } catch (err) {
-      if ((err as HttpErrorResponse)?.status === 403) return this.leave(r, 'Locked: unlock its own Lottup settings page first');
-      // The answer may have got lost, or an automatic update was already running
-      const status = await this.get<any>(`${r.url}/api/lottup/update/status`);
-      if (!status) {
-        r.state = 'failed';
-        r.message = "It stopped answering, so it may or may not be updating";
-        return false;
+    let limit = 0;
+    if (file) {
+      if (before.version === file.version) {
+        r.state = 'current';
+        return true;
       }
-      if (status.state === 'idle' || status.state === 'error') return this.leave(r, 'Could not start the update');
-    }
-    r.state = 'installing';
-    let limit = Date.now() + INSTALL_LIMIT_MS;
-    while (Date.now() < limit) {
-      await this.wait();
+      // Only miners that run Lottup AxeOS get the file
+      if (!await this.get<any>(`${r.url}/api/lottup/update/status`)) return this.leave(r, "It isn't running Lottup AxeOS");
+      r.state = 'installing';
+      const err = await this.send(r, file.data);
       if (this.gone) return false;
-      const status = await this.get<any>(`${r.url}/api/lottup/update/status`);
-      if (status?.state === 'error') return this.leave(r, status.message);   // it kept the version it had
-      if (status) r.progress = status.progress;
-      if (status?.state === 'done' || status?.state === 'idle') break;       // idle: it restarted already
+      if (err?.status === 403) return this.leave(r, 'Locked: unlock its own Lottup settings page first');
+      if (err?.status) return this.leave(r, 'It refused the file and kept the version it had');
+      // No readable answer: older versions restart without one, so wait and see
+    } else {
+      const check = await this.get<any>(`${r.url}/api/lottup/update/check`, 45000);
+      if (!check) return this.leave(r, 'It could not check for updates. Is it running Lottup AxeOS?');
+      if (check.error) return this.leave(r, check.error);
+      if (!check.newer) {
+        r.state = 'current';
+        return true;
+      }
+
+      try {
+        await firstValueFrom(this.http.post(`${r.url}/api/lottup/update/install`, {}).pipe(timeout(10000)));
+      } catch (err) {
+        if ((err as HttpErrorResponse)?.status === 403) return this.leave(r, 'Locked: unlock its own Lottup settings page first');
+        // The answer may have got lost, or an automatic update was already running
+        const status = await this.get<any>(`${r.url}/api/lottup/update/status`);
+        if (!status) {
+          r.state = 'failed';
+          r.message = "It stopped answering, so it may or may not be updating";
+          return false;
+        }
+        if (status.state === 'idle' || status.state === 'error') return this.leave(r, 'Could not start the update');
+      }
+      r.state = 'installing';
+      limit = Date.now() + INSTALL_LIMIT_MS;
+      while (Date.now() < limit) {
+        await this.wait();
+        if (this.gone) return false;
+        const status = await this.get<any>(`${r.url}/api/lottup/update/status`);
+        if (status?.state === 'error') return this.leave(r, status.message);   // it kept the version it had
+        if (status) r.progress = status.progress;
+        if (status?.state === 'done' || status?.state === 'idle') break;       // idle: it restarted already
+      }
+
     }
 
     r.state = 'restarting';
@@ -122,7 +160,7 @@ export class SwarmUpdateComponent implements OnDestroy {
       await this.wait();
       if (this.gone) return false;
       const info = await this.get<any>(`${r.url}/api/system/info`);
-      back = !!info && info.version !== before.version;
+      back = !!info && (file ? info.version === file.version : info.version !== before.version);
       if (back) r.version = info.version;
       if (back && info.hashRate > 0) {
         r.state = 'updated';
@@ -141,6 +179,20 @@ export class SwarmUpdateComponent implements OnDestroy {
     return true;
   }
 
+  /** Sends the file to a miner. Resolves with the error, if there was one. */
+  private send(r: IRow, data: ArrayBuffer): Promise<HttpErrorResponse | undefined> {
+    return new Promise(resolve => this.http.post(`${r.url}/api/system/OTA`, data, {
+      reportProgress: true, observe: 'events', responseType: 'text',
+      headers: { 'Content-Type': 'application/octet-stream' },
+    }).pipe(timeout(INSTALL_LIMIT_MS)).subscribe({
+      next: e => {
+        if (e.type === HttpEventType.UploadProgress && e.total) r.progress = Math.round(100 * e.loaded / e.total);
+      },
+      error: err => resolve(err),
+      complete: () => resolve(undefined),
+    }));
+  }
+
   private get<T>(url: string, limit = 8000): Promise<T | undefined> {
     return firstValueFrom(this.http.get<T>(url).pipe(timeout(limit), catchError(() => of(undefined))));
   }
@@ -152,4 +204,21 @@ export class SwarmUpdateComponent implements OnDestroy {
   ngOnDestroy() {
     this.gone = true;
   }
+}
+
+/**
+ * The version inside an esp-miner.bin, or '' when it isn't one. An ESP32 app
+ * image starts with 0xE9, and its description (magic, version, project name)
+ * follows the 24-byte image header and the 8-byte segment header.
+ */
+export function firmwareVersion(data: ArrayBuffer): string {
+  if (data.byteLength < 144) return '';
+  const view = new DataView(data);
+  if (view.getUint8(0) !== 0xE9 || view.getUint32(32, true) !== 0xABCD5432) return '';
+  const text = (offset: number) => {
+    const bytes = new Uint8Array(data, offset, 32);
+    const end = bytes.indexOf(0);
+    return new TextDecoder().decode(bytes.subarray(0, end < 0 ? 32 : end));
+  };
+  return text(80) === 'esp-miner' ? text(48) : '';
 }

@@ -515,6 +515,12 @@ export const PT_TEXTS: Record<string, string> = {
   'Locked: unlock its own Lottup settings page first': 'Bloqueado: desbloqueia-o primeiro na página de Definições Lottup dele',
   'It\'s on the new version, but not hashing after 10 minutes': 'Tem a versão nova, mas ao fim de 10 minutos não está a minerar',
   'It didn\'t come back on the new version within 10 minutes': 'Não voltou com a versão nova em 10 minutos',
+  'Or choose a firmware file (esp-miner.bin). It goes to every miner that isn\'t on that version yet.': 'Ou escolhe um ficheiro de firmware (esp-miner.bin). Vai para todos os mineiros que ainda não têm essa versão.',
+  'Choose a file': 'Escolher um ficheiro',
+  'Install this file one by one': 'Instalar este ficheiro um a um',
+  'This isn\'t an AxeOS firmware file (esp-miner.bin)': 'Isto não é um ficheiro de firmware do AxeOS (esp-miner.bin)',
+  'It isn\'t running Lottup AxeOS': 'Não tem o Lottup AxeOS',
+  'It refused the file and kept the version it had': 'Recusou o ficheiro e ficou com a versão que tinha',
   'Update all miners, one by one? Each one stops mining for a minute or two.': 'Atualizar todos os mineiros, um a um? Cada um para de minerar durante um ou dois minutos.',
   // ---------------- AxeOS: update ----------------
   'Manual update': 'Atualização manual',
