@@ -242,6 +242,64 @@ fieldset:disabled {
   border: 1px solid var(--card-border);
   box-shadow: none;
   padding: 1rem 0.75rem;
+  scrollbar-gutter: stable;   // the menu doesn't shift when the scrollbar appears
+}
+
+/* Scrollbars: thin and in the theme's colours instead of the system's light
+   bar, quiet until you point at them. Used by the side menu and by tables
+   that scroll sideways. */
+.layout-sidebar,
+.overflow-x-auto,
+.overflow-y-auto {
+  --lt-scroll-thumb: color-mix(in oklab, var(--color-text-secondary) 28%, transparent);
+  --lt-scroll-thumb-hover: color-mix(in oklab, var(--color-text-secondary) 55%, transparent);
+
+  // Firefox. Chrome and Safari get the styles below instead: Chrome ignores
+  // them once scrollbar-color is set, and would keep its arrow buttons.
+  @supports not selector(::-webkit-scrollbar) {
+    scrollbar-width: thin;
+    scrollbar-color: var(--lt-scroll-thumb) transparent;
+
+    &:hover {
+      scrollbar-color: var(--lt-scroll-thumb-hover) transparent;
+    }
+  }
+
+  &::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  &::-webkit-scrollbar-button {
+    display: none;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: transparent;
+    margin: var(--lt-radius-card) 0;   // keep clear of the rounded corners
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: var(--lt-scroll-thumb);
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+  }
+
+  &:hover::-webkit-scrollbar-thumb {
+    background: var(--lt-scroll-thumb-hover);
+    background-clip: padding-box;
+  }
+}
+
+/* Native controls and the page scrollbar follow the scheme too
+   (the "light" scheme is a lighter dark one; only "white" is light) */
+:root.dark-mode {
+  color-scheme: dark;
+}
+
+:root:not(.dark-mode) {
+  color-scheme: light;
 }
 
 .layout-menu ul a {
