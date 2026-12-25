@@ -1,9 +1,11 @@
 import { Component, OnDestroy } from '@angular/core';
-import { Subject, takeUntil } from 'rxjs';
+import { HttpClient } from '@angular/common/http';
+import { Subject, catchError, exhaustMap, forkJoin, of, takeUntil, timeout, timer } from 'rxjs';
 import { SystemInfo as ISystemInfo } from 'src/app/generated/models';
 import { LiveDataService } from 'src/app/services/live-data.service';
 
-// Lottup AxeOS: how each ASIC is doing, averaged over the last minute.
+// Lottup AxeOS: how each ASIC is doing, averaged over the last minute,
+// for this miner and for the other miners the Swarm page knows.
 
 type State = 'good' | 'errors' | 'low' | 'off';
 
@@ -24,34 +26,25 @@ const AVERAGE_MS = 60000;
 const LOW_PERCENT = 75;
 const OFF_PERCENT = 5;
 const HIGH_ERROR = 5;
+const SWARM_DATA = 'SWARM_DATA';   // written by the Swarm page
+const OTHERS_EVERY_MS = 5000;
 
-@Component({
-  selector: 'app-chips',
-  templateUrl: './chips.component.html',
-  standalone: false
-})
-export class ChipsComponent implements OnDestroy {
+/** The chips of one miner. */
+export class MinerChips {
   public info?: ISystemInfo;
   public chips: IChip[] = [];
   public expected = 0;
-
-  public readonly labels: Record<State, string> = {
-    good: 'Good', errors: 'Many errors', low: 'Low hashrate', off: 'Not hashing',
-  };
-  public readonly colors: Record<State, string> = {
-    good: '#22c55e', errors: '#f59e0b', low: '#f59e0b', off: '#ef4444',
-  };
+  public unreachable = false;
 
   private samples: ISample[] = [];
   private frequency?: number;
-  private destroy$ = new Subject<void>();
 
-  constructor(liveData: LiveDataService) {
-    liveData.info$.pipe(takeUntil(this.destroy$)).subscribe(info => this.update(info, Date.now()));
-  }
+  constructor(public name: string, public readonly url = '') { }
 
   update(info: ISystemInfo, now: number) {
     this.info = info;
+    this.unreachable = false;
+    if (info.hostname) this.name = info.hostname;
     const asics = info.hashrateMonitor?.asics ?? [];
 
     // Values from before a pause or a new frequency would skew the average
@@ -84,6 +77,56 @@ export class ChipsComponent implements OnDestroy {
     const expected = this.expected / (chip.domains.length || 1);
     return expected > 0 ? Math.min(100, domain / expected * 100) : 0;
   }
+}
+
+@Component({
+  selector: 'app-chips',
+  templateUrl: './chips.component.html',
+  standalone: false
+})
+export class ChipsComponent implements OnDestroy {
+  /** This miner first, then the others of the swarm. */
+  public miners: MinerChips[] = [new MinerChips('')];
+
+  public readonly labels: Record<State, string> = {
+    good: 'Good', errors: 'Many errors', low: 'Low hashrate', off: 'Not hashing',
+  };
+  public readonly colors: Record<State, string> = {
+    good: '#22c55e', errors: '#f59e0b', low: '#f59e0b', off: '#ef4444',
+  };
+
+  private destroy$ = new Subject<void>();
+
+  constructor(liveData: LiveDataService, http: HttpClient) {
+    liveData.info$.pipe(takeUntil(this.destroy$)).subscribe(info => this.update(info, Date.now()));
+
+    const others = this.swarmMiners();
+    this.miners.push(...others);
+    if (others.length) {
+      timer(0, OTHERS_EVERY_MS).pipe(
+        exhaustMap(() => forkJoin(others.map(m =>
+          http.get<ISystemInfo>(`${m.url}/api/system/info`).pipe(timeout(4000), catchError(() => of(undefined)))))),
+        takeUntil(this.destroy$),
+      ).subscribe(infos => infos.forEach((info, i) => {
+        if (info) others[i].update(info, Date.now());
+        else others[i].unreachable = true;
+      }));
+    }
+  }
+
+  /** The other miners the Swarm page knows. */
+  private swarmMiners(): MinerChips[] {
+    let devices: any[] = [];
+    try { devices = JSON.parse(localStorage.getItem(SWARM_DATA) || '[]') || []; } catch { }
+    return devices
+      .filter(d => d?.connectionAddress && d.connectionAddress !== window.location.hostname)
+      .map(d => new MinerChips(String(d.hostname || d.connectionAddress).replace(/\.local$/i, ''), `http://${d.connectionAddress}`));
+  }
+
+  // This miner
+  get info() { return this.miners[0].info; }
+  get chips() { return this.miners[0].chips; }
+  update(info: ISystemInfo, now: number) { this.miners[0].update(info, now); }
 
   ngOnDestroy() {
     this.destroy$.next();
