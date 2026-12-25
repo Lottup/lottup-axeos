@@ -4,6 +4,15 @@ Every Lottup AxeOS release is listed here, newest first. Versions follow the ESP
 
 Downloads are on the [releases page](https://github.com/Lottup/lottup-axeos/releases).
 
+## Unreleased
+
+### New
+* **Chips page.** See every ASIC on its own: hashrate, errors and hashing domains, averaged over a minute. Thanks to @meligo.
+
+### Fixes
+* **Swarm: this miner is always in the list.** The miner you're connected to is added as soon as the page opens, so the totals include it even when the network scan misses it. Thanks to @meligo.
+* The web interface unit tests pass again. Thanks to @meligo.
+
 ## v2.15.4-lottup.5 (2026-12-24)
 
 ### Lottup Wrapped
