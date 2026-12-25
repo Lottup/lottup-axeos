@@ -39,6 +39,7 @@ import { AutotuneComponent } from './components/autotune/autotune.component';
 import { LotteryComponent } from './components/lottery/lottery.component';
 import { ChipsComponent } from './components/chips/chips.component';
 import { HistoryComponent } from './components/history/history.component';
+import { HistoryCompareComponent } from './components/history-compare/history-compare.component';
 import { LottupSettingsComponent } from './components/lottup-settings/lottup-settings.component';
 import { LottupUpdateComponent } from './components/lottup-update/lottup-update.component';
 import { ThemeConfigComponent } from './components/design/theme-config.component';
@@ -81,6 +82,7 @@ const components = [
     LotteryComponent,
     ChipsComponent,
     HistoryComponent,
+    HistoryCompareComponent,
     LottupSettingsComponent,
     LottupUpdateComponent,
     ThemeConfigComponent,

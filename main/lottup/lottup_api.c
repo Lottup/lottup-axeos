@@ -274,6 +274,9 @@ static esp_err_t GET_lottup(httpd_req_t * req)
         uint32_t hours = query_u32(req, "hours", 168);
         return send_json(req, lottup_history_json(hours, HISTORY_MAX_POINTS));
     }
+    if (path_is(req, "/api/lottup/history/period")) {
+        return send_json(req, lottup_history_period_json(query_u32(req, "from", 0), query_u32(req, "to", UINT32_MAX)));
+    }
 
     httpd_resp_send_err(req, HTTPD_404_NOT_FOUND, "Not found");
     return ESP_OK;
