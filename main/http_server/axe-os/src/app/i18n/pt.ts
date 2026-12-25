@@ -164,11 +164,14 @@ export const PT_TEXTS: Record<string, string> = {
 
   // ---------------- Chips ----------------
   'Chips': 'Chips',
-  "How each chip in this miner is doing, averaged over the last minute. A chip that stays behind the others is the one holding back your overclock, or it doesn't touch the heatsink well.":
-    'Como está cada chip deste mineiro, em média no último minuto. Um chip que fica atrás dos outros é o que limita o teu overclock, ou não está bem encostado ao dissipador.',
+  "How each chip is doing, averaged over the last minute. A chip that stays behind the others is the one holding back your overclock, or it doesn't touch the heatsink well.":
+    'Como está cada chip, em média no último minuto. Um chip que fica atrás dos outros é o que limita o teu overclock, ou não está bem encostado ao dissipador.',
   'Mining is paused, so the chips are off.': 'A mineração está em pausa, por isso os chips estão desligados.',
   'Working well': 'A funcionar bem',
   'Expected per chip': 'Esperado por chip',
+  "This miner": 'Este mineiro',
+  "This miner doesn't answer.": 'Este mineiro não responde.',
+  "This miner doesn't report its chips.": 'Este mineiro não indica os seus chips.',
   'Settings now': 'Definições atuais',
   'Good': 'Bom',
   'Many errors': 'Muitos erros',
