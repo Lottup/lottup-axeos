@@ -116,6 +116,21 @@ export const PT_TEXTS: Record<string, string> = {
   'No flash storage was available, so this history only lasts until the next restart.':
     'Não havia memória flash disponível, por isso este histórico só dura até ao próximo reinício.',
 
+  // ---------------- Chips ----------------
+  'Chips': 'Chips',
+  "How each chip in this miner is doing, averaged over the last minute. A chip that stays behind the others is the one holding back your overclock, or it doesn't touch the heatsink well.":
+    'Como está cada chip deste mineiro, em média no último minuto. Um chip que fica atrás dos outros é o que limita o teu overclock, ou não está bem encostado ao dissipador.',
+  'Mining is paused, so the chips are off.': 'A mineração está em pausa, por isso os chips estão desligados.',
+  'Working well': 'A funcionar bem',
+  'Expected per chip': 'Esperado por chip',
+  'Settings now': 'Definições atuais',
+  'Good': 'Bom',
+  'Many errors': 'Muitos erros',
+  'Low hashrate': 'Hashrate baixo',
+  'Not hashing': 'Parado',
+  "The small bars are the hashing domains inside each chip, in GH/s. The chips don't report their own temperature: the temperatures come from the miner's sensors.":
+    'As barras pequenas são os domínios de hashing dentro de cada chip, em GH/s. Os chips não indicam a sua própria temperatura: as temperaturas vêm dos sensores do mineiro.',
+
   // ---------------- Autotune ----------------
   'Finds the best frequency and core voltage for your chip. It steps through operating points, measures hashrate, ASIC errors, temperature and power at each one, and applies the best point for the profile you pick. A full run takes about one and a half to two and a half hours, including a fine-tuning pass around the best point and a longer final check, and the miner keeps mining the whole time.':
     'Encontra a melhor frequência e tensão para o teu chip. Percorre vários pontos, mede em cada um o hashrate, os erros do ASIC, a temperatura e o consumo, e aplica o melhor ponto para o perfil escolhido. Um teste completo demora cerca de hora e meia a duas horas e meia, incluindo uma afinação fina à volta do melhor ponto e uma verificação final mais longa, e o mineiro continua a minerar o tempo todo.',
@@ -614,6 +629,11 @@ export const PT_PATTERNS: [string, string][] = [
   ["Odds use your 1 hour average hashrate and the current network difficulty. Over this miner's lifetime so far, at today's numbers, the chance of having found a block would be {}.",
     'As probabilidades usam o teu hashrate médio da última hora e a dificuldade atual da rede. Ao longo da vida deste mineiro, com os números de hoje, a probabilidade de já ter encontrado um bloco seria de {}.'],
   ['Next difficulty change in about {} blocks ({}), expected', 'Próxima mudança de dificuldade dentro de cerca de {} blocos ({}), prevista de'],
+
+  // Chips
+  ['Chip {}', 'Chip {}'],
+  ['{}% of expected', '{}% do esperado'],
+  ['{}% errors', '{}% de erros'],
 
   // Autotune
   ["Between full runs, the miner makes small corrections on its own: it slows down a step if it runs hot, adds a little voltage if ASIC errors creep up, and steps back up when it's cool again. It never goes past {} MHz, the point your last autotune found (or your own settings).",
