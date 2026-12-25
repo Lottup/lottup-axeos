@@ -8,6 +8,10 @@ Downloads are on the [releases page](https://github.com/Lottup/lottup-axeos/rele
 
 ### New
 * **Chips page.** See every ASIC on its own: hashrate, errors and hashing domains, averaged over a minute. Thanks to @meligo.
+* **Lost tickets.** The History page shows how much of the time your miner was really mining, and how many hashes the rest cost. Thanks to @meligo.
+* **Before and after.** Changed a heatsink, a fan or a setting? The History page compares hashrate, efficiency, temperatures and errors before and after. Thanks to @meligo.
+* **What happened.** The History page lists restarts and their reason, power cuts, pool switches, overheating and Wi-Fi drops, so you can see why there's a gap in the chart. Thanks to @meligo.
+* **Pool advisor: proven solo pools, and your own server.** Tests the solo pools that have already found a block from where your miner is, ranks them by how fast they answer, and shows their fee. Add your own mining server to compare it too. Thanks to @meligo.
 
 ### Fixes
 * **Swarm: this miner is always in the list.** The miner you're connected to is added as soon as the page opens, so the totals include it even when the network scan misses it. Thanks to @meligo.
