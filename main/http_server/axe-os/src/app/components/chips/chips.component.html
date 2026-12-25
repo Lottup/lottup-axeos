@@ -1,70 +1,84 @@
 <div class="card">
   <h2>Chips</h2>
   <p class="text-secondary mt-2">
-    How each chip in this miner is doing, averaged over the last minute. A chip that stays behind the others is the one
+    How each chip is doing, averaged over the last minute. A chip that stays behind the others is the one
     holding back your overclock, or it doesn't touch the heatsink well.
   </p>
 
-  @if (info && chips.length) {
-    @if (info.miningPaused) {
-      <p class="mt-4"><i class="pi pi-pause"></i> Mining is paused, so the chips are off.</p>
+  @for (miner of miners; track miner.url) {
+    @if (miners.length > 1) {
+      <h3 class="mt-6 flex items-center gap-2">
+        <span class="notranslate">{{ miner.name || '...' }}</span>
+        @if (!miner.url) {
+          <span class="text-secondary text-sm font-normal">This miner</span>
+        }
+      </h3>
     }
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-4">
-      <div class="lt-stat">
-        <div class="lt-stat-label">Working well</div>
-        <div class="lt-stat-value">{{ goodCount }} / {{ chips.length }}</div>
-      </div>
-      <div class="lt-stat">
-        <div class="lt-stat-label">Expected per chip</div>
-        <div class="lt-stat-value">{{ expected | hashSuffix }}</div>
-      </div>
-      <div class="lt-stat">
-        <div class="lt-stat-label">ASIC temperature</div>
-        <div class="lt-stat-value">
-          {{ info.temp | number: '1.0-1' }}@if (info.temp2 > 0) { / {{ info.temp2 | number: '1.0-1' }}} °C
-        </div>
-      </div>
-      <div class="lt-stat">
-        <div class="lt-stat-label">Settings now</div>
-        <div class="lt-stat-value">{{ info.frequency | number: '1.0-0' }} MHz / {{ info.coreVoltage }} mV</div>
-      </div>
-    </div>
-
-    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mt-4">
-      @for (chip of chips; track $index) {
-        <div class="lt-stat">
-          <div class="flex items-center justify-between gap-2">
-            <span class="font-semibold">Chip {{ $index + 1 }}</span>
-            <span class="text-sm" [style.color]="colors[chip.state]">{{ labels[chip.state] }}</span>
-          </div>
-          <div class="lt-stat-value mt-1">{{ chip.hashrate | hashSuffix }}</div>
-          <div class="mt-2 rounded-full overflow-hidden" style="height: 6px; background: var(--color-border-content)">
-            <div class="h-full" [style.width.%]="chip.percent > 100 ? 100 : chip.percent" [style.background]="colors[chip.state]"></div>
-          </div>
-          <div class="flex justify-between text-secondary text-sm mt-1">
-            <span>{{ chip.percent | number: '1.0-0' }}% of expected</span>
-            <span>{{ chip.error | number: '1.1-1' }}% errors</span>
-          </div>
-          @if (chip.domains.length > 1) {
-            <div class="flex gap-1 mt-3">
-              @for (domain of chip.domains; track $index) {
-                <div class="flex-1 min-w-0">
-                  <div class="rounded-full overflow-hidden" style="height: 4px; background: var(--color-border-content)">
-                    <div class="h-full bg-primary" [style.width.%]="domainWidth(chip, domain)"></div>
-                  </div>
-                  <div class="text-secondary text-xs mt-1 text-center">{{ domain | number: '1.0-0' }}</div>
-                </div>
-              }
-            </div>
-          }
-        </div>
+    @if (miner.unreachable) {
+      <p class="mt-2 text-secondary"><i class="pi pi-exclamation-triangle"></i> <span>This miner doesn't answer.</span></p>
+    } @else if (miner.info && miner.chips.length) {
+      @if (miner.info.miningPaused) {
+        <p class="mt-4"><i class="pi pi-pause"></i> Mining is paused, so the chips are off.</p>
       }
-    </div>
-    <p class="text-secondary text-sm mt-4">
-      The small bars are the hashing domains inside each chip, in GH/s. The chips don't report their own temperature:
-      the temperatures come from the miner's sensors.
-    </p>
-  } @else {
-    <p class="mt-4 text-secondary">Loading...</p>
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-4">
+        <div class="lt-stat">
+          <div class="lt-stat-label">Working well</div>
+          <div class="lt-stat-value">{{ miner.goodCount }} / {{ miner.chips.length }}</div>
+        </div>
+        <div class="lt-stat">
+          <div class="lt-stat-label">Expected per chip</div>
+          <div class="lt-stat-value">{{ miner.expected | hashSuffix }}</div>
+        </div>
+        <div class="lt-stat">
+          <div class="lt-stat-label">ASIC temperature</div>
+          <div class="lt-stat-value">
+            {{ miner.info.temp | number: '1.0-1' }}@if (miner.info.temp2 > 0) { / {{ miner.info.temp2 | number: '1.0-1' }}} °C
+          </div>
+        </div>
+        <div class="lt-stat">
+          <div class="lt-stat-label">Settings now</div>
+          <div class="lt-stat-value">{{ miner.info.frequency | number: '1.0-0' }} MHz / {{ miner.info.coreVoltage }} mV</div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mt-4">
+        @for (chip of miner.chips; track $index) {
+          <div class="lt-stat">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-semibold">Chip {{ $index + 1 }}</span>
+              <span class="text-sm" [style.color]="colors[chip.state]">{{ labels[chip.state] }}</span>
+            </div>
+            <div class="lt-stat-value mt-1">{{ chip.hashrate | hashSuffix }}</div>
+            <div class="mt-2 rounded-full overflow-hidden" style="height: 6px; background: var(--color-border-content)">
+              <div class="h-full" [style.width.%]="chip.percent > 100 ? 100 : chip.percent" [style.background]="colors[chip.state]"></div>
+            </div>
+            <div class="flex justify-between text-secondary text-sm mt-1">
+              <span>{{ chip.percent | number: '1.0-0' }}% of expected</span>
+              <span>{{ chip.error | number: '1.1-1' }}% errors</span>
+            </div>
+            @if (chip.domains.length > 1) {
+              <div class="flex gap-1 mt-3">
+                @for (domain of chip.domains; track $index) {
+                  <div class="flex-1 min-w-0">
+                    <div class="rounded-full overflow-hidden" style="height: 4px; background: var(--color-border-content)">
+                      <div class="h-full bg-primary" [style.width.%]="miner.domainWidth(chip, domain)"></div>
+                    </div>
+                    <div class="text-secondary text-xs mt-1 text-center">{{ domain | number: '1.0-0' }}</div>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        }
+      </div>
+    } @else if (miner.info) {
+      <p class="mt-2 text-secondary">This miner doesn't report its chips.</p>
+    } @else {
+      <p class="mt-4 text-secondary">Loading...</p>
+    }
   }
+  <p class="text-secondary text-sm mt-4">
+    The small bars are the hashing domains inside each chip, in GH/s. The chips don't report their own temperature:
+    the temperatures come from the miner's sensors.
+  </p>
 </div>
