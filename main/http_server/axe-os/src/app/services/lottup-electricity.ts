@@ -1,5 +1,7 @@
 // Lottup AxeOS: electricity cost helpers shared by the Lottery and History pages.
 
+import { lottupLocale } from '../pipes/lottup-number.pipe';
+
 export interface IElectricity {
   price: number;        // normal / peak price per kWh
   cheapPrice: number;   // cheap-hours price per kWh, 0 = single tariff
@@ -45,6 +47,6 @@ export function money(value: number, currency: string): string {
   const digits = value >= 100 ? 0 : 2;
   const text = value >= 1e6
     ? `${(value / 1e6).toFixed(1)} million`
-    : value.toLocaleString(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+    : value.toLocaleString(lottupLocale(), { minimumFractionDigits: digits, maximumFractionDigits: digits });
   return `${text} ${currency}`;
 }

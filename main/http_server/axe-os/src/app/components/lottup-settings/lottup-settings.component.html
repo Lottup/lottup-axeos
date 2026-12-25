@@ -217,8 +217,8 @@
         <p class="text-secondary text-sm">
           Cooling:
           @if (settings.health.cooling.ready) {
-            the fan works {{ settings.health.cooling.effortVsBest | number: '1.0-0' }}% harder per watt than at its best
-            (average {{ settings.health.cooling.averageFan | number: '1.0-0' }}%). You get an alert at 30% worse.
+            the fan works {{ settings.health.cooling.effortVsBest | lottupNumber: '1.0-0' }}% harder per watt than at its best
+            (average {{ settings.health.cooling.averageFan | lottupNumber: '1.0-0' }}%). You get an alert at 30% worse.
             <a class="text-primary cursor-pointer" (click)="resetCooling()">I just cleaned it, reset</a>
           } @else {
             needs a couple of days of history before it can compare.
