@@ -8,6 +8,15 @@ What's planned for Lottup AxeOS. Ticked items are done and tested on a real Bita
 - [ ] History of settings changes, with undo
 - [ ] Yearly counters (hashes, time, best share, energy) so next year's Wrapped counts only that year
 
+## Released in v2.15.4-lottup.6
+
+- [x] Chips page: every ASIC on its own (contributed by @meligo)
+- [x] History: lost tickets, before and after a change, and a diary of what happened (contributed by @meligo)
+- [x] Pool advisor: proven solo pools ranked by how fast they answer, and your own server (contributed by @meligo)
+- [x] Swarm always includes this miner (contributed by @meligo)
+- [x] Every tooltip in Portuguese
+- [x] Thin scrollbars in the theme's colours
+
 ## Released in v2.15.4-lottup.5
 
 - [x] Lottup Wrapped: a year-end card with your hashes, best share, closest call and achievements, and a picture to share

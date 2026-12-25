@@ -4,7 +4,7 @@ Every Lottup AxeOS release is listed here, newest first. Versions follow the ESP
 
 Downloads are on the [releases page](https://github.com/Lottup/lottup-axeos/releases).
 
-## Unreleased
+## v2.15.4-lottup.6 (2026-12-25)
 
 ### New
 * **Chips page.** See every ASIC on its own: hashrate, errors and hashing domains, averaged over a minute. Thanks to @meligo.
