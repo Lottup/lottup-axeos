@@ -75,18 +75,34 @@
     <div class="card mt-4">
       <h2>Pool advisor</h2>
       <p class="text-secondary mt-2">
-        Measures how long it takes the miner to reach well-known solo pools and the ones you have set up. A closer pool
-        gets new work to the miner a little sooner. Nothing is mined or sent: each connection is closed straight away.
-        Fees are as published by each pool.
+        Measures how quickly solo pools that have already found a block, and the ones you have set up, answer this miner from
+        where you are. The miner only says hello: nothing is mined and your address isn't sent.
       </p>
+      <p class="text-secondary mt-2">
+        Don't switch for a few milliseconds: they hardly change your odds. The fee comes off your prize.
+      </p>
+      <div class="flex flex-col md:flex-row md:items-center gap-2 mt-4">
+        <label for="ownServer" class="w-full md:w-3/12 font-medium">Your own server (optional)</label>
+        <div class="w-full md:w-9/12">
+          <input id="ownServer" class="input-text" type="text" placeholder="192.168.1.20:3333" autocomplete="off" spellcheck="false"
+            [disabled]="testingPools" [(ngModel)]="ownServer" />
+          <p class="text-secondary text-sm mt-1">
+            For a Bitcoin node at home. The node alone isn't enough: it also needs mining software on top, such as Public Pool
+            or ckpool. Enter the address and port of that software.
+          </p>
+        </div>
+      </div>
       <button class="btn mt-3" [disabled]="testingPools" (click)="testPools()">{{ testingPools ? 'Testing...' : 'Test pools' }}</button>
+      @if (testingPools && poolTest) {
+        <span class="text-secondary text-sm ml-3">{{ poolsTested }} of {{ poolTest.length }} tested</span>
+      }
       @if (poolTest) {
         <div class="mt-4 overflow-x-auto">
           <table class="lottup-table">
             <thead>
               <tr>
                 <th class="text-secondary font-medium text-left">Pool</th>
-                <th class="text-secondary font-medium text-left">Connect time</th>
+                <th class="text-secondary font-medium text-left">Answers in</th>
                 <th class="text-secondary font-medium text-left">Fee</th>
                 <th class="text-secondary font-medium text-left"></th>
               </tr>
@@ -95,13 +111,18 @@
               @for (p of poolTest; track p.host + p.port) {
                 <tr>
                   <td class="break-all" style="white-space: normal; min-width: 9rem">{{ p.host }}:{{ p.port }}</td>
-                  <td>@if (p.ms !== undefined) { {{ p.ms }} ms } @else { <span class="text-red-500">{{ p.error }}</span> }</td>
+                  <td>
+                    @if (p.ms !== undefined) { {{ p.ms < 1 ? '< 1' : p.ms }} ms }
+                    @else if (p.error) { <span class="text-red-500">{{ p.error }}</span> }
+                    @else if (p.tested) { <span class="text-secondary">not measured</span> }
+                  </td>
                   <td>{{ p.fee ?? '' }}</td>
                   <td class="text-secondary text-sm" style="white-space: normal">
                     <span class="flex flex-wrap gap-x-2">
+                      @if (p.own) { <span class="text-primary">your own server</span> }
                       @if (p.configured) { <span>in your pools</span> }
                       @if (!p.solo) { <span>not solo</span> }
-                      @if (p.host === fastestSolo) { <span class="text-primary">closest solo pool</span> }
+                      @if (p === fastestPool) { <span class="text-primary">fastest pool</span> }
                     </span>
                   </td>
                 </tr>
@@ -109,6 +130,10 @@
             </tbody>
           </table>
         </div>
+        <p class="text-secondary text-sm mt-2">
+          Fees are what each pool's own work kept back in December 2026; check the pool's site before you switch. Pools with
+          TLS or Stratum V2 in your settings aren't measured.
+        </p>
         <p class="text-secondary text-sm mt-2">To switch, change your pool on the Pool page (keep your own Bitcoin address as the user).</p>
       }
     </div>

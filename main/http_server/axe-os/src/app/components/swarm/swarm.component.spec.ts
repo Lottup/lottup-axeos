@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { HttpClient, provideHttpClient } from '@angular/common/http';
 import { provideToastr } from 'ngx-toastr';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 
 import { SwarmComponent } from './swarm.component';
 import { ModalComponent } from '../modal/modal.component';
@@ -107,5 +107,68 @@ describe('SwarmComponent', () => {
     // Verify that components inside *ngIf are rendered
     expect(element.querySelector('app-slider')).toBeTruthy();
     expect(element.querySelector('app-modal')).toBeTruthy();
+  });
+});
+
+describe('SwarmComponent own miner', () => {
+  const own = { hostname: 'own', macAddr: 'AA', ipv4: '192.168.1.10', version: 'v1', hashRate: 1000, power: 15, bestDiff: 5 };
+  const peer = { hostname: 'peer', macAddr: 'BB', ipv4: '192.168.1.20', version: 'v1', hashRate: 500, power: 10, bestDiff: 9 };
+  let fixture: ComponentFixture<SwarmComponent>;
+
+  /** `reachable`: what answers when the page calls the miners by IP address. */
+  function open(reachable: Record<string, any>, stored?: any[]) {
+    if (stored) {
+      localStorage.setItem('SWARM_DATA', JSON.stringify(stored));
+      localStorage.setItem('SWARM_VERSION', 'v1');
+    }
+    TestBed.configureTestingModule({
+      declarations: [SwarmComponent, ModalComponent, TooltipTextIconComponent],
+      imports: [ReactiveFormsModule, FormsModule, TooltipDirective, DropdownComponent, SliderComponent,
+        HashSuffixPipe, DiffSuffixPipe, DateAgoPipe, AddressPipe, SatsPipe],
+      providers: [provideHttpClient(), provideToastr()]
+    });
+    spyOn(TestBed.inject(HttpClient), 'get').and.callFake(((url: string) => {
+      if (!url.startsWith('http')) return of({});   // the theme settings
+      const host = new URL(url).hostname;
+      const info = host === window.location.hostname ? own : reachable[host];
+      if (!info) return throwError(() => new Error('unreachable'));
+      return of(url.endsWith('/asic') ? { ASICModel: 'BM1370', deviceModel: 'Gamma', swarmColor: 'green', asicCount: 1 } : info);
+    }) as any);
+    fixture = TestBed.createComponent(SwarmComponent);
+    fixture.detectChanges();
+    return fixture.componentInstance;
+  }
+
+  const clear = () => ['SWARM_DATA', 'SWARM_VERSION', 'SWARM_SORTING', 'SWARM_GRID_VIEW'].forEach(k => localStorage.removeItem(k));
+  beforeEach(clear);
+  afterEach(() => { fixture.destroy(); clear(); });
+
+  it('is listed and counted when the scan misses it', () => {
+    const c = open({ '192.168.1.20': peer });
+    expect(c.swarm.map(d => d.hostname).sort()).toEqual(['own', 'peer']);
+    expect(c.swarm.find(d => d.hostname === 'own').deviceModel).toBe('Gamma');
+    expect(c.totals).toEqual({ hashRate: 1500, power: 25, bestDiff: 9 });
+  });
+
+  it('is listed once when the scan finds it too', () => {
+    const c = open({ '192.168.1.10': own, '192.168.1.20': peer });
+    expect(c.swarm.map(d => d.hostname).sort()).toEqual(['own', 'peer']);
+  });
+
+  it('is added to a saved swarm without it', () => {
+    const c = open({ '192.168.1.10': own, '192.168.1.20': peer }, [{ ...peer, address: 'peer', connectionAddress: '192.168.1.20' }]);
+    expect(c.swarm.map(d => d.hostname).sort()).toEqual(['own', 'peer']);
+    expect(JSON.parse(localStorage.getItem('SWARM_DATA')!).length).toBe(2);
+  });
+
+  it('replaces its entry under a previous IP address', () => {
+    const c = open({ '192.168.1.10': own }, [{ ...own, address: 'own', ipv4: '192.168.1.99', connectionAddress: '192.168.1.99' }]);
+    expect(c.swarm.map(d => d.connectionAddress)).toEqual(['192.168.1.10']);
+  });
+
+  it('can be removed only for other miners', () => {
+    open({ '192.168.1.10': own, '192.168.1.20': peer });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('.pi-trash').length).toBe(1);
   });
 });

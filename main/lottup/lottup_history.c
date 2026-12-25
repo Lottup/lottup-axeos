@@ -6,6 +6,7 @@
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_spiffs.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
@@ -41,6 +42,8 @@ static int count;
 static int head;                // next write position
 static char path[48];
 static bool persistent;
+static int since_boot;          // records added since the miner started
+static volatile bool ready;     // storage mounted and records loaded
 
 static void ring_push(const record_t * r)
 {
@@ -120,6 +123,7 @@ static void history_task(void * arg)
     mount_storage();
     xSemaphoreTake(lock, portMAX_DELAY);
     load();
+    ready = true;
     xSemaphoreGive(lock);
 
     double hr = 0, err = 0, temp = 0, vr = 0, power = 0, fan = 0;
@@ -161,9 +165,33 @@ static void history_task(void * arg)
 
         xSemaphoreTake(lock, portMAX_DELAY);
         ring_push(&r);
+        since_boot++;
         save(&r);
         xSemaphoreGive(lock);
     }
+}
+
+time_t lottup_history_on_until(void)
+{
+    time_t until = 0;
+    int untimed = 0;    // records from before the clock was set also mean it was on
+    if (!records || !lock) return 0;
+    xSemaphoreTake(lock, portMAX_DELAY);
+    for (int i = count - 1 - since_boot; i >= 0 && !until; i--) {
+        const record_t * r = ring_get(i);
+        if (r->timestamp) until = (time_t) r->timestamp + untimed * RECORD_EVERY_S;
+        else untimed++;
+    }
+    xSemaphoreGive(lock);
+    return until;
+}
+
+bool lottup_history_file(const char * name, char * out, size_t len)
+{
+    out[0] = '\0';
+    if (!ready) return false;
+    if (persistent) snprintf(out, len, "%s/%s", GLOBAL_STATE->filesystem_is_available ? "" : OWN_MOUNT, name);
+    return true;
 }
 
 void lottup_history_start(GlobalState * global_state)
@@ -207,6 +235,45 @@ bool lottup_history_stats(time_t since, float (*price_at)(time_t when), lottup_h
     return out->records > 0;
 }
 
+static double round_to(double value, int steps)
+{
+    return (int64_t) (value * steps + 0.5) / (double) steps;
+}
+
+cJSON * lottup_history_period_json(uint32_t from, uint32_t to)
+{
+    cJSON * root = cJSON_CreateObject();
+    if (!root || !records || !lock) return root;
+
+    double hr = 0, err = 0, temp = 0, vr = 0, power = 0, fan = 0;
+    int n = 0;
+    xSemaphoreTake(lock, portMAX_DELAY);
+    for (int i = 0; i < count; i++) {
+        const record_t * r = ring_get(i);
+        // A record covers the 15 minutes before its time: only whole ones count
+        if (!r->timestamp || r->timestamp > to || r->timestamp < (int64_t) from + RECORD_EVERY_S || r->hashrate <= 0) continue;
+        hr += r->hashrate;
+        err += r->error_pct;
+        temp += r->temp;
+        vr += r->vr_temp;
+        power += r->power;
+        fan += r->fan_pct;
+        n++;
+    }
+    xSemaphoreGive(lock);
+
+    cJSON_AddNumberToObject(root, "records", n);
+    cJSON_AddNumberToObject(root, "intervalSeconds", RECORD_EVERY_S);
+    if (!n) return root;
+    cJSON_AddNumberToObject(root, "hashrate", round_to(hr / n, 10));
+    cJSON_AddNumberToObject(root, "errorPercentage", round_to(err / n, 100));
+    cJSON_AddNumberToObject(root, "temp", round_to(temp / n, 10));
+    cJSON_AddNumberToObject(root, "vrTemp", round_to(vr / n, 10));
+    cJSON_AddNumberToObject(root, "power", round_to(power / n, 10));
+    cJSON_AddNumberToObject(root, "fanspeed", round_to(fan / n, 10));
+    return root;
+}
+
 int lottup_history_fan_per_watt(time_t since, double * fan_per_watt, double * avg_fan)
 {
     *fan_per_watt = 0;
@@ -228,6 +295,82 @@ int lottup_history_fan_per_watt(time_t since, double * fan_per_watt, double * av
         *avg_fan = fan / n;
     }
     return n;
+}
+
+// The samples since the last record are lost in a restart, so a gap up to this
+// long is a restart and not time spent switched off.
+#define RESTART_GAP_S (RECORD_EVERY_S + 60)
+
+typedef struct {
+    int64_t off, longest;
+    int times;
+} off_time_t;
+
+static void add_off(off_time_t * o, int64_t seconds)
+{
+    if (seconds <= RESTART_GAP_S) return;
+    o->off += seconds;
+    o->times++;
+    if (seconds > o->longest) o->longest = seconds;
+}
+
+cJSON * lottup_history_lost_json(uint32_t hours)
+{
+    cJSON * root = cJSON_CreateObject();
+    int64_t now = time(NULL);
+    if (!root || !records || !lock || now < 1600000000) return root;
+
+    int64_t since = now - (int64_t) hours * 3600;
+    int64_t start = 0, prev = 0, idle = 0;
+    int untimed = 0, untimed_idle = 0, mining = 0;
+    double hr = 0;
+    off_time_t off = {0};
+
+    xSemaphoreTake(lock, portMAX_DELAY);
+    for (int i = 0; i < count; i++) {
+        const record_t * r = ring_get(i);
+        int64_t t = r->timestamp;
+        if (!t) {   // the clock wasn't set yet, but the miner was on
+            untimed++;
+            if (r->hashrate <= 0) untimed_idle++;
+            continue;
+        }
+        if (t > now) continue;
+        if (t > since) {
+            int64_t from = prev ? prev : t - RECORD_EVERY_S;
+            if (from < since) from = since;
+            if (!start) start = from;
+            if (t > from) {
+                add_off(&off, t - from - (int64_t) (untimed + 1) * RECORD_EVERY_S);
+                if (prev) idle += (int64_t) untimed_idle * RECORD_EVERY_S;
+                if (r->hashrate > 0) {
+                    hr += r->hashrate;
+                    mining++;
+                } else {
+                    idle += t - from < RECORD_EVERY_S ? t - from : RECORD_EVERY_S;
+                }
+            }
+        }
+        prev = t;
+        untimed = untimed_idle = 0;
+    }
+    xSemaphoreGive(lock);
+    if (!start) {
+        if (!prev) return root;
+        start = since;          // nothing recorded in the whole period
+    }
+
+    // Back on after being off, with the first new record still to come
+    int64_t last = prev > since ? prev : since;
+    add_off(&off, now - last - esp_timer_get_time() / 1000000);
+
+    cJSON_AddNumberToObject(root, "seconds", (double) (now - start));
+    cJSON_AddNumberToObject(root, "offSeconds", (double) off.off);
+    cJSON_AddNumberToObject(root, "offTimes", off.times);
+    cJSON_AddNumberToObject(root, "longestOffSeconds", (double) off.longest);
+    cJSON_AddNumberToObject(root, "idleSeconds", (double) idle);
+    cJSON_AddNumberToObject(root, "hashrate", mining ? (int) (hr / mining * 10) / 10.0 : 0);
+    return root;
 }
 
 cJSON * lottup_history_json(uint32_t hours, uint32_t max_points)

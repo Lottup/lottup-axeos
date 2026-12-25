@@ -38,10 +38,14 @@ import { ScoreboardComponent } from './components/scoreboard/scoreboard.componen
 import { SwarmUpdateComponent } from './components/swarm-update/swarm-update.component';
 import { AutotuneComponent } from './components/autotune/autotune.component';
 import { LotteryComponent } from './components/lottery/lottery.component';
+import { ChipsComponent } from './components/chips/chips.component';
 import { HistoryComponent } from './components/history/history.component';
+import { HistoryCompareComponent } from './components/history-compare/history-compare.component';
 import { LottupSettingsComponent } from './components/lottup-settings/lottup-settings.component';
 import { LottupUpdateComponent } from './components/lottup-update/lottup-update.component';
+import { EventDiaryComponent } from './components/event-diary/event-diary.component';
 import { ThemeConfigComponent } from './components/design/theme-config.component';
+import { LostTicketsComponent } from './components/lost-tickets/lost-tickets.component';
 import { DesignComponent } from './components/design/design.component';
 import { AppLayoutModule } from './layout/app.layout.module';
 import { ANSIPipe } from './pipes/ansi.pipe';
@@ -79,10 +83,14 @@ const components = [
     SwarmUpdateComponent,
     AutotuneComponent,
     LotteryComponent,
+    ChipsComponent,
     HistoryComponent,
+    HistoryCompareComponent,
     LottupSettingsComponent,
     LottupUpdateComponent,
+    EventDiaryComponent,
     ThemeConfigComponent,
+    LostTicketsComponent,
     DesignComponent,
     DialogListComponent
   ],

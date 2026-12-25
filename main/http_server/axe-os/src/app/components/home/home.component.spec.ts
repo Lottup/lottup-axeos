@@ -76,6 +76,7 @@ const mockSystemInfo: ISystemInfo = {
     asics: [
       {
         errorCount: 0,
+        errorHashrate: 0,
         domains: [500],
         total: 500
       }

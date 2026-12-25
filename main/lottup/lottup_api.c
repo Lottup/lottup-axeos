@@ -24,6 +24,7 @@
 #include "lottup_health.h"
 #include "lottup_pools.h"
 #include "lottup_netwatch.h"
+#include "lottup_events.h"
 #include "lottup_achievements.h"
 #include "lottup_screen.h"
 
@@ -143,6 +144,7 @@ static cJSON * settings_json(void)
     lottup_achievements_settings_json(root);
     lottup_screen_settings_json(root);
     lottup_update_settings_json(root);
+    lottup_pools_settings_json(root);
     return root;
 }
 
@@ -204,6 +206,7 @@ static cJSON * backup_json(void)
     lottup_achievements_settings_json(lottup);
     lottup_screen_settings_json(lottup);
     lottup_update_settings_json(lottup);
+    lottup_pools_settings_json(lottup);
     char token[96];
     lottup_alerts_get_telegram_token(token, sizeof(token));
     cJSON * alerts = cJSON_GetObjectItem(lottup, "alerts");
@@ -255,6 +258,7 @@ static esp_err_t GET_lottup(httpd_req_t * req)
     }
 
     if (path_is(req, "/api/lottup/settings")) return send_json(req, settings_json());
+    if (path_is(req, "/api/lottup/pools")) return send_json(req, lottup_pools_list());
     if (path_is(req, "/api/lottup/backup")) {
         if (lottup_api_reject_if_locked(req)) return ESP_OK;
         httpd_resp_set_hdr(req, "Content-Disposition", "attachment; filename=\"lottup-backup.json\"");
@@ -263,10 +267,17 @@ static esp_err_t GET_lottup(httpd_req_t * req)
     if (path_is(req, "/api/lottup/update/check")) return send_json(req, lottup_update_check());
     if (path_is(req, "/api/lottup/update/status")) return send_json(req, lottup_update_status());
     if (path_is(req, "/api/lottup/network")) return send_json(req, lottup_netwatch_json());
+    if (path_is(req, "/api/lottup/events")) return send_json(req, lottup_events_json());
     if (path_is(req, "/api/lottup/achievements")) return send_json(req, lottup_achievements_json());
+    if (path_is(req, "/api/lottup/history/lost")) {
+        return send_json(req, lottup_history_lost_json(query_u32(req, "hours", 720)));
+    }
     if (path_is(req, "/api/lottup/history")) {
         uint32_t hours = query_u32(req, "hours", 168);
         return send_json(req, lottup_history_json(hours, HISTORY_MAX_POINTS));
+    }
+    if (path_is(req, "/api/lottup/history/period")) {
+        return send_json(req, lottup_history_period_json(query_u32(req, "from", 0), query_u32(req, "to", UINT32_MAX)));
     }
 
     httpd_resp_send_err(req, HTTPD_404_NOT_FOUND, "Not found");
@@ -293,15 +304,6 @@ static esp_err_t POST_lottup(httpd_req_t * req)
             return ESP_OK;
         }
         return send_json(req, lottup_update_status());
-    }
-
-    if (path_is(req, "/api/lottup/pools/test")) {
-        cJSON * r = lottup_pools_test();
-        if (!r) {
-            httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Could not run the pool test right now");
-            return ESP_OK;
-        }
-        return send_json(req, r);
     }
 
     if (path_is(req, "/api/lottup/cooling/reset")) {
@@ -360,6 +362,16 @@ static esp_err_t POST_lottup(httpd_req_t * req)
                 res = send_json(req, settings_json());
             }
         }
+    } else if (path_is(req, "/api/lottup/pools/test")) {
+        // One server per request, so the web server isn't held up for long
+        cJSON * host = cJSON_GetObjectItem(body, "host");
+        cJSON * port = cJSON_GetObjectItem(body, "port");
+        bool known = false;
+        cJSON * r = cJSON_IsString(host) && cJSON_IsNumber(port)
+                        ? lottup_pools_test(host->valuestring, (uint16_t) port->valueint, &known) : NULL;
+        if (r) res = send_json(req, r);
+        else if (!known) httpd_resp_send_err(req, HTTPD_404_NOT_FOUND, "That server isn't on the list");
+        else httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Could not run the pool test right now");
     } else if (path_is(req, "/api/lottup/screen/wake")) {
         // As long as the Sleep setting (display timeout, in minutes) says;
         // a minute when the screen is set to always off or always on.
@@ -393,6 +405,8 @@ static esp_err_t POST_lottup(httpd_req_t * req)
                 httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Screen schedule: times must be within the day");
             } else if (!lottup_update_apply_json(body)) {
                 httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Automatic updates: install time must be within the day");
+            } else if (!lottup_pools_apply_json(body)) {
+                httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Your own server: use an address like 192.168.1.20:3333");
             } else if (!electricity_apply(body)) {
                 httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Electricity: prices from 0 to 10 per kWh, currency up to 7 characters");
             } else {
