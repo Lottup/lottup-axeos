@@ -8,7 +8,8 @@
 typedef struct GlobalState GlobalState;
 
 // Lottup AxeOS: small milestones on the way to a block (best share clubs,
-// near misses, uptime, total work, a finished autotune, the block itself).
+// near misses, uptime, total work, hashrate, efficiency, nights, a finished
+// autotune, a halving, the block itself).
 // Each one is kept with the date it was reached, with an optional alert.
 
 void lottup_achievements_init(GlobalState * global_state);

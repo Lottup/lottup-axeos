@@ -16,6 +16,9 @@ void lottup_screen_init(void);
 // display task.
 bool lottup_screen_night(void);
 
+// True if "Screen at night" is turned on, whatever the time.
+bool lottup_screen_night_enabled(void);
+
 // Lights the screen for `seconds`, whatever the timeout or night schedule.
 void lottup_screen_wake(int seconds);
 

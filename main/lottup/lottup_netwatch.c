@@ -69,6 +69,11 @@ void lottup_netwatch_init(GlobalState * global_state)
     next_poll_us = (int64_t) FIRST_POLL_S * 1000000;
 }
 
+uint32_t lottup_netwatch_height(void)
+{
+    return net.height;
+}
+
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
