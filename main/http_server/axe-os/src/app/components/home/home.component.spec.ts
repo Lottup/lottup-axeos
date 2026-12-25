@@ -18,6 +18,7 @@ import { DiffSuffixPipe } from 'src/app/pipes/diff-suffix.pipe';
 import { DateAgoPipe } from 'src/app/pipes/date-ago.pipe';
 import { AddressPipe } from 'src/app/pipes/address.pipe';
 import { SatsPipe } from 'src/app/pipes/sats.pipe';
+import { LottupNumberPipe } from 'src/app/pipes/lottup-number.pipe';
 import { ByteSuffixPipe } from 'src/app/pipes/byte-suffix.pipe';
 import { HeatmapLightnessPipe } from 'src/app/pipes/heatmap-lightness.pipe';
 
@@ -167,6 +168,7 @@ describe('HomeComponent', () => {
         ProgressbarComponent,
         TooltipDirective,
         HashSuffixPipe,
+        LottupNumberPipe,
         DiffSuffixPipe,
         DateAgoPipe,
         AddressPipe,

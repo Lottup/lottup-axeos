@@ -7,7 +7,7 @@
       @for (metric of [
         { label: 'Total Devices', value: swarm.length },
         { label: 'Total Hashrate', value: totals.hashRate | hashSuffix},
-        { label: 'Total Power', value: (totals.power | number: '1.1-1')  + ' W' },
+        { label: 'Total Power', value: (totals.power | lottupNumber: '1.1-1')  + ' W' },
         { label: 'Best Diff', value: totals.bestDiff | diffSuffix }
         ]; track metric) {
         <div class="w-1/2 xl:w-1/4 px-2 mb-4">
@@ -182,10 +182,10 @@
                   </span>
                   <div>
                     <span class="text-secondary cursor-pointer mr-2" appTooltip="Shares Rejected" tooltipPosition="top">
-                      {{axe.sharesRejected | number: '1.0-0'}}
+                      {{axe.sharesRejected | lottupNumber: '1.0-0'}}
                     </span>
                     <span class="cursor-pointer font-medium" appTooltip="Shares Accepted" tooltipPosition="top">
-                      {{axe.sharesAccepted | number: '1.0-0'}}
+                      {{axe.sharesAccepted | lottupNumber: '1.0-0'}}
                     </span>
                   </div>
                   <div>
@@ -199,24 +199,24 @@
                   <div>
                     @if (axe.vrTemp) {
                       <span class="text-secondary cursor-pointer mr-2" [ngClass]="{'text-red-500 font-bold': axe.vrTemp > 105}" appTooltip="Voltage Regulator Temperature" tooltipPosition="top">
-                        {{axe.vrTemp | number: '1.0-1'}} °C
+                        {{axe.vrTemp | lottupNumber: '1.0-1'}} °C
                       </span>
                     }
                     @if (axe.temp2 > 0) {
                       <span class="cursor-pointer mr-2" [ngClass]="{'text-red-500 font-bold': axe.temp2 > 70}" appTooltip="ASIC Temperature 2" tooltipPosition="top">
-                        {{axe.temp2 | number: '1.0-1'}} °C
+                        {{axe.temp2 | lottupNumber: '1.0-1'}} °C
                       </span>
                     }
                     <span class="cursor-pointer" [ngClass]="{'text-red-500 font-bold': axe.temp > 70}" appTooltip="ASIC Temperature{{ axe.temp2 > 0 ? ' 1' : '' }}" tooltipPosition="top">
                       @if (axe.temp > 0) {
-                        {{axe.temp | number: '1.0-1'}} °C
+                        {{axe.temp | lottupNumber: '1.0-1'}} °C
                       } @else {
                         --
                       }
                     </span>
                   </div>
                   <span class="cursor-pointer text-sm font-medium" appTooltip="Power" tooltipPosition="top">
-                    {{axe.power | number: '1.1-1'}} W
+                    {{axe.power | lottupNumber: '1.1-1'}} W
                   </span>
                   <span class="cursor-pointer text-sm" appTooltip="Pool Diff" tooltipPosition="top">
                     {{axe.poolDifficulty}}
@@ -282,10 +282,10 @@
                   <td class="py-3 px-2 font-medium">{{axe.hashRate | hashSuffix}}</td>
                   <td class="py-3 px-2">
                     <p class="cursor-pointer m-0 font-medium" appTooltip="Shares Accepted" tooltipPosition="top">
-                      {{axe.sharesAccepted | number: '1.0-0'}}
+                      {{axe.sharesAccepted | lottupNumber: '1.0-0'}}
                     </p>
                     <p class="text-secondary cursor-pointer m-0 text-xs" appTooltip="Shares Rejected" tooltipPosition="top">
-                      {{axe.sharesRejected | number: '1.0-0'}}
+                      {{axe.sharesRejected | lottupNumber: '1.0-0'}}
                     </p>
                   </td>
                   <td class="py-3 px-2">
@@ -299,23 +299,23 @@
                   <td class="py-3 px-2 cursor-pointer text-sm" appTooltip="Uptime: {{axe.uptimeSeconds | dateAgo}}" tooltipPosition="top">
                     {{axe.uptimeSeconds | dateAgo: {intervals: 1} }}
                   </td>
-                  <td class="py-3 px-2 text-sm font-medium">{{axe.power | number: '1.1-1'}} W</td>
+                  <td class="py-3 px-2 text-sm font-medium">{{axe.power | lottupNumber: '1.1-1'}} W</td>
                   <td class="py-3 px-2">
                     <p class="cursor-pointer m-0 text-sm" [ngClass]="{'text-red-500 font-bold': axe.temp > 70}" appTooltip="ASIC Temperature{{ axe.temp2 > 0 ? ' 1' : '' }}" tooltipPosition="top">
                       @if (axe.temp > 0) {
-                        {{axe.temp | number: '1.0-1'}} °C
+                        {{axe.temp | lottupNumber: '1.0-1'}} °C
                       } @else {
                         --
                       }
                     </p>
                     @if (axe.temp2 > 0) {
                       <p class="cursor-pointer m-0 text-sm" [ngClass]="{'text-red-500 font-bold': axe.temp2 > 70}" appTooltip="ASIC Temperature 2" tooltipPosition="top">
-                        {{axe.temp2 | number: '1.0-1'}} °C
+                        {{axe.temp2 | lottupNumber: '1.0-1'}} °C
                       </p>
                     }
                     @if (axe.vrTemp) {
                       <p class="text-secondary cursor-pointer m-0 text-xs" [ngClass]="{'text-red-500 font-bold': axe.vrTemp > 105}" appTooltip="Voltage Regulator Temperature" tooltipPosition="top">
-                        {{axe.vrTemp | number: '1.0-1'}} °C
+                        {{axe.vrTemp | lottupNumber: '1.0-1'}} °C
                       </p>
                     }
                   </td>
