@@ -32,4 +32,8 @@ int lottup_history_fan_per_watt(time_t since, double * fan_per_watt, double * av
 // Returns the last `hours` of history, downsampled to at most `max_points`.
 cJSON * lottup_history_json(uint32_t hours, uint32_t max_points);
 
+// How much of the last `hours` the miner spent hashing, and how long it was
+// off (no records at all) or on without hashing (paused, no pool, overheated).
+cJSON * lottup_history_lost_json(uint32_t hours);
+
 #endif /* LOTTUP_HISTORY_H_ */

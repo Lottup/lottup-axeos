@@ -267,6 +267,9 @@ static esp_err_t GET_lottup(httpd_req_t * req)
     if (path_is(req, "/api/lottup/update/status")) return send_json(req, lottup_update_status());
     if (path_is(req, "/api/lottup/network")) return send_json(req, lottup_netwatch_json());
     if (path_is(req, "/api/lottup/achievements")) return send_json(req, lottup_achievements_json());
+    if (path_is(req, "/api/lottup/history/lost")) {
+        return send_json(req, lottup_history_lost_json(query_u32(req, "hours", 720)));
+    }
     if (path_is(req, "/api/lottup/history")) {
         uint32_t hours = query_u32(req, "hours", 168);
         return send_json(req, lottup_history_json(hours, HISTORY_MAX_POINTS));

@@ -6,6 +6,7 @@
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_spiffs.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
@@ -228,6 +229,82 @@ int lottup_history_fan_per_watt(time_t since, double * fan_per_watt, double * av
         *avg_fan = fan / n;
     }
     return n;
+}
+
+// The samples since the last record are lost in a restart, so a gap up to this
+// long is a restart and not time spent switched off.
+#define RESTART_GAP_S (RECORD_EVERY_S + 60)
+
+typedef struct {
+    int64_t off, longest;
+    int times;
+} off_time_t;
+
+static void add_off(off_time_t * o, int64_t seconds)
+{
+    if (seconds <= RESTART_GAP_S) return;
+    o->off += seconds;
+    o->times++;
+    if (seconds > o->longest) o->longest = seconds;
+}
+
+cJSON * lottup_history_lost_json(uint32_t hours)
+{
+    cJSON * root = cJSON_CreateObject();
+    int64_t now = time(NULL);
+    if (!root || !records || !lock || now < 1600000000) return root;
+
+    int64_t since = now - (int64_t) hours * 3600;
+    int64_t start = 0, prev = 0, idle = 0;
+    int untimed = 0, untimed_idle = 0, mining = 0;
+    double hr = 0;
+    off_time_t off = {0};
+
+    xSemaphoreTake(lock, portMAX_DELAY);
+    for (int i = 0; i < count; i++) {
+        const record_t * r = ring_get(i);
+        int64_t t = r->timestamp;
+        if (!t) {   // the clock wasn't set yet, but the miner was on
+            untimed++;
+            if (r->hashrate <= 0) untimed_idle++;
+            continue;
+        }
+        if (t > now) continue;
+        if (t > since) {
+            int64_t from = prev ? prev : t - RECORD_EVERY_S;
+            if (from < since) from = since;
+            if (!start) start = from;
+            if (t > from) {
+                add_off(&off, t - from - (int64_t) (untimed + 1) * RECORD_EVERY_S);
+                if (prev) idle += (int64_t) untimed_idle * RECORD_EVERY_S;
+                if (r->hashrate > 0) {
+                    hr += r->hashrate;
+                    mining++;
+                } else {
+                    idle += t - from < RECORD_EVERY_S ? t - from : RECORD_EVERY_S;
+                }
+            }
+        }
+        prev = t;
+        untimed = untimed_idle = 0;
+    }
+    xSemaphoreGive(lock);
+    if (!start) {
+        if (!prev) return root;
+        start = since;          // nothing recorded in the whole period
+    }
+
+    // Back on after being off, with the first new record still to come
+    int64_t last = prev > since ? prev : since;
+    add_off(&off, now - last - esp_timer_get_time() / 1000000);
+
+    cJSON_AddNumberToObject(root, "seconds", (double) (now - start));
+    cJSON_AddNumberToObject(root, "offSeconds", (double) off.off);
+    cJSON_AddNumberToObject(root, "offTimes", off.times);
+    cJSON_AddNumberToObject(root, "longestOffSeconds", (double) off.longest);
+    cJSON_AddNumberToObject(root, "idleSeconds", (double) idle);
+    cJSON_AddNumberToObject(root, "hashrate", mining ? (int) (hr / mining * 10) / 10.0 : 0);
+    return root;
 }
 
 cJSON * lottup_history_json(uint32_t hours, uint32_t max_points)

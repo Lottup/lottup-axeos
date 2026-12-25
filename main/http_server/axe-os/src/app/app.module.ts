@@ -42,6 +42,7 @@ import { HistoryComponent } from './components/history/history.component';
 import { LottupSettingsComponent } from './components/lottup-settings/lottup-settings.component';
 import { LottupUpdateComponent } from './components/lottup-update/lottup-update.component';
 import { ThemeConfigComponent } from './components/design/theme-config.component';
+import { LostTicketsComponent } from './components/lost-tickets/lost-tickets.component';
 import { DesignComponent } from './components/design/design.component';
 import { AppLayoutModule } from './layout/app.layout.module';
 import { ANSIPipe } from './pipes/ansi.pipe';
@@ -83,6 +84,7 @@ const components = [
     LottupSettingsComponent,
     LottupUpdateComponent,
     ThemeConfigComponent,
+    LostTicketsComponent,
     DesignComponent,
     DialogListComponent
   ],
