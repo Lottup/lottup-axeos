@@ -1,8 +1,9 @@
 import { Component, OnDestroy } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Subject, catchError, forkJoin, of, switchMap, takeUntil, timer } from 'rxjs';
+import { Observable, Subject, catchError, forkJoin, map, of, switchMap, takeUntil, timeout, timer } from 'rxjs';
 import { ICheapWindow, IElectricity, costOf, hasPrices, money } from 'src/app/services/lottup-electricity';
 import { LottupI18nService } from 'src/app/services/lottup-i18n.service';
+import { lottupNumber } from 'src/app/pipes/lottup-number.pipe';
 
 // Lottup AxeOS: your real odds of finding a block, solo.
 
@@ -22,7 +23,28 @@ interface IInfo {
   version?: string;
   ASICModel?: string;
   uptimeSeconds: number;
+  macAddr?: string;
 }
+
+/** One miner on the network: this one, or one the Swarm page found. */
+export interface ILotteryMiner {
+  name: string;
+  link?: string;         // not set for this miner
+  online: boolean;
+  hashrate: number;      // GH/s
+  power: number;         // W
+  bestDiff: number;
+  bestSessionDiff: number;
+  blockFound: number;
+  totalHashes: number;
+  uptimeSeconds: number;
+  macAddr?: string;
+  top: IScoreboardEntry[];
+  achievements: IAchievement[];   // empty when its firmware has none
+}
+
+const SWARM_DATA = 'SWARM_DATA';   // written by the Swarm page
+const SCOPE_KEY = 'LOTTUP_LOTTERY_SCOPE';
 
 interface IPrices {
   [currency: string]: number;
@@ -37,6 +59,7 @@ interface IDifficultyAdjustment {
 
 const NETWORK_INFO_KEY = 'LOTTUP_NETWORK_INFO';
 const SEEN_CLOSEST_KEY = 'LOTTUP_SEEN_CLOSEST';
+const TEAM_KEY = 'LOTTUP_TEAM_ACHIEVEMENTS';   // { id: unix time unlocked }
 const MEMPOOL = 'https://mempool.space/api/v1';
 
 /** Bitcoin network as the miner sees it (GET /api/lottup/network). */
@@ -54,7 +77,7 @@ interface IAchievement {
   id: string;
   title: string;
   description: string;
-  kind: 'best' | 'near' | 'uptime' | 'hashes' | 'flag';
+  kind: 'best' | 'near' | 'uptime' | 'hashes' | 'hashrate' | 'efficiency' | 'shares' | 'nights' | 'miners' | 'flag';
   target: number;
   value: number;
   unlocked: number;   // unix time, 0 = not yet
@@ -72,7 +95,10 @@ interface IScoreboardEntry {
 })
 export class LotteryComponent implements OnDestroy {
   public info?: IInfo;
-  public top: IScoreboardEntry[] = [];
+  public others: ILotteryMiner[] = [];
+  public scope: 'swarm' | 'this' = 'swarm';
+  private ownTop: IScoreboardEntry[] = [];
+  private teamUnlocked: Record<string, number> = {};
   public electricity?: IElectricity;
   public payout?: { state: string; detail: string };
   public closestCall?: { difficulty: number; time: number };
@@ -83,7 +109,7 @@ export class LotteryComponent implements OnDestroy {
   public prices?: IPrices;
   public adjustment?: IDifficultyAdjustment;
   public net?: INetwatch;
-  public achievements: IAchievement[] = [];
+  private ownAchievements: IAchievement[] = [];
 
   private destroy$ = new Subject<void>();
   private network$ = new Subject<void>();
@@ -97,6 +123,8 @@ export class LotteryComponent implements OnDestroy {
       this.maybeCelebrate();
       this.cheapWindow = { cheapStart: s.schedule.cheapStart, cheapEnd: s.schedule.cheapEnd };
     });
+    try { if (localStorage.getItem(SCOPE_KEY) === 'this') this.scope = 'this'; } catch { }
+    try { this.teamUnlocked = JSON.parse(localStorage.getItem(TEAM_KEY) || '{}') || {}; } catch { }
     try { this.networkInfo = localStorage.getItem(NETWORK_INFO_KEY) === 'on'; } catch { }
     if (this.networkInfo) this.startNetworkInfo();
 
@@ -108,7 +136,7 @@ export class LotteryComponent implements OnDestroy {
       takeUntil(this.destroy$)
     ).subscribe(({ net, achievements }) => {
       this.net = net;
-      this.achievements = achievements || [];
+      this.ownAchievements = achievements || [];
     });
 
     timer(0, 10000).pipe(
@@ -119,8 +147,130 @@ export class LotteryComponent implements OnDestroy {
       takeUntil(this.destroy$)
     ).subscribe(({ info, top }) => {
       if (info) this.info = info;
-      this.top = (top || []).slice(0, 5);
+      this.ownTop = top || [];
+      this.unlockTeam();
     });
+
+    timer(0, 30000).pipe(
+      switchMap(() => this.loadOthers()),
+      takeUntil(this.destroy$)
+    ).subscribe(others => {
+      this.others = others;
+      this.unlockTeam();
+    });
+  }
+
+  // ---- The other miners on the network ----
+
+  private loadOthers(): Observable<ILotteryMiner[]> {
+    let devices: any[] = [];
+    try { devices = JSON.parse(localStorage.getItem(SWARM_DATA) || '[]') || []; } catch { }
+    const known = devices.filter(d => d?.connectionAddress && d.connectionAddress !== window.location.hostname);
+    if (!known.length) return of([]);
+    return forkJoin(known.map(device => {
+      const url = `http://${device.connectionAddress}`;
+      return forkJoin({
+        info: this.http.get<any>(`${url}/api/system/info`).pipe(timeout(8000), catchError(() => of(undefined))),
+        top: this.http.get<IScoreboardEntry[]>(`${url}/api/system/scoreboard`).pipe(timeout(8000), catchError(() => of([] as IScoreboardEntry[]))),
+        achievements: this.http.get<IAchievement[]>(`${url}/api/lottup/achievements`).pipe(timeout(8000), catchError(() => of([] as IAchievement[]))),
+      }).pipe(map(({ info, top, achievements }) =>
+        this.toMiner(info ?? device, !!info, Array.isArray(top) ? top : [], Array.isArray(achievements) ? achievements : [], url)));
+    }));
+  }
+
+  private toMiner(info: any, online: boolean, top: IScoreboardEntry[], achievements: IAchievement[], link?: string): ILotteryMiner {
+    return {
+      name: String(info.hostname || info.displayName || info.connectionAddress || link || '').replace(/\.local$/i, ''),
+      link,
+      online,
+      hashrate: online ? info.hashRate_1h || info.hashRate || info.hashRate_10m || 0 : 0,
+      power: online ? info.power || 0 : 0,
+      bestDiff: this.parseDiff(info.bestDiff),
+      bestSessionDiff: this.parseDiff(info.bestSessionDiff),
+      blockFound: Number(info.blockFound) || 0,
+      totalHashes: info.totalHashes || 0,
+      uptimeSeconds: info.totalUptimeSeconds ?? info.uptimeSeconds ?? 0,
+      macAddr: info.macAddr,
+      top,
+      achievements,
+    };
+  }
+
+  /** Some firmwares send "4.29G" instead of a number. */
+  private parseDiff(value: unknown): number {
+    if (typeof value === 'number') return value;
+    const m = /^\s*([\d.]+)\s*([kMGTPE]?)/i.exec(String(value ?? ''));
+    if (!m) return 0;
+    return parseFloat(m[1]) * 1000 ** ['', 'K', 'M', 'G', 'T', 'P', 'E'].indexOf(m[2].toUpperCase());
+  }
+
+  /** This miner first, then the others. */
+  get miners(): ILotteryMiner[] {
+    if (!this.info) return [];
+    const own = this.toMiner(this.info, true, this.ownTop, this.ownAchievements);
+    const seen = new Set<string | undefined>([own.macAddr]);
+    const others = this.others.filter(m => {
+      if (!m.macAddr) return true;
+      if (seen.has(m.macAddr)) return false;   // this miner, or one listed twice
+      seen.add(m.macAddr);
+      return true;
+    });
+    return [own, ...others];
+  }
+
+  get hasSwarm(): boolean {
+    return this.miners.length > 1;
+  }
+
+  /** The miners the numbers on this page are about. */
+  get selected(): ILotteryMiner[] {
+    return this.scope === 'swarm' ? this.miners : this.miners.slice(0, 1);
+  }
+
+  setScope(scope: 'swarm' | 'this') {
+    this.scope = scope;
+    try { localStorage.setItem(SCOPE_KEY, scope); } catch { }
+  }
+
+  private sum(pick: (m: ILotteryMiner) => number): number {
+    return this.selected.reduce((total, m) => total + pick(m), 0);
+  }
+
+  get power(): number { return this.sum(m => m.power); }
+  get blocksFound(): number { return this.sum(m => m.blockFound); }
+  get totalHashes(): number { return this.sum(m => m.totalHashes); }
+  /** How long you've been mining: the longest uptime, not the sum. */
+  get timeMining(): number { return Math.max(0, ...this.selected.map(m => m.uptimeSeconds)); }
+  get bestDiff(): number { return Math.max(0, ...this.selected.map(m => m.bestDiff)); }
+  get bestSessionDiff(): number { return Math.max(0, ...this.selected.map(m => m.bestSessionDiff)); }
+
+  get bestMiner(): string {
+    return this.selected.find(m => m.bestDiff === this.bestDiff)?.name ?? '';
+  }
+
+  /** Best shares of the selected miners together. */
+  get top(): (IScoreboardEntry & { miner: string })[] {
+    return this.selected.flatMap(m => m.top.map(s => ({ ...s, miner: m.name })))
+      .sort((a, b) => b.difficulty - a.difficulty).slice(0, this.selected.length > 1 ? 10 : 5);
+  }
+
+  /** Each achievement once: from the miner that earned it first, or else the one closest to it. */
+  get achievements(): (IAchievement & { miner: string })[] {
+    const best = new Map<string, IAchievement & { miner: string }>();
+    for (const m of this.selected) {
+      for (const a of m.achievements) {
+        const b = best.get(a.id);
+        const better = !b || (a.unlocked && b.unlocked ? a.unlocked < b.unlocked : this.progress(a) > this.progress(b));
+        if (better) best.set(a.id, { ...a, miner: m.name });
+      }
+    }
+    return [...best.values()];
+  }
+
+  /** "1 in N" for a year, for one miner. */
+  oneInYearFor(m: ILotteryMiner): string {
+    if (!m.hashrate || !this.hashesPerBlock) return '-';
+    return `1 in ${this.bigNumber(1 / -Math.expm1(-365.25 * 86400 * m.hashrate * 1e9 / this.hashesPerBlock))}`;
   }
 
   /** Hashes needed on average to find a block. */
@@ -128,9 +278,8 @@ export class LotteryComponent implements OnDestroy {
     return (this.info?.networkDifficulty ?? 0) * 2 ** 32;
   }
 
-  private get hashesPerSecond(): number {
-    const gh = this.info?.hashRate_1h || this.info?.hashRate || 0;
-    return gh * 1e9;
+  get hashesPerSecond(): number {
+    return this.sum(m => m.hashrate) * 1e9;
   }
 
   get networkHashrate(): number {
@@ -161,24 +310,24 @@ export class LotteryComponent implements OnDestroy {
   }
 
   get bestVsNetwork(): number {
-    return this.info?.networkDifficulty ? this.info.bestDiff / this.info.networkDifficulty : 0;
+    return this.info?.networkDifficulty ? this.bestDiff / this.info.networkDifficulty : 0;
   }
 
   get timesAway(): string {
     const r = this.bestVsNetwork;
-    return r > 0 ? this.bigNumber(1 / r) : '∞';
+    return r > 0 ? lottupNumber(Math.round(1 / r)) : '∞';
   }
 
   get lifetimeChance(): number {
     // From the hashes actually done, not today's hashrate
-    const hashes = this.info?.totalHashes ?? 0;
+    const hashes = this.totalHashes;
     if (hashes > 0 && this.hashesPerBlock > 0) return -Math.expm1(-hashes / this.hashesPerBlock);
-    return this.chance(this.info?.totalUptimeSeconds ?? this.info?.uptimeSeconds ?? 0);
+    return this.hashesPerBlock > 0 ? -Math.expm1(-this.sum(m => m.hashrate * 1e9 * m.uptimeSeconds) / this.hashesPerBlock) : 0;
   }
 
   /** Lifetime hashes in "blocks worth of work". */
   get lifetimeTickets(): string {
-    const hashes = this.info?.totalHashes ?? 0;
+    const hashes = this.totalHashes;
     return hashes > 0 ? this.bigNumber(hashes) : '0';
   }
 
@@ -220,11 +369,13 @@ export class LotteryComponent implements OnDestroy {
     c.fillText('Lottup AxeOS', 70, 100);
     c.fillStyle = muted;
     c.font = '26px system-ui, sans-serif';
-    c.fillText(`${this.info.hostname ?? 'Bitaxe'} · ${this.info.ASICModel ?? ''} · solo mining`, 70, 145);
+    c.fillText(this.selected.length > 1
+      ? `${this.selected.length} miners · solo mining`
+      : `${this.info.hostname ?? 'Bitaxe'} · ${this.info.ASICModel ?? ''} · solo mining`, 70, 145);
 
     const stats: [string, string][] = [
-      ['Hashrate', this.hashrate((this.info.hashRate_1h || this.info.hashRate) * 1e9)],
-      ['Best share ever', this.diff(this.info.bestDiff)],
+      ['Hashrate', this.hashrate(this.hashesPerSecond)],
+      ['Best share ever', this.diff(this.bestDiff)],
       ['Odds of a block / year', `1 in ${this.oneIn(365.25 * 86400)}`],
       ['Hashes done', this.lifetimeTickets],
     ];
@@ -240,7 +391,7 @@ export class LotteryComponent implements OnDestroy {
 
     c.fillStyle = muted;
     c.font = '22px system-ui, sans-serif';
-    const footer = this.info.blockFound > 0 ? `Blocks found: ${this.info.blockFound}!` : `Every hash is a lottery ticket.`;
+    const footer = this.blocksFound > 0 ? `Blocks found: ${this.blocksFound}!` : `Every hash is a lottery ticket.`;
     c.fillText(`${footer}   github.com/Lottup/lottup-axeos`, 70, h - 50);
 
     canvas.toBlob(blob => {
@@ -255,8 +406,10 @@ export class LotteryComponent implements OnDestroy {
 
   // ---- Lottup Wrapped: the year in one card ----
   // Shown in December and, for the year that just ended, in January.
-  // Hashes, time and best share are the miner's all-time totals (AxeOS doesn't
-  // keep them per year); achievements and the closest call are this year's.
+  // Follows the "All my miners / Only this miner" choice.
+  // Hashes, time and best share are all-time totals (AxeOS doesn't
+  // keep them per year); achievements and the closest call are this
+  // year's, and the closest call is always this miner's own.
 
   get wrappedYear(): number | null {
     const now = new Date();
@@ -277,17 +430,15 @@ export class LotteryComponent implements OnDestroy {
     return this.closestCall && this.inWrappedYear(this.closestCall.time) ? this.closestCall : undefined;
   }
 
-  private get wrappedSeconds(): number {
-    return this.info?.totalUptimeSeconds ?? this.info?.uptimeSeconds ?? 0;
-  }
-
-  /** Rough energy: today's power over the whole time mining. */
+  /** Rough energy: each miner's power today over its own time mining. */
   get wrappedKwh(): number {
-    return (this.info?.power ?? 0) * this.wrappedSeconds / 3.6e6;
+    return this.sum(m => m.power * m.uptimeSeconds) / 3.6e6;
   }
 
   get wrappedCost(): string {
-    return this.hasPrices ? this.cost(this.wrappedSeconds) : '';
+    const e = this.electricity;
+    if (!this.hasPrices || !e) return '';
+    return money(this.sum(m => costOf(m.power, m.uptimeSeconds, e, this.cheapWindow)), e.currency);
   }
 
   async wrappedImage() {
@@ -323,12 +474,16 @@ export class LotteryComponent implements OnDestroy {
     c.fillText(String(year), 72, 320);
     c.fillStyle = muted;
     c.font = `28px ${body}`;
-    c.fillText(`${this.info.hostname ?? 'Bitaxe'} · ${this.info.ASICModel ?? ''} · ${t('solo mining')}`, 80, 380);
+    const several = this.selected.length > 1;
+    const host = this.info.hostname ?? 'Bitaxe';
+    c.fillText(several
+      ? `${t(`${this.selected.length} miners`)} · ${t('solo mining')}`
+      : `${host} · ${this.info.ASICModel ?? ''} · ${t('solo mining')}`, 80, 380);
 
     const rows: [string, string, string?][] = [
       [t('Hashes done'), t(this.lifetimeTickets), t('every one a lottery ticket')],
-      [t('Time mining'), t(this.duration(this.wrappedSeconds))],
-      [t('Best share ever'), this.diff(this.info.bestDiff), t(`1 in ${this.timesAway}`) + ' ' + t('of a block')],
+      [t('Time mining'), t(this.duration(this.timeMining))],
+      [t('Best share ever'), this.diff(this.bestDiff), t(`1 in ${this.timesAway}`) + ' ' + t('of a block')],
     ];
     const closest = this.wrappedClosest;
     if (closest) rows.push([t('Closest call this year'), this.diff(closest.difficulty), new Intl.DateTimeFormat(this.i18n.lang === 'pt' ? 'pt-PT' : 'en-GB', { day: 'numeric', month: 'long' }).format(closest.time * 1000)]);
@@ -357,10 +512,12 @@ export class LotteryComponent implements OnDestroy {
 
     c.fillStyle = muted;
     c.font = `22px ${body}`;
-    c.fillText(t("All-time totals for this miner, except the closest call and achievements, which are this year's."), 80, h - 115, w - 160);
+    c.fillText(several
+      ? t(`All-time totals for all miners, except achievements (this year) and the closest call (this year, ${host} only).`)
+      : t("All-time totals for this miner, except the closest call and achievements, which are this year's."), 80, h - 115, w - 160);
     c.fillStyle = text;
     c.font = `26px ${body}`;
-    const footer = this.info.blockFound > 0 ? t(`Blocks found: ${this.info.blockFound}!`) : t('Every hash is a lottery ticket.');
+    const footer = this.blocksFound > 0 ? t(`Blocks found: ${this.blocksFound}!`) : t('Every hash is a lottery ticket.');
     c.fillText(footer, 80, h - 65);
     c.fillStyle = orange;
     c.textAlign = 'right';
@@ -389,7 +546,7 @@ export class LotteryComponent implements OnDestroy {
   /** Electricity cost of running at today's power for `seconds`. */
   cost(seconds: number): string {
     if (!this.electricity || !this.info) return '';
-    return money(costOf(this.info.power, seconds, this.electricity, this.cheapWindow), this.electricity.currency);
+    return money(costOf(this.power, seconds, this.electricity, this.cheapWindow), this.electricity.currency);
   }
 
   // ---- Network context from mempool.space (opt-in, the browser connects) ----
@@ -463,30 +620,61 @@ export class LotteryComponent implements OnDestroy {
     return this.achievements.filter(a => a.unlocked).length;
   }
 
-  /** 0..1 towards an achievement (log scale for the big numbers). */
+  /** Achievements of all the miners together. Only this browser sees them all, so it keeps the dates. */
+  get teamAchievements(): IAchievement[] {
+    const miners = this.miners;
+    const total = (pick: (m: ILotteryMiner) => number) => miners.reduce((t, m) => t + pick(m), 0);
+    const list: Omit<IAchievement, 'unlocked'>[] = [
+      { id: 'team3', title: 'Team player', description: '3 miners online at once', kind: 'miners', target: 3, value: total(m => m.online ? 1 : 0) },
+      { id: 'team10t', title: 'Mining farm', description: '10 TH/s together', kind: 'hashrate', target: 1e4, value: total(m => m.hashrate) },
+      { id: 'team100e', title: 'Teamwork', description: '100 EH of work done together', kind: 'hashes', target: 1e20, value: total(m => m.totalHashes) },
+    ];
+    return list.map(a => ({ ...a, unlocked: this.teamUnlocked[a.id] ?? 0 }));
+  }
+
+  get teamUnlockedCount(): number {
+    return this.teamAchievements.filter(a => a.unlocked).length;
+  }
+
+  private unlockTeam() {
+    if (!this.hasSwarm) return;
+    const reached = this.teamAchievements.filter(a => !a.unlocked && a.value >= a.target);
+    if (!reached.length) return;
+    reached.forEach(a => this.teamUnlocked[a.id] = Math.floor(Date.now() / 1000));
+    try { localStorage.setItem(TEAM_KEY, JSON.stringify(this.teamUnlocked)); } catch { }
+  }
+
+  /** 0..1 towards an achievement (log scale for shares, they're luck). */
   progress(a: IAchievement): number {
     if (a.unlocked) return 1;
     const v = a.value;
     let p = 0;
-    if (a.kind === 'best' || a.kind === 'hashes') p = v > 1 ? Math.log10(v) / Math.log10(a.target) : 0;
+    if (a.kind === 'best') p = v > 1 ? Math.log10(v) / Math.log10(a.target) : 0;
     else if (a.kind === 'near') p = v > 1 ? Math.log10(a.target) / Math.log10(v) : 0;
-    else if (a.kind === 'uptime') p = v / a.target;
+    else if (a.kind === 'efficiency') p = v > 0 ? a.target / v : 0;
+    else p = v / a.target;
     return Math.max(0, Math.min(1, p));
   }
 
   progressText(a: IAchievement): string {
     switch (a.kind) {
       case 'best': return `${this.shortDiff(a.value)} of ${this.shortDiff(a.target)}`;
-      case 'near': return a.value > 0 ? `Closest so far: 1/${this.bigNumber(a.value)}` : 'No near miss yet';
+      case 'near': return a.value > 0 ? `Closest so far: 1/${lottupNumber(Math.round(a.value))}` : 'No near miss yet';
       case 'uptime': return `${this.duration(a.value)} of ${this.duration(a.target)}`;
       case 'hashes': return `${this.shortDiff(a.value)} of ${this.shortDiff(a.target)}`;
+      case 'hashrate': return a.value <= 0 ? 'No full hour yet' : `${this.hashrate(a.value * 1e9)} of ${this.hashrate(a.target * 1e9)}`;
+      case 'efficiency': return a.value > 0 ? `Best hour since the restart: ${a.value.toFixed(1)} J/TH` : 'No full hour yet';
+      case 'shares': return `${lottupNumber(a.value)} of ${lottupNumber(a.target)}`;
+      case 'nights': return `${a.value} of ${a.target} nights`;
+      case 'miners': return `${a.value} of ${a.target} miners`;
       default: return '';
     }
   }
 
   icon(a: IAchievement): string {
-    const byId: Record<string, string> = { tuned: 'pi-sliders-h', block: 'pi-trophy' };
-    const byKind: Record<string, string> = { best: 'pi-star', near: 'pi-bolt', uptime: 'pi-clock', hashes: 'pi-microchip' };
+    const byId: Record<string, string> = { tuned: 'pi-sliders-h', halving: 'pi-calendar', block: 'pi-trophy' };
+    const byKind: Record<string, string> = { best: 'pi-star', near: 'pi-bolt', uptime: 'pi-clock', hashes: 'pi-microchip',
+      hashrate: 'pi-gauge', efficiency: 'pi-bullseye', shares: 'pi-check-circle', nights: 'pi-moon', miners: 'pi-users' };
     return byId[a.id] ?? byKind[a.kind] ?? 'pi-star';
   }
 
