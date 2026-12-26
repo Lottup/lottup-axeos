@@ -1,0 +1,64 @@
+@if (miners.length) {
+  <div class="card mt-5">
+    <button type="button" class="flex items-center gap-2 w-full text-left bg-transparent border-none cursor-pointer text-main" (click)="open = !open">
+      <i class="pi pi-cloud-download"></i>
+      <span class="font-medium">Update all miners</span>
+      <i class="pi ml-auto" [class.pi-chevron-down]="!open" [class.pi-chevron-up]="open"></i>
+    </button>
+
+    @if (open) {
+      <p class="text-secondary text-sm mt-3">
+        Installs the latest Lottup AxeOS on one miner at a time. The next one only starts when the last one is back and hashing. If one isn't, the rest stay as they are.
+      </p>
+
+      <button class="btn mt-4" [disabled]="busy" (click)="updateAll()">{{ busy ? 'Updating...' : 'Update one by one' }}</button>
+
+      <p class="text-secondary text-sm mt-5">
+        Or choose a firmware file (esp-miner.bin). It goes to every miner that isn't on that version yet.
+      </p>
+      <input #picker type="file" accept=".bin" class="hidden" (change)="chooseFile(picker)">
+      <div class="flex flex-wrap items-center gap-3 mt-3">
+        <button class="btn btn-secondary" [disabled]="busy" (click)="picker.click()">Choose a file</button>
+        @if (file) {
+          <span class="notranslate text-sm">{{ file.name }}: {{ file.version }}</span>
+          <button class="btn" [disabled]="busy" (click)="updateAll(true)">Install this file one by one</button>
+        }
+      </div>
+      @if (fileError) {
+        <p class="text-red-500 text-sm mt-3">{{ fileError }}</p>
+      }
+
+      @if (busy) {
+        <p class="text-secondary text-sm mt-3">Keep this page open. If you leave, the miner being updated finishes and the rest don't start.</p>
+      }
+      @if (stopped) {
+        <p class="text-red-500 text-sm mt-3">Stopped, because a miner didn't come back as it should. Check that one first.</p>
+      }
+
+      @if (rows.length) {
+        <ul class="mt-4 text-sm">
+          @for (r of rows; track $index) {
+            <li class="flex gap-3 py-2 border-t border-surface">
+              <span class="notranslate font-medium">{{ r.name }}</span>
+              <span>
+                @switch (r.state) {
+                  @case ('waiting') { <span class="text-secondary">Waiting its turn</span> }
+                  @case ('checking') { <span>Checking...</span> }
+                  @case ('installing') { <span>{{ 'Installing, ' + r.progress + '%' }}</span> }
+                  @case ('restarting') { <span>Restarting, waiting until it hashes again</span> }
+                  @case ('updated') { <span class="text-green-500">Updated and hashing</span> }
+                  @case ('current') { <span class="text-green-500">Already up to date</span> }
+                  @case ('skipped') { <span class="text-yellow-500">Skipped, nothing changed</span> }
+                  @case ('failed') { <span class="text-red-500">Check this miner</span> }
+                  @case ('notStarted') { <span class="text-secondary">Not started</span> }
+                }
+                @if (r.version) { <span class="notranslate block text-secondary">{{ r.version }}</span> }
+                @if (r.message) { <span class="block text-secondary">{{ r.message }}</span> }
+              </span>
+            </li>
+          }
+        </ul>
+      }
+    }
+  </div>
+}

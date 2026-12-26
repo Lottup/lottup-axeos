@@ -494,6 +494,35 @@ export const PT_TEXTS: Record<string, string> = {
   'Rank': 'Posição',
   'Time': 'Hora',
 
+  'Update all miners': 'Atualizar todos os mineiros',
+  'Installs the latest Lottup AxeOS on one miner at a time. The next one only starts when the last one is back and hashing. If one isn\'t, the rest stay as they are.': 'Instala o Lottup AxeOS mais recente num mineiro de cada vez. O seguinte só começa quando o anterior voltar e estiver a minerar. Se um não voltar bem, os restantes ficam como estão.',
+  'Update one by one': 'Atualizar um a um',
+  'Updating...': 'A atualizar...',
+  'Keep this page open. If you leave, the miner being updated finishes and the rest don\'t start.': 'Mantém esta página aberta. Se saíres, o mineiro em atualização termina e os restantes não começam.',
+  'Stopped, because a miner didn\'t come back as it should. Check that one first.': 'Parou, porque um mineiro não voltou como devia. Verifica esse primeiro.',
+  'Waiting its turn': 'À espera da vez',
+  'Restarting, waiting until it hashes again': 'A reiniciar, à espera que volte a minerar',
+  'Updated and hashing': 'Atualizado e a minerar',
+  'Already up to date': 'Já está atualizado',
+  'Skipped, nothing changed': 'Saltado, nada mudou',
+  'Check this miner': 'Verifica este mineiro',
+  'Not started': 'Não começou',
+  'Mining is paused there': 'A mineração está em pausa nesse mineiro',
+  "It isn't hashing now, so it can't show whether the update works": 'Não está a minerar agora, por isso não dá para saber se a atualização funciona',
+  'It stopped answering, so it may or may not be updating': 'Deixou de responder, por isso pode ou não estar a atualizar',
+  'Autotune is running there': 'O autotune está a correr nesse mineiro',
+  'It could not check for updates. Is it running Lottup AxeOS?': 'Não conseguiu procurar atualizações. Tem o Lottup AxeOS?',
+  'Locked: unlock its own Lottup settings page first': 'Bloqueado: desbloqueia-o primeiro na página de Definições Lottup dele',
+  'It\'s on the new version, but not hashing after 10 minutes': 'Tem a versão nova, mas ao fim de 10 minutos não está a minerar',
+  'It didn\'t come back on the new version within 10 minutes': 'Não voltou com a versão nova em 10 minutos',
+  'Or choose a firmware file (esp-miner.bin). It goes to every miner that isn\'t on that version yet.': 'Ou escolhe um ficheiro de firmware (esp-miner.bin). Vai para todos os mineiros que ainda não têm essa versão.',
+  'Choose a file': 'Escolher um ficheiro',
+  'Install this file one by one': 'Instalar este ficheiro um a um',
+  'This isn\'t an AxeOS firmware file (esp-miner.bin)': 'Isto não é um ficheiro de firmware do AxeOS (esp-miner.bin)',
+  'It isn\'t running Lottup AxeOS': 'Não tem o Lottup AxeOS',
+  'It refused the file and kept the version it had': 'Recusou o ficheiro e ficou com a versão que tinha',
+  "It doesn't say which board it is, so this file may not suit it": 'Não diz que placa é, por isso este ficheiro pode não servir',
+  'Update all miners, one by one? Each one stops mining for a minute or two.': 'Atualizar todos os mineiros, um a um? Cada um para de minerar durante um ou dois minutos.',
   // ---------------- AxeOS: update ----------------
   'Manual update': 'Atualização manual',
   'Upload a firmware file yourself, or look up the official ESP-Miner release from bitaxeorg. Installing an official release replaces Lottup AxeOS with the stock AxeOS (your settings are kept). For Lottup AxeOS updates, use the card above.':
@@ -694,6 +723,7 @@ export const PT_TEXTS: Record<string, string> = {
 
 // Texts with values in them: {} stands for the changing part.
 export const PT_PATTERNS: [string, string][] = [
+  ["This file doesn't support its board ({})", 'Este ficheiro não suporta a placa dele ({})'],
   ['{} of {} tested', '{} de {} testadas'],
   // Lottup AxeOS 4
   ['{} is waiting to be installed.', '{} está à espera de ser instalada.'],
@@ -785,6 +815,7 @@ export const PT_PATTERNS: [string, string][] = [
   ['Install {}', 'Instalar {}'],
   ['Reinstall {}', 'Reinstalar {}'],
   ['{}%. Keep the miner powered on.', '{}%. Mantém o mineiro ligado.'],
+  ['Installing, {}%', 'A instalar, {}%'],
   ['Downloading {}', 'A transferir {}'],
   ['Installed {}, restarting', 'Instalado {}, a reiniciar'],
   ['{} is available', '{} está disponível'],
