@@ -521,6 +521,7 @@ export const PT_TEXTS: Record<string, string> = {
   'This isn\'t an AxeOS firmware file (esp-miner.bin)': 'Isto não é um ficheiro de firmware do AxeOS (esp-miner.bin)',
   'It isn\'t running Lottup AxeOS': 'Não tem o Lottup AxeOS',
   'It refused the file and kept the version it had': 'Recusou o ficheiro e ficou com a versão que tinha',
+  "It doesn't say which board it is, so this file may not suit it": 'Não diz que placa é, por isso este ficheiro pode não servir',
   'Update all miners, one by one? Each one stops mining for a minute or two.': 'Atualizar todos os mineiros, um a um? Cada um para de minerar durante um ou dois minutos.',
   // ---------------- AxeOS: update ----------------
   'Manual update': 'Atualização manual',
@@ -676,6 +677,7 @@ export const PT_TEXTS: Record<string, string> = {
 
 // Texts with values in them: {} stands for the changing part.
 export const PT_PATTERNS: [string, string][] = [
+  ["This file doesn't support its board ({})", 'Este ficheiro não suporta a placa dele ({})'],
   ['{} of {} tested', '{} de {} testadas'],
   // Lottup AxeOS 4
   ['{} is waiting to be installed.', '{} está à espera de ser instalada.'],

@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed, fakeAsync, flush, tick } from '@angular/core
 import { HttpErrorResponse, HttpResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
 
-import { SwarmUpdateComponent, firmwareVersion } from './swarm-update.component';
+import { SwarmUpdateComponent, firmwareVersion, supportsBoard } from './swarm-update.component';
 
 const OLD = 'v2.15.4-lottup.5', NEW = 'v2.15.4-lottup.6';
 
@@ -18,6 +18,7 @@ class Miner {
   answerLost = false;
   downloadFails = false;
   lottup = true;
+  board: string | undefined = '601';
   next = NEW;             // the version it runs after an install
   installedAt = 0;
   constructor(public name: string, public mac: string) {}
@@ -30,7 +31,7 @@ class Miner {
       this.hashRate = this.hashesAfter && since > 60000 ? 1200 : 0;
     }
     switch (path) {
-      case '/api/system/info': return { version: this.version, hashRate: this.hashRate, hostname: this.name, macAddr: this.mac, miningPaused: this.paused };
+      case '/api/system/info': return { version: this.version, hashRate: this.hashRate, hostname: this.name, macAddr: this.mac, miningPaused: this.paused, boardVersion: this.board };
       case '/api/autotune': return { state: this.tuning ? 'running' : 'idle' };
       case '/api/lottup/update/check': return { newer: this.version === OLD };
       case '/api/lottup/update/install':
@@ -141,8 +142,9 @@ describe('SwarmUpdateComponent', () => {
   }));
 
   /** An esp-miner.bin, as far as the page looks at it. */
-  const image = (version: string, project = 'esp-miner') => {
+  const image = (version: string, project = 'esp-miner', boards = ['600', '601', '1201']) => {
     const bytes = new Uint8Array(256);
+    bytes.set(new TextEncoder().encode(boards.join('\0') + '\0'), 160);
     bytes[0] = 0xE9;
     new DataView(bytes.buffer).setUint32(32, 0xABCD5432, true);
     bytes.set(new TextEncoder().encode(version), 48);
@@ -186,6 +188,25 @@ describe('SwarmUpdateComponent', () => {
     expect(runFile()).toEqual(['a skipped', 'b skipped', 'own updated']);
     expect(installs).toEqual(['a', 'own']);
   }));
+
+  it('with a file, leaves a miner alone whose board the file does not know', fakeAsync(() => {
+    a.board = 'nerdoctaxe-3.1'; b.board = undefined;
+    expect(runFile()).toEqual(['a skipped', 'b skipped', 'own updated']);
+    expect(installs).toEqual(['own']);
+    expect(c.rows[0].message).toBe("This file doesn't support its board (nerdoctaxe-3.1)");
+    expect(c.rows[1].message).toBe("It doesn't say which board it is, so this file may not suit it");
+  }));
+
+  it('finds a board in a file only as a whole name', () => {
+    const file = image(FILE, 'esp-miner', ['600', '1201', 'nerdoctaxe-3.1']);
+    expect(supportsBoard(file, '600')).toBeTrue();
+    expect(supportsBoard(file, '1201')).toBeTrue();
+    expect(supportsBoard(file, 'nerdoctaxe-3.1')).toBeTrue();
+    expect(supportsBoard(file, '601')).toBeFalse();
+    expect(supportsBoard(file, '120')).toBeFalse();       // only the start of 1201
+    expect(supportsBoard(file, 'nerdoctaxe-3')).toBeFalse();
+    expect(supportsBoard(file, '')).toBeFalse();
+  });
 
   it('with a file, stops when a miner comes back on its old version', fakeAsync(() => {
     a.rollsBack = true;

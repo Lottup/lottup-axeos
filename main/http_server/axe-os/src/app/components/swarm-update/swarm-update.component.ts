@@ -113,6 +113,10 @@ export class SwarmUpdateComponent implements OnDestroy {
       }
       // Only miners that run Lottup AxeOS get the file
       if (!await this.get<any>(`${r.url}/api/lottup/update/status`)) return this.leave(r, "It isn't running Lottup AxeOS");
+      // A file that doesn't know this miner's board would leave it unable to mine
+      const board = String(before.boardVersion ?? '');
+      if (!board) return this.leave(r, "It doesn't say which board it is, so this file may not suit it");
+      if (!supportsBoard(file.data, board)) return this.leave(r, `This file doesn't support its board (${board})`);
       r.state = 'installing';
       const err = await this.send(r, file.data);
       if (this.gone) return false;
@@ -222,4 +226,20 @@ export function firmwareVersion(data: ArrayBuffer): string {
     return new TextDecoder().decode(bytes.subarray(0, end < 0 ? 32 : end));
   };
   return text(80) === 'esp-miner' ? text(48) : '';
+}
+
+/**
+ * Whether a firmware file knows a board. The firmware lists the boards it
+ * supports by name ("601", "nerdoctaxe-3.1"), so a file for a board holds
+ * that name as a whole text, ending in a zero byte. The firmware's own
+ * online update checks the NerdOctaxe the same way.
+ */
+export function supportsBoard(data: ArrayBuffer, board: string): boolean {
+  const bytes = new Uint8Array(data);
+  const name = [...new TextEncoder().encode(board), 0];
+  if (name.length < 2) return false;
+  for (let i = bytes.indexOf(name[0]); i >= 0 && i + name.length <= bytes.length; i = bytes.indexOf(name[0], i + 1)) {
+    if (name.every((b, k) => bytes[i + k] === b)) return true;
+  }
+  return false;
 }
