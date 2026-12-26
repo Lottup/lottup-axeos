@@ -4,6 +4,15 @@ Every Lottup AxeOS release is listed here, newest first. Versions follow the ESP
 
 Downloads are on the [releases page](https://github.com/Lottup/lottup-axeos/releases).
 
+## Unreleased
+
+### New
+* **Lottery page for all your miners.** It adds up every miner the Swarm page found: hashrate, odds, power, best shares, achievements and blocks. A table shows each miner, and you can switch back to only this one. The Lottup Wrapped card follows the same choice. Thanks to @meligo.
+* **17 more achievements.** Bigger share clubs, longer uptimes, more work done, hashrate, efficiency, nights in a row and a halving. With more miners, the Lottery page also shows three team achievements. Thanks to @meligo.
+
+### Fixes
+* Numbers on the Lottery page follow the interface language ("16 258 anos" in Portuguese, "16,258 years" in English). Thanks to @meligo.
+
 ## v2.15.4-lottup.6 (2026-12-25)
 
 ### New
