@@ -501,7 +501,6 @@ export const PT_TEXTS: Record<string, string> = {
   'Best since the last restart:': 'Melhor desde o último reinício:',
   'Share of a block': 'Parte de um bloco',
   'Found': 'Encontrada',
-  'Miner': 'Mineiro',
   'New': 'Nova',
   'All miners': 'Todos os mineiros',
   'This miner only': 'Só este mineiro',
