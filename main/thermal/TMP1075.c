@@ -6,7 +6,7 @@
 
 static const char *TAG = "TMP1075";
 
-static i2c_master_dev_handle_t tmp1075_dev_handle[2];
+static i2c_master_dev_handle_t tmp1075_dev_handle[3];
 
 static int temp_offset;
 
@@ -15,10 +15,14 @@ static int temp_offset;
  *
  * @return esp_err_t ESP_OK on success, or an error code on failure.
  */
-esp_err_t TMP1075_init(int temp_offset_param)
+esp_err_t TMP1075_init(int temp_offset_param, const uint8_t * addresses)
 {
-    ESP_ERROR_CHECK(i2c_bitaxe_add_device(TMP1075_I2CADDR_DEFAULT    , &tmp1075_dev_handle[0], TAG));
-    ESP_ERROR_CHECK(i2c_bitaxe_add_device(TMP1075_I2CADDR_DEFAULT + 1, &tmp1075_dev_handle[1], TAG));
+    bool custom = addresses && addresses[0];
+    ESP_ERROR_CHECK(i2c_bitaxe_add_device(custom ? addresses[0] : TMP1075_I2CADDR_DEFAULT    , &tmp1075_dev_handle[0], TAG));
+    ESP_ERROR_CHECK(i2c_bitaxe_add_device(custom ? addresses[1] : TMP1075_I2CADDR_DEFAULT + 1, &tmp1075_dev_handle[1], TAG));
+    if (custom && addresses[TMP1075_VR_INDEX]) {
+        ESP_ERROR_CHECK(i2c_bitaxe_add_device(addresses[TMP1075_VR_INDEX], &tmp1075_dev_handle[TMP1075_VR_INDEX], TAG));
+    }
 
     temp_offset = temp_offset_param;
 
@@ -27,7 +31,7 @@ esp_err_t TMP1075_init(int temp_offset_param)
 
 float TMP1075_read_temperature(int device_index)
 {
-    if (device_index < 0 || device_index >= 2) {
+    if (device_index < 0 || device_index > TMP1075_VR_INDEX || !tmp1075_dev_handle[device_index]) {
         ESP_LOGE(TAG, "Invalid device index");
         return -1;
     }
@@ -42,5 +46,5 @@ float TMP1075_read_temperature(int device_index)
     int16_t raw_temp = ((int16_t)data[0] << 8) | data[1];
     raw_temp = raw_temp >> 4;
     float result = raw_temp * 0.0625f;
-    return result + temp_offset;
+    return device_index == TMP1075_VR_INDEX ? result : result + temp_offset;
 }

@@ -60,6 +60,7 @@ typedef enum
     GAMMA_HEX,
     GAMMA_TURBO,
     NAJA_DUO,
+    NERDOCTAXE_GAMMA,
 } Family;
 
 typedef struct FamilyConfig {
@@ -71,6 +72,8 @@ typedef struct FamilyConfig {
     uint16_t power_offset;
     uint16_t nominal_voltage;
     uint16_t voltage_domains;
+    uint16_t max_frequency_mhz; // hard limits, whatever the settings say. 0 = none
+    uint16_t max_voltage_mv;
     const char * swarm_color;
     const TPS546_CONFIG * tps546_config;
 } FamilyConfig;
@@ -88,6 +91,8 @@ typedef struct DeviceConfig {
     bool emc_direct_pwm : 1;
     bool emc_internal_temp : 1;
     bool TMP1075 : 1;
+    uint8_t emc2302_addr;       // 0 = default address
+    uint8_t tmp1075_addr[3];    // ASIC 1, ASIC 2, regulator. 0 = default ASIC addresses, no regulator sensor
     uint8_t emc_ideality_factor;
     uint8_t emc_beta_compensation;
     bool temp_flip;
@@ -96,6 +101,7 @@ typedef struct DeviceConfig {
     bool DS4432U : 1;
     bool INA260  : 1;
     bool TPS546  : 1;
+    bool TPS53667 : 1;
     // test values
     uint16_t power_consumption_target;
     uint16_t power_consumption_margin;
@@ -109,10 +115,13 @@ static const uint16_t BM1370_FREQUENCY_OPTIONS[]   = {400, 490, 525, 550, 600, 6
 static const uint16_t BM1373_FREQUENCY_OPTIONS[]   = {327, 350, 375, 380, 400, 410,                     0};
 static const uint16_t BM1370_FRQUENCY_XP_OPTIONS[] = {350, 375, 380, 400, 410,                        0};
 
+static const uint16_t BM1370_FREQUENCY_NERDOCTAXE_OPTIONS[] = {400, 450, 500, 525, 550, 575, 600, 625, 650, 675, 700, 725, 750, 775, 800, 0};
+
 static const uint16_t BM1397_VOLTAGE_OPTIONS[] = {1100, 1150, 1200, 1250, 1300, 1350, 1400, 1450, 1500, 0};
 static const uint16_t BM1366_VOLTAGE_OPTIONS[] = {1100, 1150, 1200, 1250, 1300,                         0};
 static const uint16_t BM1368_VOLTAGE_OPTIONS[] = {1100, 1150, 1166, 1200, 1250, 1300,                   0};
 static const uint16_t BM1370_VOLTAGE_OPTIONS[] = {1000, 1060, 1100, 1150, 1200, 1250,                   0};
+static const uint16_t BM1370_VOLTAGE_NERDOCTAXE_OPTIONS[] = {1000, 1050, 1100, 1125, 1150, 1175, 1200, 1225, 1250, 0};
 static const uint16_t BM1373_VOLTAGE_OPTIONS[] = {1000, 1060, 1100, 1150, 1200, 1250,                   0};
 
 static const AsicConfig ASIC_BM1397 = { .id = BM1397, .name = "BM1397", .chip_id = 1397, .default_frequency_mhz = 425, .frequency_options = BM1397_FREQUENCY_OPTIONS, .default_voltage_mv = 1400, .voltage_options = BM1397_VOLTAGE_OPTIONS, .difficulty = 256, .core_count = 168, .small_core_count =  672, .hash_domains = 1, .hashrate_test_percentage_target = 0.85, .default_asic_timeout = 20};
@@ -121,6 +130,7 @@ static const AsicConfig ASIC_BM1368 = { .id = BM1368, .name = "BM1368", .chip_id
 static const AsicConfig ASIC_BM1370 = { .id = BM1370, .name = "BM1370", .chip_id = 1370, .default_frequency_mhz = 525, .frequency_options = BM1370_FREQUENCY_OPTIONS, .default_voltage_mv = 1150, .voltage_options = BM1370_VOLTAGE_OPTIONS, .difficulty = 256, .core_count = 128, .small_core_count = 2040, .hash_domains = 4, .hashrate_test_percentage_target = 0.85, .default_asic_timeout = 500};
 static const AsicConfig ASIC_BM1370XP = { .id = BM1370, .name = "BM1370", .chip_id = 1370, .default_frequency_mhz = 400, .frequency_options = BM1370_FRQUENCY_XP_OPTIONS, .default_voltage_mv = 1150, .voltage_options = BM1370_VOLTAGE_OPTIONS, .difficulty = 256, .core_count = 128, .small_core_count = 2040, .hash_domains = 4, .hashrate_test_percentage_target = 0.85, .default_asic_timeout = 500};
 static const AsicConfig ASIC_BM1370_HEX = { .id = BM1370, .name = "BM1370", .chip_id = 1370, .default_frequency_mhz = 690, .frequency_options = BM1370_FREQUENCY_OPTIONS, .default_voltage_mv = 1200, .voltage_options = BM1370_VOLTAGE_OPTIONS, .difficulty = 256, .core_count = 128, .small_core_count = 2040, .hash_domains = 4, .hashrate_test_percentage_target = 0.85, .default_asic_timeout = 500};
+static const AsicConfig ASIC_BM1370_NERDOCTAXE = { .id = BM1370, .name = "BM1370", .chip_id = 1370, .default_frequency_mhz = 600, .frequency_options = BM1370_FREQUENCY_NERDOCTAXE_OPTIONS, .default_voltage_mv = 1150, .voltage_options = BM1370_VOLTAGE_NERDOCTAXE_OPTIONS, .difficulty = 256, .core_count = 128, .small_core_count = 2040, .hash_domains = 4, .hashrate_test_percentage_target = 0.85, .default_asic_timeout = 500};
 static const AsicConfig ASIC_BM1373 = { .id = BM1373, .name = "BM1372/BM1373", .chip_id = 1372, .default_frequency_mhz = 327, .frequency_options = BM1373_FREQUENCY_OPTIONS, .default_voltage_mv = 1000, .voltage_options = BM1373_VOLTAGE_OPTIONS, .difficulty = 256, .core_count = 128, .small_core_count = 6725, .hash_domains = 4, .init_retry_attempts = 3, .domain_hashrate_scale = 2.0f, .hashrate_test_percentage_target = 0.85, .default_asic_timeout = 500};
 
 static const AsicConfig default_asic_configs[] = {
@@ -142,6 +152,8 @@ static const FamilyConfig FAMILY_SUPRA_HEX   = { .id = SUPRA_HEX,   .name = "Sup
 static const FamilyConfig FAMILY_GAMMA_TURBO = { .id = GAMMA_TURBO, .name = "GammaTurbo", .asic = ASIC_BM1370,   .asic_count = 2, .max_power =  60, .power_offset = 10, .nominal_voltage = 12, .voltage_domains = 1, .swarm_color = "cyan",     .tps546_config = &TPS546_CONFIG_GAMMA_TURBO, };
 static const FamilyConfig FAMILY_NAJA_DUO    = { .id = NAJA_DUO,    .name = "NajaDuo",    .asic = ASIC_BM1373,   .asic_count = 2, .max_power =  60, .power_offset = 0,  .nominal_voltage = 12, .voltage_domains = NAJA_DUO_VOLTAGE_DOMAINS, .swarm_color = "magenta",  .tps546_config = &TPS546_CONFIG_NAJA_DUO, };
 static const FamilyConfig FAMILY_GAMMA_HEX   = { .id = GAMMA_HEX,   .name = "GammaHex",   .asic = ASIC_BM1370_HEX, .asic_count = 6, .max_power = 180, .power_offset = 25, .nominal_voltage = 12, .voltage_domains = GAMMA_HEX_VOLTAGE_DOMAINS, .swarm_color = "cyan", .tps546_config = &TPS546_CONFIG_GAMMA_HEX, };
+// The supplied power supply is 12 V 18 A (216 W). max_power is measured at the regulator input, so fans and display come on top.
+static const FamilyConfig FAMILY_NERDOCTAXE_GAMMA = { .id = NERDOCTAXE_GAMMA, .name = "NerdOctaxeGamma", .asic = ASIC_BM1370_NERDOCTAXE, .asic_count = 8, .max_power = 200, .power_offset = 0, .nominal_voltage = 12, .voltage_domains = 1, .max_frequency_mhz = 850, .max_voltage_mv = 1300, .swarm_color = "green", };
 
 static const FamilyConfig default_families[] = {
     FAMILY_MAX,
@@ -153,6 +165,7 @@ static const FamilyConfig default_families[] = {
     FAMILY_GAMMA_HEX,
     FAMILY_GAMMA_TURBO,
     FAMILY_NAJA_DUO,
+    FAMILY_NERDOCTAXE_GAMMA,
 };
 
 static const DeviceConfig default_configs[] = {
@@ -181,6 +194,7 @@ static const DeviceConfig default_configs[] = {
     { .board_version = "801",  .family = FAMILY_GAMMA_TURBO, .pins = BITAXE_ORIGINAL_PINS, .EMC2103 = true,                                          .temp_flip = true, .temp_offset = 0,   .TPS546 = true, .power_consumption_target = 36, .self_test_fan_target_rpm = 500, },
     { .board_version = "1201", .family = FAMILY_NAJA_DUO,    .pins = BITAXE_COLOR_PINS,    .asic_enable = true, .asic_enable_active_high = true, .EMC2103 = true, .emc_ideality_factor = 0x17, .emc_beta_compensation = 0x10, .temp_offset = 0, .TPS546 = true, .power_consumption_target = 50, .power_consumption_margin = 10, .self_test_fan_target_rpm = 500, },
     { .board_version = "1300", .family = FAMILY_GAMMA_HEX,   .pins = BITAXE_COLOR_PINS,    .asic_enable = true, .asic_enable_active_high = true, .EMC2103 = true, .emc_direct_pwm = true, .temp_flip = true, .display_flip = true, .temp_offset = 0, .TPS546 = true, .power_consumption_target = 140, .power_consumption_margin = 21, .self_test_fan_target_rpm = 500, },
+    { .board_version = "nerdoctaxe-3.1", .family = FAMILY_NERDOCTAXE_GAMMA, .pins = BITAXE_COLOR_PINS, .EMC2302 = true, .emc2302_addr = 0x2E, .TMP1075 = true, .tmp1075_addr = {0x48, 0x4A, 0x49}, .temp_offset = 10, .TPS53667 = true, .power_consumption_target = 150, .power_consumption_margin = 30, .self_test_fan_target_rpm = 500, },
 };
 
 esp_err_t device_config_init(GlobalState * GLOBAL_STATE);
