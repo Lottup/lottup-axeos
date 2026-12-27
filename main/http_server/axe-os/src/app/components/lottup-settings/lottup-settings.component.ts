@@ -28,6 +28,8 @@ interface ILottupSettings {
     ntfyUrl: string;
     telegramToken: string;
     telegramChatId: string;
+    telegramCommands?: boolean;
+    language?: string;
     onBlock: boolean;
     onBestShare: boolean;
     shareDiff: number;
@@ -35,6 +37,7 @@ interface ILottupSettings {
     onPoolDown: boolean;
     onPayoutChange: boolean;
     onAutotune: boolean;
+    onRestart?: boolean;
     nearMiss: number;
   };
   schedule: {

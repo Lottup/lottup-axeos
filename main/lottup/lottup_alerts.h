@@ -35,5 +35,18 @@ bool lottup_alerts_autotune_enabled(void);
 
 // The real Telegram token (the settings JSON only shows it masked). For backups.
 void lottup_alerts_get_telegram_token(char * buf, size_t len);
+void lottup_alerts_get_telegram_chat(char * buf, size_t len);
+
+// The language chosen for the daily summary, the message after a restart and
+// the answers to Telegram commands: Portuguese, or else English. The other
+// alerts are English only.
+bool lottup_alerts_portuguese(void);
+
+// Calls a method of the Telegram bot with a JSON body. False if it failed.
+bool lottup_alerts_telegram_call(const char * method, const char * json);
+
+// Sends a text to the Telegram chat only, right away (takes a few seconds).
+// False if Telegram isn't set up or didn't take it.
+bool lottup_alerts_telegram_text(const char * text);
 
 #endif /* LOTTUP_ALERTS_H_ */

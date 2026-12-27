@@ -5,7 +5,9 @@
 
 #include "esp_crt_bundle.h"
 #include "esp_http_client.h"
+#include "esp_app_desc.h"
 #include "esp_log.h"
+#include "esp_system.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
@@ -20,18 +22,21 @@
 #include "lottup_alerts.h"
 #include "lottup_config.h"
 #include "lottup_events.h"
+#include "lottup_history.h"
 #include "lottup_watchdog.h"
 #include "lottup_summary.h"
 #include "lottup_quiet.h"
 #include "lottup_payout.h"
 #include "lottup_health.h"
 #include "lottup_pools.h"
+#include "lottup_telegram.h"
 
 static const char * TAG = "lottup_alerts";
 
 #define KEY_NTFY        "al_ntfy"
 #define KEY_TG_TOKEN    "al_tg_token"
 #define KEY_TG_CHAT     "al_tg_chat"
+#define KEY_LANGUAGE    "al_lang"       // "pt" or anything else for English
 #define KEY_ON_BLOCK    "al_block"
 #define KEY_ON_BEST     "al_best"
 #define KEY_SHARE_DIFF  "al_share_diff"
@@ -39,6 +44,7 @@ static const char * TAG = "lottup_alerts";
 #define KEY_ON_POOL     "al_pool"
 #define KEY_ON_PAYOUT   "al_payout"
 #define KEY_ON_TUNE     "al_tune"
+#define KEY_ON_BOOT     "al_boot"       // a message when it runs again after a restart
 #define KEY_POOL_HASH   "al_pool_hash"
 #define KEY_NEAR        "al_near"       // near miss: a share above 1/N of a block, 0 = off
 #define KEY_NEAR_DIFF   "nm_diff"       // closest call so far
@@ -52,7 +58,7 @@ static const char * TAG = "lottup_alerts";
 typedef struct {
     lottup_alert_priority_t priority;
     char title[64];
-    char body[320];
+    char body[400];
 } alert_t;
 
 static GlobalState * GLOBAL_STATE;
@@ -108,29 +114,38 @@ static bool send_ntfy(const alert_t * a)
     return err == ESP_OK;
 }
 
-static bool send_telegram(const alert_t * a)
+bool lottup_alerts_telegram_call(const char * method, const char * json)
 {
-    char token[96], chat[32];
+    char token[96], url[176];
     if (!lottup_config_get_str(KEY_TG_TOKEN, token, sizeof(token), NULL) || !token[0]) return false;
-    if (!lottup_config_get_str(KEY_TG_CHAT, chat, sizeof(chat), NULL) || !chat[0]) return false;
+    snprintf(url, sizeof(url), "https://api.telegram.org/bot%s/%s", token, method);
+    return http_post(url, "application/json", json, NULL, 0) == ESP_OK;
+}
 
-    char url[160];
-    snprintf(url, sizeof(url), "https://api.telegram.org/bot%s/sendMessage", token);
+bool lottup_alerts_telegram_text(const char * text)
+{
+    char chat[32];
+    if (!lottup_config_get_str(KEY_TG_CHAT, chat, sizeof(chat), NULL) || !chat[0]) return false;
 
     cJSON * json = cJSON_CreateObject();
     if (!json) return false;
-    char text[400];
-    snprintf(text, sizeof(text), "%s\n%s", a->title, a->body);
     cJSON_AddStringToObject(json, "chat_id", chat);
     cJSON_AddStringToObject(json, "text", text);
     char * body = cJSON_PrintUnformatted(json);
     cJSON_Delete(json);
     if (!body) return false;
 
-    esp_err_t err = http_post(url, "application/json", body, NULL, 0);
+    bool sent = lottup_alerts_telegram_call("sendMessage", body);
     free(body);
-    if (err != ESP_OK) ESP_LOGW(TAG, "Telegram alert failed: %s", esp_err_to_name(err));
-    return err == ESP_OK;
+    if (!sent) ESP_LOGW(TAG, "Telegram message failed");
+    return sent;
+}
+
+static bool send_telegram(const alert_t * a)
+{
+    char text[sizeof(a->title) + sizeof(a->body) + 2];
+    snprintf(text, sizeof(text), "%s\n%s", a->title, a->body);
+    return lottup_alerts_telegram_text(text);
 }
 
 static void sender_task(void * arg)
@@ -204,6 +219,39 @@ static void format_diff(double diff, char * buf, size_t len)
     suffixString((uint64_t) diff, buf, len, 0);
 }
 
+#define L(english, portuguese) (lottup_alerts_portuguese() ? (portuguese) : (english))
+
+// "Back up" once the miner is online again: why it restarted, how long it was
+// off when that was more than a restart takes, and the version it runs.
+static void send_back_up(void)
+{
+    const char * why;
+    switch (esp_reset_reason()) {
+        case ESP_RST_POWERON:  why = L("the power came back on", "a energia voltou"); break;
+        case ESP_RST_SW:       why = L("it was restarted", "foi reiniciado"); break;
+        case ESP_RST_PANIC:    why = L("it crashed and restarted itself", "falhou e reiniciou sozinho"); break;
+        case ESP_RST_INT_WDT:
+        case ESP_RST_TASK_WDT:
+        case ESP_RST_WDT:      why = L("it hung and restarted itself", "bloqueou e reiniciou sozinho"); break;
+        case ESP_RST_BROWNOUT: why = L("the power dipped", "a energia baixou demasiado"); break;
+        default:               why = L("it was reset", "foi reposto"); break;
+    }
+
+    char off[64] = "";
+    time_t now = time(NULL), last = lottup_history_on_until();
+    if (now > 1600000000 && last && now - last >= 31 * 60) {
+        long minutes = (long) (now - last) / 60;
+        if (minutes >= 2 * 1440) snprintf(off, sizeof(off), L("\n⏱ Off for about %ld days", "\n⏱ Desligado cerca de %ld dias"), minutes / 1440);
+        else if (minutes >= 120) snprintf(off, sizeof(off), L("\n⏱ Off for about %ld hours", "\n⏱ Desligado cerca de %ld horas"), minutes / 60);
+        else snprintf(off, sizeof(off), L("\n⏱ Off for about %ld minutes", "\n⏱ Desligado cerca de %ld minutos"), minutes);
+    }
+
+    char msg[224];
+    snprintf(msg, sizeof(msg), L("✅ Running again: %s%s\n📦 Version %s", "✅ A funcionar outra vez: %s%s\n📦 Versão %s"),
+             why, off, esp_app_get_description()->version);
+    lottup_alerts_send(LOTTUP_ALERT_INFO, L("Back up", "De volta"), msg);
+}
+
 static void monitor_task(void * arg)
 {
     SystemModule * sys = &GLOBAL_STATE->SYSTEM_MODULE;
@@ -219,10 +267,17 @@ static void monitor_task(void * arg)
     uint32_t hash = pool_settings_hash(user, sizeof(user)) & 0xFFFF;
     if (stored_hash != hash) lottup_config_set_u16(KEY_POOL_HASH, hash);
     int minute = 0;
+    bool back_up_sent = false;
 
     while (1) {
         vTaskDelay(pdMS_TO_TICKS(5000));
         int64_t now = esp_timer_get_time();
+
+        // Wait for the clock (to say how long it was off), but not forever
+        if (!back_up_sent && sys->is_connected && (time(NULL) > 1600000000 || now > 120 * 1000000LL)) {
+            back_up_sent = true;
+            if (lottup_config_get_bool(KEY_ON_BOOT, true)) send_back_up();
+        }
         char msg[192], d1[16], d2[16];
 
         lottup_watchdog_tick(now);
@@ -333,6 +388,7 @@ void lottup_alerts_start(GlobalState * global_state)
     lottup_events_init(global_state);
     lottup_achievements_init(global_state);
     lottup_pools_init(global_state);
+    lottup_telegram_start(global_state);
     queue = xQueueCreate(8, sizeof(alert_t));
     if (!queue) return;
     // Internal RAM stack: this task reads/writes flash (NVS, SPIFFS), which
@@ -361,12 +417,16 @@ void lottup_alerts_settings_json(cJSON * root)
     cJSON_AddStringToObject(a, "telegramToken", has_token ? MASKED : "");
     lottup_config_get_str(KEY_TG_CHAT, buf, sizeof(buf), "");
     cJSON_AddStringToObject(a, "telegramChatId", buf);
+    lottup_config_get_str(KEY_LANGUAGE, buf, sizeof(buf), "en");
+    cJSON_AddStringToObject(a, "language", strcmp(buf, "pt") == 0 ? "pt" : "en");
+    cJSON_AddBoolToObject(a, "telegramCommands", lottup_config_get_bool(LOTTUP_KEY_TG_COMMANDS, false));
     cJSON_AddBoolToObject(a, "onBlock", lottup_config_get_bool(KEY_ON_BLOCK, true));
     cJSON_AddBoolToObject(a, "onBestShare", lottup_config_get_bool(KEY_ON_BEST, true));
     cJSON_AddNumberToObject(a, "shareDiff", lottup_config_get_float(KEY_SHARE_DIFF, 0));
     cJSON_AddBoolToObject(a, "onOverheat", lottup_config_get_bool(KEY_ON_HOT, true));
     cJSON_AddBoolToObject(a, "onPoolDown", lottup_config_get_bool(KEY_ON_POOL, true));
     cJSON_AddBoolToObject(a, "onPayoutChange", lottup_config_get_bool(KEY_ON_PAYOUT, true));
+    cJSON_AddBoolToObject(a, "onRestart", lottup_config_get_bool(KEY_ON_BOOT, true));
     cJSON_AddBoolToObject(a, "onAutotune", lottup_config_get_bool(KEY_ON_TUNE, true));
     cJSON_AddNumberToObject(a, "nearMiss", lottup_config_get_float(KEY_NEAR, DEFAULT_NEAR));
 
@@ -399,12 +459,16 @@ void lottup_alerts_apply_json(cJSON * root)
     apply_str(a, "ntfyUrl", KEY_NTFY, 160);
     apply_str(a, "telegramToken", KEY_TG_TOKEN, 96);
     apply_str(a, "telegramChatId", KEY_TG_CHAT, 32);
+    apply_bool(a, "telegramCommands", LOTTUP_KEY_TG_COMMANDS);
+    cJSON * language = cJSON_GetObjectItem(a, "language");
+    if (cJSON_IsString(language)) lottup_config_set_str(KEY_LANGUAGE, strcmp(language->valuestring, "pt") == 0 ? "pt" : "en");
     apply_bool(a, "onBlock", KEY_ON_BLOCK);
     apply_bool(a, "onBestShare", KEY_ON_BEST);
     apply_bool(a, "onOverheat", KEY_ON_HOT);
     apply_bool(a, "onPoolDown", KEY_ON_POOL);
     apply_bool(a, "onPayoutChange", KEY_ON_PAYOUT);
     apply_bool(a, "onAutotune", KEY_ON_TUNE);
+    apply_bool(a, "onRestart", KEY_ON_BOOT);
     cJSON * near = cJSON_GetObjectItem(a, "nearMiss");
     if (cJSON_IsNumber(near) && near->valuedouble >= 0 && near->valuedouble <= 1e9) lottup_config_set_float(KEY_NEAR, (float) near->valuedouble);
     cJSON * diff = cJSON_GetObjectItem(a, "shareDiff");
@@ -414,6 +478,18 @@ void lottup_alerts_apply_json(cJSON * root)
 void lottup_alerts_get_telegram_token(char * buf, size_t len)
 {
     lottup_config_get_str(KEY_TG_TOKEN, buf, len, "");
+}
+
+bool lottup_alerts_portuguese(void)
+{
+    char language[4];
+    lottup_config_get_str(KEY_LANGUAGE, language, sizeof(language), "en");
+    return strcmp(language, "pt") == 0;
+}
+
+void lottup_alerts_get_telegram_chat(char * buf, size_t len)
+{
+    lottup_config_get_str(KEY_TG_CHAT, buf, len, "");
 }
 
 bool lottup_alerts_autotune_enabled(void)
