@@ -64,6 +64,7 @@ The supplied power supply is 12 V 18 A (216 W). The power reading is taken at th
 * The run also backs off when the input drops below 11.4 V: then the supply or its cable can't keep up.
 * The search goes from 550 MHz / 1100 mV up to 800 MHz / 1250 mV and stops at your power, temperature or error limit. In practice power or heat decides where it ends.
 * A full run takes one to two hours.
+* **Give each chip its own frequency at the end** (on by default): the eight chips share one voltage, but not all of them are equally good. After the common setting is found, each chip goes up to four steps of 6.25 MHz up or down, depending on its own error rate. That adds up to half an hour. The page shows the result per chip, and the serial log shows each chip's error rate per round. If the total comes out lower than before, the chips go back to the common frequency. Not tested on hardware yet: compare the hashrate per chip on the Chips page before and after.
 * If a run ends on the temperature limit, more airflow gains more than more voltage.
 
 ## When it turns the ASICs off

@@ -1,3 +1,4 @@
+#include <math.h>
 #include "esp_check.h"
 #include "esp_log.h"
 #include "esp_system.h"
@@ -16,6 +17,7 @@
 #include "asic_reset.h"
 #include "driver/uart.h"
 #include "lottup_alerts.h"
+#include "autotune_task.h"
 
 #define POLL_RATE 100
 #define MAX_TEMP 90.0
@@ -256,6 +258,28 @@ static float expected_hashrate(GlobalState * GLOBAL_STATE)
     return GLOBAL_STATE->POWER_MANAGEMENT_MODULE.frequency_value * GLOBAL_STATE->DEVICE_CONFIG.family.asic.small_core_count * GLOBAL_STATE->DEVICE_CONFIG.family.asic_count / 1000.0;
 }
 
+// Boards with several chips: moves every chip to the common frequency plus its
+// own offset, in small steps. current holds where each chip is now.
+static void set_chip_frequencies(GlobalState * GLOBAL_STATE, const float * offsets, float * current)
+{
+    PowerManagementModule * power_management = &GLOBAL_STATE->POWER_MANAGEMENT_MODULE;
+    int count = GLOBAL_STATE->DEVICE_CONFIG.family.asic_count;
+    float base = power_management->frequency_value;
+    float sum = 0;
+
+    for (int i = 0; i < count && i < AUTOTUNE_MAX_CHIPS; i++) {
+        float target = limit_frequency(GLOBAL_STATE, base + offsets[i]);
+        while (fabsf(target - current[i]) > 0.01f) {
+            float step = fminf(fabsf(target - current[i]), 6.25f);
+            current[i] += target > current[i] ? step : -step;
+            ASIC_set_chip_frequency(GLOBAL_STATE, i, current[i]);
+            vTaskDelay(pdMS_TO_TICKS(100));
+        }
+        sum += target;
+    }
+    power_management->expected_hashrate = sum * GLOBAL_STATE->DEVICE_CONFIG.family.asic.small_core_count / 1000.0;
+}
+
 void POWER_MANAGEMENT_init_frequency(GlobalState * GLOBAL_STATE)
 {
     float frequency = limit_frequency(GLOBAL_STATE, nvs_config_get_float(NVS_CONFIG_ASIC_FREQUENCY));
@@ -294,6 +318,12 @@ void POWER_MANAGEMENT_task(void * pvParameters)
     bool is_paused = false;
     const double vr_throttle_temp = GLOBAL_STATE->DEVICE_CONFIG.TPS53667 ? NERDOCTAXE_VR_THROTTLE_TEMP : TPS546_THROTTLE_TEMP;
     const double safe_temp = GLOBAL_STATE->DEVICE_CONFIG.TPS53667 ? NERDOCTAXE_SAFE_TEMP : SAFE_TEMP;
+
+    // Per-chip frequencies (boards with several chips, after an autotune run)
+    float chip_frequency[AUTOTUNE_MAX_CHIPS];
+    uint32_t chip_generation = 0;
+    bool chips_follow = false;   // false: every chip is on the common frequency
+    bool chips_used = false;     // a chip has had its own frequency since the start
 
     while (1) {
         if (GLOBAL_STATE->SELF_TEST_MODULE.is_finished) {
@@ -438,6 +468,29 @@ void POWER_MANAGEMENT_task(void * pvParameters)
             ASIC_set_nonce_space(GLOBAL_STATE);
             
             last_asic_frequency = asic_frequency;
+            chips_follow = false;
+        }
+
+        if (!GLOBAL_STATE->ASIC_initalized) {
+            chips_follow = false;   // a restart of the chips puts them all on the common frequency
+        } else if (ASIC_has_chip_frequency(GLOBAL_STATE) && !GLOBAL_STATE->SELF_TEST_MODULE.is_active
+                   && power_management->frequency_value > 50) {
+            float offsets[AUTOTUNE_MAX_CHIPS];
+            uint32_t generation = AUTOTUNE_chip_offsets(offsets, AUTOTUNE_MAX_CHIPS);
+            if (!chips_follow || generation != chip_generation) {
+                bool any = false;
+                for (int i = 0; i < GLOBAL_STATE->DEVICE_CONFIG.family.asic_count && i < AUTOTUNE_MAX_CHIPS; i++) {
+                    if (!chips_follow) chip_frequency[i] = power_management->frequency_value;
+                    if (offsets[i] != 0) any = true;
+                }
+                // A board that never used this gets no per-chip commands at all
+                if (any || chips_used) {
+                    chips_used = true;
+                    set_chip_frequencies(GLOBAL_STATE, offsets, chip_frequency);
+                }
+                chips_follow = true;
+                chip_generation = generation;
+            }
         }
 
         // Check for changing of overheat mode

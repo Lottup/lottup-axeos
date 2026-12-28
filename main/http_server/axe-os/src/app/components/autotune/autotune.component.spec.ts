@@ -44,6 +44,30 @@ describe('AutotuneComponent', () => {
     expect(c.maxPower).toBe(120);
   });
 
+  it('offers a frequency per chip only on a board with several chips', () => {
+    const c = fixture.componentInstance;
+    poll({});
+    expect(fixture.nativeElement.textContent).not.toContain('Give each chip its own frequency');
+    c.start();
+    expect(http.expectOne(r => r.method === 'POST').request.body.perChip).toBe(false);
+
+    poll({ chipOffsets: [0, 0, 0, 0, 0, 0, 0, 0] });
+    expect(fixture.nativeElement.textContent).toContain('Give each chip its own frequency');
+    expect(fixture.nativeElement.textContent).not.toContain('Each chip against the common frequency');
+    c.start();
+    expect(http.expectOne(r => r.method === 'POST').request.body.perChip).toBe(true);
+    c.perChip = false;
+    c.start();
+    expect(http.expectOne(r => r.method === 'POST').request.body.perChip).toBe(false);
+  });
+
+  it('shows how far each chip is from the common frequency', () => {
+    poll({ chipOffsets: [6.25, 0, -12.5, 0] });
+    const values = [...fixture.nativeElement.querySelectorAll('span.mr-3')].map((e: Element) => e.textContent?.trim());
+    expect(fixture.nativeElement.textContent).toContain('Each chip against the common frequency (MHz):');
+    expect(values).toEqual(['+6.25', '0', '-12.5', '0']);
+  });
+
   it('keeps 25 W when the firmware sends no limit', () => {
     poll({});
     expect(fixture.componentInstance.maxPower).toBe(25);

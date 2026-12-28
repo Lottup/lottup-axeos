@@ -1,4 +1,5 @@
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "esp_log.h"
@@ -7,6 +8,7 @@
 #include "freertos/semphr.h"
 #include "freertos/task.h"
 
+#include "asic.h"
 #include "autotune_task.h"
 #include "global_state.h"
 #include "nvs_config.h"
@@ -40,6 +42,13 @@ static const char * TAG = "autotune";
 #define KT_KEY_VR     "kt_vr"
 #define KT_KEY_POWER  "kt_power"
 #define KT_KEY_ERR    "kt_err"
+#define KT_KEY_CHIPS  "kt_chips"   // per-chip steps, like "0,1,-2,0"
+
+// Per-chip frequency: after the common point is found, each chip moves a few
+// small steps up or down on its own.
+#define CHIP_STEP_MHZ      6.25f
+#define CHIP_MAX_STEPS     4       // at most 25 MHz away from the common frequency
+#define CHIP_ROUNDS        6
 
 // Bounds for user-supplied limits. The power management task already throttles
 // at 75 °C (ASIC) and 105 °C (VR); the autotune always stays below that.
@@ -88,13 +97,82 @@ typedef struct {
     autotune_result_t results[MAX_RESULTS];
     int result_count;
     int best_index;         // applied point, -1 if none
+    int8_t orig_chips[AUTOTUNE_MAX_CHIPS];
 } autotune_t;
+
+// What each chip did during one measurement
+typedef struct {
+    double hashrate[AUTOTUNE_MAX_CHIPS];
+    double errors[AUTOTUNE_MAX_CHIPS];
+} chip_samples_t;
 
 static GlobalState * GLOBAL_STATE;
 static TaskHandle_t task_handle;
 static SemaphoreHandle_t lock;
 static autotune_t at;
 static volatile bool stop_requested;
+static chip_samples_t * chip_samples;   // set while a measurement also counts per chip
+
+static int8_t chip_steps[AUTOTUNE_MAX_CHIPS];
+static uint32_t chip_generation;
+static bool chips_loaded;
+
+static int chip_count(void)
+{
+    int count = GLOBAL_STATE ? GLOBAL_STATE->DEVICE_CONFIG.family.asic_count : 0;
+    return count > AUTOTUNE_MAX_CHIPS ? AUTOTUNE_MAX_CHIPS : count;
+}
+
+static void load_chips(void)
+{
+    if (chips_loaded) return;
+    chips_loaded = true;
+    char saved[80];
+    if (!lottup_config_get_str(KT_KEY_CHIPS, saved, sizeof(saved), "")) return;
+    const char * p = saved;
+    for (int i = 0; i < AUTOTUNE_MAX_CHIPS && *p; i++) {
+        long steps = strtol(p, (char **) &p, 10);
+        if (steps < -CHIP_MAX_STEPS || steps > CHIP_MAX_STEPS) steps = 0;
+        chip_steps[i] = (int8_t) steps;
+        if (steps) chip_generation = 1;
+        if (*p == ',') p++;
+    }
+}
+
+static void set_chips(const int8_t * steps)
+{
+    if (!GLOBAL_STATE || !ASIC_has_chip_frequency(GLOBAL_STATE)) return;
+    load_chips();
+    char saved[80] = "";
+    size_t len = 0;
+    for (int i = 0; i < AUTOTUNE_MAX_CHIPS; i++) {
+        chip_steps[i] = steps ? steps[i] : 0;
+        if (i < chip_count()) len += snprintf(saved + len, sizeof(saved) - len, i ? ",%d" : "%d", chip_steps[i]);
+    }
+    lottup_config_set_str(KT_KEY_CHIPS, saved);
+    chip_generation++;
+}
+
+uint32_t AUTOTUNE_chip_offsets(float * mhz, int count)
+{
+    load_chips();
+    for (int i = 0; i < count; i++) {
+        mhz[i] = i < AUTOTUNE_MAX_CHIPS ? chip_steps[i] * CHIP_STEP_MHZ : 0;
+    }
+    return chip_generation;
+}
+
+static void sample_chips(chip_samples_t * samples)
+{
+    HashrateMonitorModule * monitor = &GLOBAL_STATE->HASHRATE_MONITOR_MODULE;
+    if (!monitor->is_initialized) return;
+    pthread_mutex_lock(&monitor->lock);
+    for (int i = 0; i < chip_count(); i++) {
+        samples->hashrate[i] += monitor->total_measurement[i].hashrate;
+        samples->errors[i] += monitor->error_measurement[i].hashrate;
+    }
+    pthread_mutex_unlock(&monitor->lock);
+}
 
 typedef enum { STEP_OK, STEP_LIMIT, STEP_STOP, STEP_ABORT } step_outcome_t;
 
@@ -233,6 +311,7 @@ static step_outcome_t run_point(uint16_t freq, uint16_t mv, int measure_s, autot
                     err_sum[samples] = GLOBAL_STATE->SYSTEM_MODULE.error_percentage;
                     pw_sum[samples] = pm->power;
                     samples++;
+                    if (chip_samples) sample_chips(chip_samples);
                 }
             }
         }
@@ -268,8 +347,10 @@ static autotune_result_t * add_result(void)
 
 static void finish(autotune_state_t state, const char * msg, bool restore)
 {
+    chip_samples = NULL;
     if (restore) {
         apply_point(at.orig_freq, at.orig_mv);
+        set_chips(at.orig_chips);
     }
     nvs_config_set_bool(NVS_CONFIG_AUTOTUNE_ACTIVE, false);
     if (state != STATE_STOPPED && lottup_alerts_autotune_enabled()) {
@@ -320,6 +401,72 @@ static bool better(const autotune_result_t * a, const autotune_result_t * b)
 {
     return at.params.profile == AUTOTUNE_PROFILE_EFFICIENCY ? joules_per_th(a) < joules_per_th(b)
                                                            : valid_hashrate(a) > valid_hashrate(b);
+}
+
+// Gives each chip its own frequency around the point the run settled on: a chip
+// that makes too many errors goes a step down, one with room to spare a step up.
+// first holds what the chips did during the confirmation, or is NULL.
+// Returns false if the run has ended (stopped or aborted).
+static bool tune_chips(const autotune_result_t * point, uint16_t freq_hi, const chip_samples_t * first)
+{
+    static chip_samples_t samples;
+    int8_t steps[AUTOTUNE_MAX_CHIPS] = {0};
+    int8_t before[AUTOTUNE_MAX_CHIPS] = {0};
+    bool no_higher[AUTOTUNE_MAX_CHIPS] = {false};
+    int count = chip_count();
+    float start_valid = valid_hashrate(point);
+    float last_valid = start_valid;
+
+    for (int round = 0; round < CHIP_ROUNDS; round++) {
+        if (round == 0 && first) {
+            samples = *first;
+        } else {
+            memset(&samples, 0, sizeof(samples));
+            chip_samples = &samples;
+            step_outcome_t outcome;
+            int idx;
+            bool going = extra_point(point->freq, point->mv, MEASURE_S, "chip tuning", &idx, &outcome);
+            chip_samples = NULL;
+            if (!going) return false;
+            if (outcome != STEP_OK || idx < 0) {
+                // A limit was reached (or the table is full): take back the last steps up
+                for (int i = 0; i < count; i++) {
+                    if (steps[i] > before[i]) steps[i] = before[i];
+                }
+                set_chips(steps);
+                break;
+            }
+            last_valid = valid_hashrate(&at.results[idx]);
+        }
+
+        bool moved = false;
+        bool last_round = round == CHIP_ROUNDS - 1;
+        memcpy(before, steps, sizeof(before));
+        for (int i = 0; i < count; i++) {
+            if (samples.hashrate[i] <= 0) continue;
+            float error_pct = (float) (samples.errors[i] / samples.hashrate[i] * 100.0);
+            ESP_LOGI(TAG, "Chip %d at %+d steps: error %.2f%%", i, steps[i], error_pct);
+            if (error_pct > at.params.error_target) {
+                no_higher[i] = true;
+                if (steps[i] > -CHIP_MAX_STEPS) {
+                    steps[i]--;
+                    moved = true;
+                }
+            } else if (!last_round && !no_higher[i] && error_pct < at.params.error_target / 2 && steps[i] < CHIP_MAX_STEPS
+                       && point->freq + (steps[i] + 1) * CHIP_STEP_MHZ <= freq_hi) {
+                steps[i]++;
+                moved = true;
+            }
+        }
+        if (!moved) break;
+        set_chips(steps);
+    }
+
+    if (last_valid < start_valid * 0.99f) {
+        ESP_LOGI(TAG, "Per-chip frequencies gave %.0f GH/s against %.0f GH/s: not kept", last_valid, start_valid);
+        set_chips(NULL);
+    }
+    return true;
 }
 
 static void run(void)
@@ -455,8 +602,14 @@ pick:
     }
 
     // Confirm the winner with a longer measurement before settling on it.
+    static chip_samples_t confirmation;
+    bool per_chip = at.params.per_chip && ASIC_has_chip_frequency(GLOBAL_STATE);
+    memset(&confirmation, 0, sizeof(confirmation));
     set_message("Confirming the best point with a longer measurement");
-    if (!extra_point(at.results[best].freq, at.results[best].mv, CONFIRM_S, "confirmation", &idx, &outcome)) return;
+    chip_samples = per_chip ? &confirmation : NULL;
+    bool going = extra_point(at.results[best].freq, at.results[best].mv, CONFIRM_S, "confirmation", &idx, &outcome);
+    chip_samples = NULL;
+    if (!going) return;
     bool confirmed = idx >= 0 && outcome == STEP_OK && at.results[idx].ok
                   && at.results[idx].error_pct <= fmaxf(at.params.error_target * 1.5f, at.results[best].error_pct + 1.0f);
     if (confirmed) {
@@ -468,6 +621,7 @@ pick:
     }
 
     const autotune_result_t * b = &at.results[best];
+    if (per_chip && !tune_chips(b, freq_hi, confirmed ? &confirmation : NULL)) return;
     apply_point(b->freq, b->mv);
 
     char msg[96];
@@ -675,6 +829,8 @@ esp_err_t AUTOTUNE_start(const autotune_params_t * params)
     at.orig_freq = (uint16_t) lroundf(nvs_config_get_float(NVS_CONFIG_ASIC_FREQUENCY));
     at.orig_mv = nvs_config_get_u16(NVS_CONFIG_ASIC_VOLTAGE);
     at.best_index = -1;
+    load_chips();
+    memcpy(at.orig_chips, chip_steps, sizeof(at.orig_chips));
     at.started_us = esp_timer_get_time();
     at.state = STATE_RUNNING;
     strlcpy(at.message, "Starting", sizeof(at.message));
@@ -685,6 +841,9 @@ esp_err_t AUTOTUNE_start(const autotune_params_t * params)
     nvs_config_set_u16(NVS_CONFIG_AUTOTUNE_ORIG_FREQ, at.orig_freq);
     nvs_config_set_u16(NVS_CONFIG_AUTOTUNE_ORIG_MV, at.orig_mv);
     nvs_config_set_bool(NVS_CONFIG_AUTOTUNE_ACTIVE, true);
+
+    // Every run measures with all chips on the common frequency
+    if (ASIC_has_chip_frequency(GLOBAL_STATE)) set_chips(NULL);
 
     xTaskNotifyGive(task_handle);
     return ESP_OK;
@@ -756,6 +915,14 @@ cJSON * AUTOTUNE_status_json(void)
     cJSON_AddStringToObject(root, "message", at.message);
     cJSON_AddNumberToObject(root, "defaultMaxPower", AUTOTUNE_default_max_power());
     cJSON_AddNumberToObject(root, "maxPowerLimit", GLOBAL_STATE ? GLOBAL_STATE->DEVICE_CONFIG.family.max_power : 0);
+    if (GLOBAL_STATE && ASIC_has_chip_frequency(GLOBAL_STATE)) {
+        float offsets[AUTOTUNE_MAX_CHIPS];
+        AUTOTUNE_chip_offsets(offsets, AUTOTUNE_MAX_CHIPS);
+        cJSON * chips = cJSON_AddArrayToObject(root, "chipOffsets");
+        for (int i = 0; i < chip_count(); i++) {
+            cJSON_AddItemToArray(chips, cJSON_CreateNumber(offsets[i]));
+        }
+    }
 
     if (at.state != STATE_IDLE) {
         cJSON_AddStringToObject(root, "profile", at.params.profile == AUTOTUNE_PROFILE_EFFICIENCY ? "efficiency" : "max");

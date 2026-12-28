@@ -1247,6 +1247,7 @@ static esp_err_t POST_autotune(httpd_req_t * req)
         };
         cJSON * mode = cJSON_GetObjectItem(root, "mode");
         params.quick = cJSON_IsString(mode) && strcmp(mode->valuestring, "quick") == 0;
+        params.per_chip = cJSON_IsTrue(cJSON_GetObjectItem(root, "perChip"));
         err = AUTOTUNE_start(&params);
     } else {
         cJSON_Delete(root);

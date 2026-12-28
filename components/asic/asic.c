@@ -167,6 +167,20 @@ void ASIC_set_nonce_space(GlobalState * GLOBAL_STATE)
     ESP_LOGE(TAG, "Unknown ASIC id %d — cannot set nonce space", GLOBAL_STATE->DEVICE_CONFIG.family.asic.id);
 }
 
+// Boards with several chips of a kind that takes a frequency of its own
+bool ASIC_has_chip_frequency(GlobalState * GLOBAL_STATE)
+{
+    return GLOBAL_STATE->DEVICE_CONFIG.family.asic.id == BM1370 && GLOBAL_STATE->DEVICE_CONFIG.family.asic_count > 1;
+}
+
+// Returns the frequency the chip really got, or 0 when the board can't do this.
+float ASIC_set_chip_frequency(GlobalState * GLOBAL_STATE, uint8_t asic_nr, float frequency)
+{
+    if (!ASIC_has_chip_frequency(GLOBAL_STATE) || asic_nr >= GLOBAL_STATE->DEVICE_CONFIG.family.asic_count) return 0;
+    return BM1370_send_chip_frequency(asic_nr, frequency, GLOBAL_STATE->DEVICE_CONFIG.family.asic_count,
+                                      GLOBAL_STATE->DEVICE_CONFIG.family.asic.core_count);
+}
+
 double ASIC_get_asic_job_frequency_ms(GlobalState * GLOBAL_STATE)
 {
     float freq = GLOBAL_STATE->POWER_MANAGEMENT_MODULE.frequency_value;
