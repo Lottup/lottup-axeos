@@ -48,6 +48,7 @@ static const char * TAG = "autotune";
 #define LIMIT_VR_TEMP_MIN  50.0f
 #define LIMIT_VR_TEMP_MAX  90.0f
 #define LIMIT_POWER_MIN    5.0f
+#define MIN_INPUT_MV 11400   // 12 V boards: 5% under nominal
 #define LIMIT_ERROR_MIN    0.5f
 #define LIMIT_ERROR_MAX    10.0f
 
@@ -153,6 +154,10 @@ static const char * check_limits(char * buf, size_t len)
         snprintf(buf, len, "VR %.1f C > %.0f C", pm->vr_temp, at.params.max_vr_temp);
     } else if (pm->power > at.params.max_power) {
         snprintf(buf, len, "power %.1f W > %.0f W", pm->power, at.params.max_power);
+    } else if (GLOBAL_STATE->DEVICE_CONFIG.TPS53667 && pm->power <= 0) {
+        snprintf(buf, len, "invalid power reading");
+    } else if (GLOBAL_STATE->DEVICE_CONFIG.TPS53667 && pm->voltage < MIN_INPUT_MV) {
+        snprintf(buf, len, "input %.1f V, power supply too weak", pm->voltage / 1000.0f);
     } else {
         return NULL;
     }
@@ -719,6 +724,10 @@ float AUTOTUNE_default_max_power(void)
 {
     if (!GLOBAL_STATE) return 25;
     const FamilyConfig * family = &GLOBAL_STATE->DEVICE_CONFIG.family;
+    if (GLOBAL_STATE->DEVICE_CONFIG.TPS53667) {
+        // Depends on the power supply: the limit of the last finished run, or a careful start
+        return clampf(lottup_config_get_float(KT_KEY_POWER, 160), LIMIT_POWER_MIN, family->max_power);
+    }
     // 5 V boards: what the usual power supply can do. 12 V boards: 90% of the board's limit.
     return family->nominal_voltage > 5 ? roundf(family->max_power * 0.9f) : 25;
 }
