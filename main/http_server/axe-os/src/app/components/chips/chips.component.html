@@ -21,12 +21,12 @@
       <div class="lt-stat">
         <div class="lt-stat-label">ASIC temperature</div>
         <div class="lt-stat-value">
-          {{ info.temp | number: '1.0-1' }}@if (info.temp2 > 0) { / {{ info.temp2 | number: '1.0-1' }}} °C
+          {{ info.temp | lottupNumber: '1.0-1' }}@if (info.temp2 > 0) { / {{ info.temp2 | lottupNumber: '1.0-1' }}} °C
         </div>
       </div>
       <div class="lt-stat">
         <div class="lt-stat-label">Settings now</div>
-        <div class="lt-stat-value">{{ info.frequency | number: '1.0-0' }} MHz / {{ info.coreVoltage }} mV</div>
+        <div class="lt-stat-value">{{ info.frequency | lottupNumber: '1.0-0' }} MHz / {{ info.coreVoltage }} mV</div>
       </div>
     </div>
 
@@ -42,8 +42,8 @@
             <div class="h-full" [style.width.%]="chip.percent > 100 ? 100 : chip.percent" [style.background]="colors[chip.state]"></div>
           </div>
           <div class="flex justify-between text-secondary text-sm mt-1">
-            <span>{{ chip.percent | number: '1.0-0' }}% of expected</span>
-            <span>{{ chip.error | number: '1.1-1' }}% errors</span>
+            <span>{{ chip.percent | lottupNumber: '1.0-0' }}% of expected</span>
+            <span>{{ chip.error | lottupNumber: '1.1-1' }}% errors</span>
           </div>
           @if (chip.domains.length > 1) {
             <div class="flex gap-1 mt-3">
@@ -52,7 +52,7 @@
                   <div class="rounded-full overflow-hidden" style="height: 4px; background: var(--color-border-content)">
                     <div class="h-full bg-primary" [style.width.%]="domainWidth(chip, domain)"></div>
                   </div>
-                  <div class="text-secondary text-xs mt-1 text-center">{{ domain | number: '1.0-0' }}</div>
+                  <div class="text-secondary text-xs mt-1 text-center">{{ domain | lottupNumber: '1.0-0' }}</div>
                 </div>
               }
             </div>

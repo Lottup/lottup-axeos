@@ -1,3 +1,4 @@
+import { lottupLocale } from './lottup-number.pipe';
 import { Pipe, PipeTransform } from '@angular/core';
 
 @Pipe({
@@ -27,7 +28,7 @@ export class ByteSuffixPipe implements PipeTransform {
     const suffix = suffixes[power];
 
     if (args?.tickmark) {
-      return scaledValue.toLocaleString(undefined, { useGrouping: false }) + suffix;
+      return scaledValue.toLocaleString(lottupLocale(), { useGrouping: false }) + suffix;
     }
     
     if (scaledValue < 10) {

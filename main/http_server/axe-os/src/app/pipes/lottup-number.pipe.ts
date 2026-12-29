@@ -7,10 +7,15 @@ import { activeLang } from '../services/lottup-i18n.service';
 // Portuguese, on every machine.
 // Not pure, so numbers follow a language switch without a reload.
 
+/** For toLocaleString() and Intl: the interface language, not the browser's. */
+export function lottupLocale(): string {
+  return activeLang() === 'pt' ? 'pt-PT' : 'en-US';
+}
+
 /** `digits` as in Angular: '1.0-3' is at least 0 and at most 3 decimals. */
 export function lottupNumber(value: number, digits = '1.0-3'): string {
   const [, min, max] = /^\d+\.(\d+)-(\d+)$/.exec(digits) ?? [];
-  return new Intl.NumberFormat(activeLang() === 'pt' ? 'pt-PT' : 'en-US', {
+  return new Intl.NumberFormat(lottupLocale(), {
     minimumFractionDigits: Number(min ?? 0),
     maximumFractionDigits: Number(max ?? 3),
   }).format(value);

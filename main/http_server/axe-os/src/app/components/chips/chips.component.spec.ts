@@ -3,6 +3,7 @@ import { of } from 'rxjs';
 
 import { ChipsComponent } from './chips.component';
 import { HashSuffixPipe } from 'src/app/pipes/hash-suffix.pipe';
+import { LottupNumberPipe } from 'src/app/pipes/lottup-number.pipe';
 import { LiveDataService } from 'src/app/services/live-data.service';
 
 const asic = (total: number, errorHashrate = 0) =>
@@ -15,7 +16,7 @@ describe('ChipsComponent', () => {
   function create(first: any) {
     TestBed.configureTestingModule({
       declarations: [ChipsComponent],
-      imports: [HashSuffixPipe],
+      imports: [HashSuffixPipe, LottupNumberPipe],
       providers: [{ provide: LiveDataService, useValue: { info$: of(first) } }],
     });
     const fixture = TestBed.createComponent(ChipsComponent);

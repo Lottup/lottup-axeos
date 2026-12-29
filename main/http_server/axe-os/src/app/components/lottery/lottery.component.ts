@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable, Subject, catchError, forkJoin, map, of, switchMap, takeUntil, timeout, timer } from 'rxjs';
 import { ICheapWindow, IElectricity, costOf, hasPrices, money } from 'src/app/services/lottup-electricity';
 import { LottupI18nService } from 'src/app/services/lottup-i18n.service';
-import { lottupNumber } from 'src/app/pipes/lottup-number.pipe';
+import { lottupLocale, lottupNumber } from 'src/app/pipes/lottup-number.pipe';
 
 // Lottup AxeOS: your real odds of finding a block, solo.
 
@@ -593,7 +593,7 @@ export class LotteryComponent implements OnDestroy {
   }
 
   fiatMoney(value: number): string {
-    return value.toLocaleString(undefined, { style: 'currency', currency: this.fiat, maximumFractionDigits: value >= 1000 ? 0 : 2 });
+    return value.toLocaleString(lottupLocale(), { style: 'currency', currency: this.fiat, maximumFractionDigits: value >= 1000 ? 0 : 2 });
   }
 
   /** Average reward per year: the odds times what a block pays. */

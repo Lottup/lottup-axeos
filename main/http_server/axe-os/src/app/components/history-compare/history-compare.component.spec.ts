@@ -4,6 +4,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 
 import { HistoryCompareComponent, IPeriod } from './history-compare.component';
+import { LottupNumberPipe } from 'src/app/pipes/lottup-number.pipe';
+import { LottupI18nService } from 'src/app/services/lottup-i18n.service';
 
 describe('HistoryCompareComponent', () => {
   let fixture: ComponentFixture<HistoryCompareComponent>;
@@ -27,12 +29,24 @@ describe('HistoryCompareComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       declarations: [HistoryCompareComponent],
-      imports: [FormsModule],
+      imports: [FormsModule, LottupNumberPipe],
       providers: [provideHttpClient(), provideHttpClientTesting()],
     });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(HistoryCompareComponent);
     c = fixture.componentInstance;
+  });
+
+  it('writes the numbers in the interface language', () => {
+    const i18n = TestBed.inject(LottupI18nService);
+    try {
+      i18n.setLang('pt');
+      const text = compare(period({ hashrate: 12000 }), period({ hashrate: 12600, temp: 52 }));
+      expect(text).toContain('12000GH/s12600GH/s+5,0%');
+      expect(text).toContain('60,0°C52,0°C-8,0°C');
+    } finally {
+      i18n.setLang('en');
+    }
   });
 
   it('asks for the same length before and after, and compares them', () => {

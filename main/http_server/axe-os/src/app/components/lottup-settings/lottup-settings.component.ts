@@ -3,6 +3,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Observable, Subject, catchError, concatMap, from, map, of, switchMap, takeUntil, timer } from 'rxjs';
 import { ToastrService } from 'ngx-toastr';
 import { IElectricity } from 'src/app/services/lottup-electricity';
+import { lottupLocale } from 'src/app/pipes/lottup-number.pipe';
 import { screenOnMessage } from '../edit/edit.component';
 
 // Lottup AxeOS: alerts, tariff schedule and the payout lock.
@@ -277,7 +278,7 @@ export class LottupSettingsComponent implements OnDestroy {
         this.toastr.error("That file isn't a Lottup AxeOS backup");
         return;
       }
-      if (!confirm(`Restore the backup from ${backup.created ? new Date(backup.created * 1000).toLocaleString() : 'this file'}? Your current settings will be replaced.`)) return;
+      if (!confirm(`Restore the backup from ${backup.created ? new Date(backup.created * 1000).toLocaleString(lottupLocale(), { dateStyle: 'medium', timeStyle: 'short' }) : 'this file'}? Your current settings will be replaced.`)) return;
 
       // Wi-Fi isn't restored: the backup has no Wi-Fi password, and another network's
       // name could leave the miner unable to connect.

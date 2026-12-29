@@ -103,13 +103,13 @@
                   <td>{{ r.frequency }}</td>
                   <td>{{ r.voltage }}</td>
                   @if (r.ok) {
-                    <td>{{ r.hashrate | number: '1.0-0' }}</td>
-                    <td>{{ r.errorPercentage | number: '1.1-1' }}%</td>
-                    <td>{{ r.validHashrate | number: '1.0-0' }}</td>
-                    <td>{{ r.power | number: '1.1-1' }} W</td>
-                    <td>{{ r.joulesPerTh | number: '1.1-1' }}</td>
-                    <td>{{ r.temp | number: '1.0-0' }} °C</td>
-                    <td>{{ r.vrTemp | number: '1.0-0' }} °C</td>
+                    <td>{{ r.hashrate | lottupNumber: '1.0-0' }}</td>
+                    <td>{{ r.errorPercentage | lottupNumber: '1.1-1' }}%</td>
+                    <td>{{ r.validHashrate | lottupNumber: '1.0-0' }}</td>
+                    <td>{{ r.power | lottupNumber: '1.1-1' }} W</td>
+                    <td>{{ r.joulesPerTh | lottupNumber: '1.1-1' }}</td>
+                    <td>{{ r.temp | lottupNumber: '1.0-0' }} °C</td>
+                    <td>{{ r.vrTemp | lottupNumber: '1.0-0' }} °C</td>
                   } @else {
                     <td colspan="7" class="text-secondary">not measured</td>
                   }
