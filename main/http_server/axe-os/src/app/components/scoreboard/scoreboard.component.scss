@@ -24,3 +24,14 @@ tbody tr {
         padding-bottom: 0;
     }
 }
+.closeness {
+    width: 8rem;
+    height: 4px;
+    border-radius: 9999px;
+    overflow: hidden;
+    background: var(--color-border-content);
+
+    div {
+        height: 100%;
+    }
+}
