@@ -23,6 +23,8 @@ export interface IAutotuneResult {
 export interface IAutotuneStatus {
   state: 'idle' | 'running' | 'done' | 'stopped' | 'aborted';
   message: string;
+  defaultMaxPower?: number;
+  maxPowerLimit?: number;
   profile?: 'max' | 'efficiency';
   originalFrequency?: number;
   originalVoltage?: number;
@@ -57,6 +59,7 @@ export class AutotuneComponent implements OnDestroy {
   public maxPower = 25;
   public errorTarget = 3;
 
+  private powerInitialized = false;
   private destroy$ = new Subject<void>();
 
   constructor(
@@ -68,6 +71,11 @@ export class AutotuneComponent implements OnDestroy {
       takeUntil(this.destroy$)
     ).subscribe(status => {
       if (status) this.status = status;
+      // Start from what this board can handle, then leave it to the user
+      if (status?.defaultMaxPower && !this.powerInitialized) {
+        this.powerInitialized = true;
+        this.maxPower = status.defaultMaxPower;
+      }
     });
   }
 

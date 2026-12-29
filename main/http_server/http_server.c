@@ -1242,7 +1242,7 @@ static esp_err_t POST_autotune(httpd_req_t * req)
                            ? AUTOTUNE_PROFILE_EFFICIENCY : AUTOTUNE_PROFILE_MAX_HASHRATE,
             .max_temp = json_number_or(root, "maxTemp", 68),
             .max_vr_temp = json_number_or(root, "maxVrTemp", 80),
-            .max_power = json_number_or(root, "maxPower", 25),
+            .max_power = json_number_or(root, "maxPower", AUTOTUNE_default_max_power()),
             .error_target = json_number_or(root, "errorTarget", 3),
         };
         cJSON * mode = cJSON_GetObjectItem(root, "mode");

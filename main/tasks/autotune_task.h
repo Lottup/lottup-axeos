@@ -36,6 +36,7 @@ void AUTOTUNE_stop(void);
 // Call early at boot, before the power management task reads the ASIC settings.
 void AUTOTUNE_recover_after_reboot(void);
 bool AUTOTUNE_is_running(void);
+float AUTOTUNE_default_max_power(void);
 
 // Small automatic corrections between full runs (heat, ASIC errors).
 void AUTOTUNE_set_keep_tuned(bool enabled);
