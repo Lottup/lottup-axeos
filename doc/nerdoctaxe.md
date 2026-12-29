@@ -1,6 +1,6 @@
 # NerdOctaxe Gamma Rev 3.1 (including the 3.1 ULTRA)
 
-**Experimental. This port has not been tested on hardware yet.** It drives a regulator that can deliver more than 200 W. Stay with the miner during the first runs and be ready to pull the plug.
+**Experimental. This port has run on one Rev 3.1 board so far, for less than a day.** It drives a regulator that can deliver more than 200 W. Stay with the miner during the first runs and be ready to pull the plug.
 
 Only boards with the TPS53667 regulator (Rev 3.x) are supported. On a Rev 2.x board (TPS53647) the ASICs stay off: the firmware doesn't recognise the board, or reports the wrong regulator if you set the board version yourself.
 
@@ -53,7 +53,7 @@ The online updater only offers and installs versions that support this board. Wh
 ## First run
 
 1. Watch the serial log. Before any ASIC power you should see the TPS53667 configured, three plausible temperatures and fan speeds. If the regulator doesn't confirm a setting that protects the board, the ASICs stay off and the log says `The regulator didn't accept register 0x..`. Other `Register 0x..: wrote .., read ..` lines are settings it rounded: check them before going on.
-2. It starts at 600 MHz / 1150 mV, about 9.5 TH/s and 135-140 W according to the vendor. Compare the power reading with a meter at the wall.
+2. It starts at 600 MHz / 1150 mV, about 9.5 TH/s and 135-140 W according to the vendor; 135 W was measured on a Rev 3.1 board. The supplied 216 W power supply gets very hot above about 175 W. Compare the power reading with a meter at the wall.
 3. Let it run for an hour, check that the power cable and connector stay cool, then try the autotune.
 
 ## Pushing it with autotune
