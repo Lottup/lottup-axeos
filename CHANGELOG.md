@@ -4,7 +4,7 @@ Every Lottup AxeOS release is listed here, newest first. Versions follow the ESP
 
 Downloads are on the [releases page](https://github.com/Lottup/lottup-axeos/releases).
 
-## Unreleased
+## v2.15.4-lottup.7 (2026-12-29)
 
 ### New
 * **Lottery page for all your miners.** It adds up every miner the Swarm page found: hashrate, odds, power, best shares, achievements and blocks. A table shows each miner, and you can switch back to only this one. The Lottup Wrapped card follows the same choice. Thanks to @meligo.

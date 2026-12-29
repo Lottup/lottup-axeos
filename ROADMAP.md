@@ -8,6 +8,14 @@ What's planned for Lottup AxeOS. Ticked items are done and tested on a real Bita
 - [ ] History of settings changes, with undo
 - [ ] Yearly counters (hashes, time, best share, energy) so next year's Wrapped counts only that year
 
+## Released in v2.15.4-lottup.7
+
+- [x] Lottery page for all your miners, with a table per miner (contributed by @meligo)
+- [x] 17 more achievements, and three team achievements with several miners (contributed by @meligo)
+- [x] A readable scoreboard: how close each share came, how often to expect a better one, all miners in one list (contributed by @meligo)
+- [x] Numbers in the interface language on every page (contributed by @meligo)
+- [x] Autotune: a power limit that fits the board (contributed by @meligo)
+
 ## Released in v2.15.4-lottup.6
 
 - [x] Chips page: every ASIC on its own (contributed by @meligo)
