@@ -1,4 +1,5 @@
 #include <math.h>
+#include <ctype.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -43,6 +44,7 @@ static const char * TAG = "autotune";
 #define KT_KEY_POWER  "kt_power"
 #define KT_KEY_ERR    "kt_err"
 #define KT_KEY_CHIPS  "kt_chips"   // per-chip steps, like "0,1,-2,0"
+#define KT_KEY_CHIPS_TOP "kt_chips_top"   // the steps autotune found: Keep tuned never goes above them
 
 // Per-chip frequency: after the common point is found, each chip moves a few
 // small steps up or down on its own.
@@ -139,7 +141,9 @@ static void load_chips(void)
     }
 }
 
-static void set_chips(const int8_t * steps)
+// `tuned`: these are the steps autotune decided on, which is also as high as Keep
+// tuned may bring a chip back. Keep tuned's own steps leave that ceiling alone.
+static void store_chips(const int8_t * steps, bool tuned)
 {
     if (!GLOBAL_STATE || !ASIC_has_chip_frequency(GLOBAL_STATE)) return;
     load_chips();
@@ -150,7 +154,28 @@ static void set_chips(const int8_t * steps)
         if (i < chip_count()) len += snprintf(saved + len, sizeof(saved) - len, i ? ",%d" : "%d", chip_steps[i]);
     }
     lottup_config_set_str(KT_KEY_CHIPS, saved);
+    if (tuned) lottup_config_set_str(KT_KEY_CHIPS_TOP, saved);
     chip_generation++;
+}
+
+static void set_chips(const int8_t * steps)
+{
+    store_chips(steps, true);
+}
+
+// The steps autotune found for each chip. Without a saved ceiling, the steps of now.
+static void chips_top(int8_t * top)
+{
+    load_chips();
+    memcpy(top, chip_steps, AUTOTUNE_MAX_CHIPS);
+    char saved[80];
+    if (!lottup_config_get_str(KT_KEY_CHIPS_TOP, saved, sizeof(saved), "")) return;
+    const char * p = saved;
+    for (int i = 0; i < AUTOTUNE_MAX_CHIPS && *p; i++) {
+        long steps = strtol(p, (char **) &p, 10);
+        if (steps >= -CHIP_MAX_STEPS && steps <= CHIP_MAX_STEPS) top[i] = (int8_t) steps;
+        if (*p == ',') p++;
+    }
 }
 
 uint32_t AUTOTUNE_chip_offsets(float * mhz, int count)
@@ -657,12 +682,70 @@ static struct {
     int high_err_evals;
     uint16_t last_freq, last_mv;   // what keep-tuned last saw or set
     char last_action[96];
+    chip_samples_t chips;                      // each chip over the window
+    uint8_t chip_bad[AUTOTUNE_MAX_CHIPS];      // evaluations in a row with many errors
+    uint8_t chip_good[AUTOTUNE_MAX_CHIPS];     // evaluations in a row clean enough to go back up
 } kt;
 
 static void kt_reset_window(void)
 {
     kt.ticks = kt.samples = 0;
     kt.temp = kt.vr = kt.power = kt.err = kt.fan = 0;
+    memset(&kt.chips, 0, sizeof(kt.chips));
+}
+
+// Boards with a frequency per chip: a chip that keeps making errors on its own gets
+// one small step down, and comes back up, a step an hour, when it runs clean and
+// the miner has headroom. Returns true when single chips are the problem, so the
+// common voltage is left alone.
+static bool kt_tune_chips(const chip_samples_t * window, float target, bool headroom)
+{
+    int count = chip_count();
+    int8_t steps[AUTOTUNE_MAX_CHIPS], top[AUTOTUNE_MAX_CHIPS];
+    float error_pct[AUTOTUNE_MAX_CHIPS];
+    load_chips();
+    memcpy(steps, chip_steps, sizeof(steps));
+    chips_top(top);
+
+    int bad = 0;
+    for (int i = 0; i < count; i++) {
+        error_pct[i] = window->hashrate[i] > 0 ? (float) (window->errors[i] / window->hashrate[i] * 100.0) : 0;
+        if (error_pct[i] > target * 2) bad++;
+    }
+    // More than half of the chips: that is the voltage or the heat, not the chips.
+    bool single_chips = bad > 0 && bad * 2 <= count;
+
+    char what[96] = "";
+    size_t len = 0;
+    for (int i = 0; i < count; i++) {
+        if (single_chips && error_pct[i] > target * 2) {
+            kt.chip_good[i] = 0;
+            if (++kt.chip_bad[i] >= 2 && steps[i] > -CHIP_MAX_STEPS) {
+                kt.chip_bad[i] = 0;
+                steps[i]--;
+                if (len < sizeof(what)) len += snprintf(what + len, sizeof(what) - len, "%schip %d down (%.1f%% errors)", len ? ", " : "", i + 1, error_pct[i]);
+            }
+            continue;
+        }
+        kt.chip_bad[i] = 0;
+        if (headroom && window->hashrate[i] > 0 && error_pct[i] < target / 2 && steps[i] < top[i]) {
+            if (++kt.chip_good[i] >= KT_COOL_EVALS) {
+                kt.chip_good[i] = 0;
+                steps[i]++;
+                if (len < sizeof(what)) len += snprintf(what + len, sizeof(what) - len, "%schip %d back up", len ? ", " : "", i + 1);
+            }
+        } else {
+            kt.chip_good[i] = 0;
+        }
+    }
+    if (what[0]) {
+        store_chips(steps, false);
+        what[0] = (char) toupper((unsigned char) what[0]);
+        snprintf(kt.last_action, sizeof(kt.last_action), "%.*s, %.2f MHz a step", (int) (sizeof(kt.last_action) - 24), what, CHIP_STEP_MHZ);
+        ESP_LOGI(TAG, "Keep tuned: %s", kt.last_action);
+        if (lottup_alerts_autotune_enabled()) lottup_alerts_send(LOTTUP_ALERT_INFO, "Keep tuned", kt.last_action);
+    }
+    return single_chips;
 }
 
 static void kt_set(uint16_t freq, uint16_t mv, const char * why)
@@ -703,10 +786,13 @@ static void keep_tuned_tick(void)
     kt.err += GLOBAL_STATE->SYSTEM_MODULE.error_percentage;
     kt.fan += pm->fan_perc;
     kt.samples++;
+    bool per_chip = ASIC_has_chip_frequency(GLOBAL_STATE);
+    if (per_chip) sample_chips(&kt.chips);
     if (++kt.ticks * KT_TICK_S < KT_EVALUATE_S) return;
 
     float temp = kt.temp / kt.samples, vr = kt.vr / kt.samples, power = kt.power / kt.samples, err = kt.err / kt.samples;
     float fan = kt.fan / kt.samples;
+    chip_samples_t chips = kt.chips;
     kt_reset_window();
 
     float max_temp = lottup_config_get_float(KT_KEY_TEMP, 68);
@@ -736,7 +822,10 @@ static void keep_tuned_tick(void)
         return;
     }
 
-    if (err > target * 2) {
+    bool headroom = temp < max_temp - 1 && vr < max_vr - 8 && fan < 80 && power < max_power - 1;
+    bool single_chips = per_chip && kt_tune_chips(&chips, target, headroom);
+
+    if (err > target * 2 && !single_chips) {
         if (++kt.high_err_evals >= 2 && cur_mv + VOLTAGE_STEP_MV <= mv_hi && cur_mv + VOLTAGE_STEP_MV <= tuned_mv + KT_EXTRA_MV
             && power < max_power - 1) {
             kt.high_err_evals = 0;
@@ -747,7 +836,7 @@ static void keep_tuned_tick(void)
         kt.high_err_evals = 0;
     }
 
-    if (cur_freq < tuned_freq && temp < max_temp - 1 && vr < max_vr - 8 && fan < 80 && power < max_power - 1) {
+    if (cur_freq < tuned_freq && headroom) {
         if (++kt.cool_evals >= KT_COOL_EVALS) {
             kt.cool_evals = 0;
             uint16_t f = cur_freq + FREQUENCY_STEP_MHZ;

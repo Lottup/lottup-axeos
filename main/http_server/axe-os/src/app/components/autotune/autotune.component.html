@@ -168,6 +168,12 @@
           voltage if ASIC errors creep up, and steps back up when it's cool again. It never goes past your current settings.
         }
       </p>
+      @if (status?.chipOffsets) {
+        <p class="text-secondary mt-2">
+          On this board it also watches each chip: a chip that keeps making errors on its own goes a small step down, and
+          comes back up when it has run clean for an hour.
+        </p>
+      }
       <label class="flex items-start gap-2 mt-3 leading-snug">
         <input class="shrink-0 mt-1" type="checkbox" [checked]="kt.enabled" (change)="setKeepTuned($any($event.target).checked)" />
         Keep my miner tuned

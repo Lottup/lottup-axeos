@@ -210,6 +210,8 @@ export const PT_TEXTS: Record<string, string> = {
   'not measured': 'não medido',
   'applied': 'aplicado',
   'Keep tuned': 'Manter afinado',
+  'On this board it also watches each chip: a chip that keeps making errors on its own goes a small step down, and comes back up when it has run clean for an hour.':
+    'Nesta placa também vigia cada chip: um chip que continue a dar erros sozinho desce um pequeno passo e volta a subir depois de uma hora sem erros.',
   'Give each chip its own frequency at the end': 'Dar a cada chip a sua própria frequência no fim',
   'This board has several chips. After the common setting is found, each chip goes a few small steps up or down, depending on its own errors. That adds up to half an hour. A run without this puts all chips back on the common frequency.':
     'Esta placa tem vários chips. Depois de encontrada a definição comum, cada chip sobe ou desce alguns pequenos passos, consoante os seus próprios erros. Isso acrescenta até meia hora. Uma execução sem isto volta a pôr todos os chips na frequência comum.',
