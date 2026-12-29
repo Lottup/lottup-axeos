@@ -37,7 +37,7 @@
 // the parts they watch, so they read lower and later than the silicon.
 #define NERDOCTAXE_VR_THROTTLE_TEMP 90.0
 #define NERDOCTAXE_SAFE_TEMP 55.0   // its readings include +10 C, so 45 may never come in a warm room
-#define GUARD_POWER_RATIO 1.1f      // of the board's max_power
+#define GUARD_POWER_RATIO 1.0f      // of the board's max_power: the supplied 216 W supply also feeds the fans
 #define GUARD_VR_POLLS 3
 #define GUARD_SENSOR_POLLS 20
 #define GUARD_POWER_POLLS 30

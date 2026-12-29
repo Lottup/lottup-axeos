@@ -76,7 +76,7 @@ These need a restart to clear. The reason is shown on the dashboard and, once mi
 * a temperature sensor fails for 2 seconds
 * one of the two fans doesn't turn. Both connectors need a fan with a speed wire. A fan that stalls at a low speed first gets at least 50% for 10 seconds
 * the power reading fails for 5 seconds
-* more than 220 W for 3 seconds
+* more than 200 W for 3 seconds
 * more than 80 °C (ASIC) or 95 °C (regulator) for a second, when the normal overheat protection below doesn't act
 * not all 8 ASICs are found
 
