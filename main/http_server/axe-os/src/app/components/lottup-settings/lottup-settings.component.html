@@ -200,6 +200,32 @@
           <strong>Give the miners a bot of their own:</strong> a bot that another program also listens to will miss messages there.
         </p>
         <div class="flex flex-col md:flex-row md:items-center gap-2">
+          <label for="tgAllowed" class="w-full md:w-3/12 font-medium">Who may pause, resume and restart</label>
+          <div class="w-full md:w-9/12 flex flex-wrap items-center gap-2">
+            <input id="tgAllowed" class="input-text flex-1" type="text" placeholder="Telegram user IDs, separated by commas" [(ngModel)]="alerts.telegramAllowed" />
+            <button class="btn btn-secondary" [disabled]="busy || readingMembers" (click)="readMembers()">{{ readingMembers ? 'Asking Telegram...' : 'Read the members of the chat' }}</button>
+          </div>
+        </div>
+        @if (members) {
+          <div class="flex flex-col gap-1 md:ml-[25%]">
+            @for (m of members; track m.id) {
+              <label class="flex items-start gap-2 leading-snug">
+                <input class="shrink-0 mt-1" type="checkbox" [checked]="isAllowed(m.id)" (change)="toggleAllowed(m.id)" />
+                <span>{{ memberLabel(m) }}</span>
+                @if (m.admin) { <span class="text-secondary text-sm">administrator</span> }
+              </label>
+            }
+            @if (!members.length) { <span class="text-secondary text-sm">Telegram named nobody.</span> }
+            @if (membersError) { <span class="text-sm text-red-500">{{ membersError }}</span> }
+          </div>
+        }
+        <p class="text-secondary text-sm">
+          /pause, /resume and /restart are only obeyed from these people; anyone else gets "not allowed", and so does everyone while this is empty.
+          The other commands only read, and anyone in the chat can use them.
+          Telegram tells a bot who the administrators of a group are, not the other members: they appear here once they have typed a command in the chat,
+          and a refused command answers with that person's ID. Tick the people and save.
+        </p>
+        <div class="flex flex-col md:flex-row md:items-center gap-2">
           <label for="alertLanguage" class="w-full md:w-3/12 font-medium">Language of the answers</label>
           <div class="w-full md:w-9/12 flex flex-wrap items-center gap-2">
             <select id="alertLanguage" class="input-text w-40" [(ngModel)]="alerts.language">

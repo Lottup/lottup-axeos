@@ -57,6 +57,169 @@ bool lottup_telegram_parse(const char * text, char * command, size_t command_len
     return command[0] != '\0';
 }
 
+bool lottup_telegram_allowed(const char * list, const char * id)
+{
+    size_t n = id ? strlen(id) : 0;
+    if (!n || !list) return false;
+    const char * p = list;
+    while (*p) {
+        while (*p && !isdigit((unsigned char) *p)) p++;
+        const char * start = p;
+        while (isdigit((unsigned char) *p)) p++;
+        if ((size_t) (p - start) == n && strncmp(start, id, n) == 0) return true;
+    }
+    return false;
+}
+
+// ---------------------------------------------------------------------------
+// The people of the chat
+// ---------------------------------------------------------------------------
+
+#define SEEN_MAX        8
+#define MEMBERS_BYTES   16384   // Telegram's answer with the administrators
+
+typedef struct {
+    char id[24];
+    char name[64];
+    char username[36];
+} person_t;
+
+// Who sent something since this miner started, newest last
+static person_t seen[SEEN_MAX];
+static int seen_count;
+static portMUX_TYPE seen_lock = portMUX_INITIALIZER_UNLOCKED;
+
+// False for a bot or when Telegram didn't say who it is
+static bool read_person(const cJSON * user, person_t * person)
+{
+    const cJSON * id = cJSON_GetObjectItem(user, "id");
+    if (!cJSON_IsNumber(id) || cJSON_IsTrue(cJSON_GetObjectItem(user, "is_bot"))) return false;
+    const cJSON * first = cJSON_GetObjectItem(user, "first_name");
+    const cJSON * last = cJSON_GetObjectItem(user, "last_name");
+    const cJSON * username = cJSON_GetObjectItem(user, "username");
+    snprintf(person->id, sizeof(person->id), "%.0f", id->valuedouble);
+    snprintf(person->name, sizeof(person->name), "%s%s%s", cJSON_IsString(first) ? first->valuestring : "",
+             cJSON_IsString(last) ? " " : "", cJSON_IsString(last) ? last->valuestring : "");
+    strlcpy(person->username, cJSON_IsString(username) ? username->valuestring : "", sizeof(person->username));
+    return true;
+}
+
+static void remember(const cJSON * user)
+{
+    person_t person;
+    if (!read_person(user, &person)) return;
+    taskENTER_CRITICAL(&seen_lock);
+    int at = 0;
+    while (at < seen_count && strcmp(seen[at].id, person.id) != 0) at++;
+    if (at == seen_count && seen_count == SEEN_MAX) at = 0;     // full: the oldest goes
+    if (at < seen_count) {
+        memmove(&seen[at], &seen[at + 1], (seen_count - at - 1) * sizeof(person_t));
+        seen_count--;
+    }
+    seen[seen_count++] = person;
+    taskEXIT_CRITICAL(&seen_lock);
+}
+
+static void add_member(cJSON * members, const person_t * person, bool admin)
+{
+    const cJSON * have;
+    cJSON_ArrayForEach(have, members) {
+        const cJSON * id = cJSON_GetObjectItem(have, "id");
+        if (cJSON_IsString(id) && strcmp(id->valuestring, person->id) == 0) return;
+    }
+    cJSON * member = cJSON_CreateObject();
+    cJSON_AddStringToObject(member, "id", person->id);
+    cJSON_AddStringToObject(member, "name", person->name);
+    cJSON_AddStringToObject(member, "username", person->username);
+    cJSON_AddBoolToObject(member, "admin", admin);
+    cJSON_AddItemToArray(members, member);
+}
+
+typedef struct {
+    char * text;
+    int len;
+} body_t;
+
+static esp_err_t on_members(esp_http_client_event_t * event)
+{
+    body_t * body = event->user_data;
+    if (event->event_id == HTTP_EVENT_ON_DATA) {
+        int room = MEMBERS_BYTES - 1 - body->len;
+        int n = event->data_len < room ? event->data_len : room;
+        if (n > 0) {
+            memcpy(body->text + body->len, event->data, n);
+            body->len += n;
+            body->text[body->len] = '\0';
+        }
+    }
+    return ESP_OK;
+}
+
+cJSON * lottup_telegram_members_json(void)
+{
+    cJSON * out = cJSON_CreateObject();
+    cJSON * members = cJSON_AddArrayToObject(out, "members");
+    if (!members) {
+        cJSON_Delete(out);
+        return NULL;
+    }
+
+    char token[96], chat[32];
+    lottup_alerts_get_telegram_token(token, sizeof(token));
+    lottup_alerts_get_telegram_chat(chat, sizeof(chat));
+    body_t body = { .text = token[0] && chat[0] ? malloc(MEMBERS_BYTES) : NULL };
+    if (!token[0] || !chat[0]) {
+        cJSON_AddStringToObject(out, "error", "Save the bot token and the chat ID first");
+    } else if (!body.text) {
+        cJSON_AddStringToObject(out, "error", "Not enough memory");
+    } else {
+        char url[224];
+        bool named = chat[0] == '@';
+        snprintf(url, sizeof(url), "https://api.telegram.org/bot%s/getChatAdministrators?chat_id=%s%s", token, named ? "%40" : "", chat + named);
+        esp_http_client_config_t config = {
+            .url = url,
+            .timeout_ms = 10000,
+            .crt_bundle_attach = esp_crt_bundle_attach,
+            .event_handler = on_members,
+            .user_data = &body,
+        };
+        body.text[0] = '\0';
+        esp_http_client_handle_t client = esp_http_client_init(&config);
+        esp_err_t err = client ? esp_http_client_perform(client) : ESP_FAIL;
+        if (client) esp_http_client_cleanup(client);
+
+        cJSON * root = err == ESP_OK ? cJSON_Parse(body.text) : NULL;
+        const cJSON * list = cJSON_GetObjectItem(root, "result");
+        const cJSON * description = cJSON_GetObjectItem(root, "description");
+        if (cJSON_IsArray(list)) {
+            const cJSON * item;
+            cJSON_ArrayForEach(item, list) {
+                person_t person;
+                if (read_person(cJSON_GetObjectItem(item, "user"), &person)) add_member(members, &person, true);
+            }
+        } else if (cJSON_IsString(description)) {
+            cJSON_AddStringToObject(out, "error", description->valuestring);    // "Bad Request: chat not found"
+        } else {
+            cJSON_AddStringToObject(out, "error", body.len >= MEMBERS_BYTES - 1 ? "The list of administrators is too long for the miner"
+                                                                                 : "Telegram didn't answer");
+        }
+        cJSON_Delete(root);
+    }
+    free(body.text);
+
+    // Not on the stack: the web server's is small and the question above used it
+    person_t * copy = malloc(sizeof(seen));
+    if (copy) {
+        taskENTER_CRITICAL(&seen_lock);
+        int count = seen_count;
+        memcpy(copy, seen, sizeof(seen));
+        taskEXIT_CRITICAL(&seen_lock);
+        for (int i = count - 1; i >= 0; i--) add_member(members, &copy[i], false);
+        free(copy);
+    }
+    return out;
+}
+
 // ---------------------------------------------------------------------------
 // Answering
 // ---------------------------------------------------------------------------
@@ -202,12 +365,12 @@ static void say_help(void)
           "/status, /best, /pool, /payout, /summary, /version\n"
           "/pause, /resume, /restart\n"
           "Add a miner's name to ask one miner: /status %s\n"
-          "The last three need a name or \"all\": /restart %s",
+          "The last three need a name or \"all\", and only work for the people allowed on the Lottup settings page: /restart %s",
           "⛏ %s responde a:\n"
           "/estado, /melhor, /pool, /pagamento, /resumo, /versao\n"
           "/pausar, /retomar, /reiniciar\n"
-          "Junta o nome de um minerador para perguntar só a esse: /estado %s\n"
-          "Os três últimos precisam de um nome ou de \"todos\": /reiniciar %s"),
+          "Junta o nome de um mineiro para perguntar só a esse: /estado %s\n"
+          "Os três últimos precisam de um nome ou de \"todos\", e só funcionam para as pessoas autorizadas na página Definições Lottup: /reiniciar %s"),
         my_name(), my_name(), my_name());
 }
 
@@ -262,16 +425,16 @@ static bool list_is_ours(const char * token)
 static bool register_commands(void)
 {
     static const char * const list[][3] = {
-        { "status", "Hashrate, temperature, power and pool of every miner", "estado|Hashrate, temperatura, consumo e pool de cada minerador" },
+        { "status", "Hashrate, temperature, power and pool of every miner", "estado|Hashrate, temperatura, consumo e pool de cada mineiro" },
         { "best", "Best share ever and since the last restart", "melhor|Melhor share de sempre e desde o último reinício" },
         { "pool", "The pool and the shares it accepted", "pool|A pool e as shares que aceitou" },
         { "payout", "Where a found block would go, and the pool's fee", "pagamento|Para onde iria um bloco, e a taxa da pool" },
         { "summary", "The daily summary, now", "resumo|O resumo diário, agora" },
-        { "version", "The version every miner runs", "versao|A versão de cada minerador" },
-        { "pause", "Pause mining: add a miner's name or all", "pausar|Pausar a mineração: junta o nome de um minerador ou todos" },
-        { "resume", "Mine again: add a miner's name or all", "retomar|Voltar a minerar: junta o nome de um minerador ou todos" },
-        { "restart", "Restart: add a miner's name or all", "reiniciar|Reiniciar: junta o nome de um minerador ou todos" },
-        { "help", "What the miners listen to", "ajuda|Ao que os mineradores respondem" },
+        { "version", "The version every miner runs", "versao|A versão de cada mineiro" },
+        { "pause", "Pause mining: add a miner's name or all", "pausar|Pausar a mineração: junta o nome de um mineiro ou todos" },
+        { "resume", "Mine again: add a miner's name or all", "retomar|Voltar a minerar: junta o nome de um mineiro ou todos" },
+        { "restart", "Restart: add a miner's name or all", "reiniciar|Reiniciar: junta o nome de um mineiro ou todos" },
+        { "help", "What the miners listen to", "ajuda|Ao que os mineiros respondem" },
     };
     bool portuguese = lottup_alerts_portuguese();
     cJSON * root = cJSON_CreateObject();
@@ -297,7 +460,7 @@ static bool register_commands(void)
     return done;
 }
 
-static void handle(const char * text)
+static void handle(const char * text, const cJSON * from)
 {
     char command[16], target[40];
     if (!lottup_telegram_parse(text, command, sizeof(command), target, sizeof(target))) return;
@@ -319,8 +482,27 @@ static void handle(const char * text)
     SystemModule * sys = &GLOBAL_STATE->SYSTEM_MODULE;
     bool changes = !strcmp(command, "pause") || !strcmp(command, "resume") || !strcmp(command, "restart");
     if (changes && !target[0]) {
-        say(L("%s: which miner? /%s %s, or /%s all", "%s: qual minerador? /%s %s, ou /%s todos"), my_name(), typed, my_name(), typed);
+        say(L("%s: which miner? /%s %s, or /%s all", "%s: qual mineiro? /%s %s, ou /%s todos"), my_name(), typed, my_name(), typed);
         return;
+    }
+    if (changes) {
+        // Only the people chosen on the settings page. A channel post has no sender.
+        char id[24] = "", allowed[160];
+        const cJSON * from_id = cJSON_GetObjectItem(from, "id");
+        if (cJSON_IsNumber(from_id)) snprintf(id, sizeof(id), "%.0f", from_id->valuedouble);
+        lottup_config_get_str(LOTTUP_KEY_TG_ALLOWED, allowed, sizeof(allowed), "");
+        if (!lottup_telegram_allowed(allowed, id)) {
+            ESP_LOGW(TAG, "/%s refused: user %s isn't on the list", command, id[0] ? id : "unknown");
+            if (id[0]) {
+                say(L("⛔ %s: not allowed. /%s is only for the Telegram user IDs listed on this miner's Lottup settings page. Yours is %s.",
+                      "⛔ %s: não permitido. /%s é só para os IDs de utilizador do Telegram indicados na página Definições Lottup deste mineiro. O teu é %s."),
+                    my_name(), typed, id);
+            } else {
+                say(L("⛔ %s: not allowed. /%s only works for a person on the list, not from a channel.",
+                      "⛔ %s: não permitido. /%s só funciona para uma pessoa da lista, não a partir de um canal."), my_name(), typed);
+            }
+            return;
+        }
     }
 
     ESP_LOGI(TAG, "Command from Telegram: /%s %s", command, target);
@@ -437,7 +619,9 @@ static void telegram_task(void * arg)
             time_t sent = cJSON_IsNumber(date) ? (time_t) date->valuedouble : 0;
             bool fresh = now > 1600000000 && sent >= started && now - sent <= FRESH_S;
             if (fresh && cJSON_IsString(text) && from_my_chat(message, chat)) {
-                handle(text->valuestring);
+                const cJSON * from = cJSON_GetObjectItem(message, "from");
+                remember(from);
+                handle(text->valuestring, from);
             }
         }
         cJSON_Delete(root);

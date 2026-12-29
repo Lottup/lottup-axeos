@@ -420,6 +420,8 @@ void lottup_alerts_settings_json(cJSON * root)
     lottup_config_get_str(KEY_LANGUAGE, buf, sizeof(buf), "en");
     cJSON_AddStringToObject(a, "language", strcmp(buf, "pt") == 0 ? "pt" : "en");
     cJSON_AddBoolToObject(a, "telegramCommands", lottup_config_get_bool(LOTTUP_KEY_TG_COMMANDS, false));
+    lottup_config_get_str(LOTTUP_KEY_TG_ALLOWED, buf, sizeof(buf), "");
+    cJSON_AddStringToObject(a, "telegramAllowed", buf);
     cJSON_AddBoolToObject(a, "onBlock", lottup_config_get_bool(KEY_ON_BLOCK, true));
     cJSON_AddBoolToObject(a, "onBestShare", lottup_config_get_bool(KEY_ON_BEST, true));
     cJSON_AddNumberToObject(a, "shareDiff", lottup_config_get_float(KEY_SHARE_DIFF, 0));
@@ -460,6 +462,10 @@ void lottup_alerts_apply_json(cJSON * root)
     apply_str(a, "telegramToken", KEY_TG_TOKEN, 96);
     apply_str(a, "telegramChatId", KEY_TG_CHAT, 32);
     apply_bool(a, "telegramCommands", LOTTUP_KEY_TG_COMMANDS);
+    cJSON * allowed = cJSON_GetObjectItem(a, "telegramAllowed");
+    if (cJSON_IsString(allowed) && strspn(allowed->valuestring, "0123456789, ") == strlen(allowed->valuestring)) {
+        apply_str(a, "telegramAllowed", LOTTUP_KEY_TG_ALLOWED, 160);
+    }
     cJSON * language = cJSON_GetObjectItem(a, "language");
     if (cJSON_IsString(language)) lottup_config_set_str(KEY_LANGUAGE, strcmp(language->valuestring, "pt") == 0 ? "pt" : "en");
     apply_bool(a, "onBlock", KEY_ON_BLOCK);
