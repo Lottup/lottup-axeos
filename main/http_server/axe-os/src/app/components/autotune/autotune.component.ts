@@ -1,5 +1,5 @@
-import { Component, Inject, LOCALE_ID, OnDestroy } from '@angular/core';
-import { formatNumber } from '@angular/common';
+import { Component, OnDestroy } from '@angular/core';
+import { lottupNumber } from 'src/app/pipes/lottup-number.pipe';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Subject, catchError, of, switchMap, takeUntil, timer } from 'rxjs';
 import { ToastrService } from 'ngx-toastr';
@@ -68,7 +68,6 @@ export class AutotuneComponent implements OnDestroy {
   constructor(
     private http: HttpClient,
     private toastr: ToastrService,
-    @Inject(LOCALE_ID) private locale: string,
   ) {
     timer(0, 3000).pipe(
       switchMap(() => this.http.get<IAutotuneStatus>('/api/autotune').pipe(catchError(() => of(undefined)))),
@@ -143,7 +142,7 @@ export class AutotuneComponent implements OnDestroy {
   }
 
   formatOffset(mhz: number): string {
-    const text = formatNumber(Math.abs(mhz), this.locale, '1.0-2');
+    const text = lottupNumber(Math.abs(mhz), '1.0-2');
     return mhz > 0 ? `+${text}` : mhz < 0 ? `-${text}` : text;
   }
 
