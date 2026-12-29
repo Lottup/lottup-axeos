@@ -84,10 +84,14 @@ static int address_interval;
 
 static void _send_BM1370(uint8_t header, const uint8_t * data, uint8_t data_len, bool debug);
 
+// The NerdOctaxe gets 0x0C, the value its vendor firmware uses. With 0x10 a single
+// hashing domain of a chip sometimes stayed at zero after a start on a Rev 3.1 board.
+static uint8_t clock_delay_ctrl = BM1370_CLOCK_DELAY_CTRL_VALUE;
+
 static void BM1370_write_clock_delay_ctrl(uint8_t chip_addr, uint8_t header)
 {
     _send_BM1370(header,
-                 (uint8_t[]){chip_addr, CORE_REGISTER_CONTROL, 0x80, 0x00, 0x80, BM1370_CLOCK_DELAY_CTRL_VALUE},
+                 (uint8_t[]){chip_addr, CORE_REGISTER_CONTROL, 0x80, 0x00, 0x80, clock_delay_ctrl},
                  6,
                  BM1370_SERIALTX_DEBUG);
 }
@@ -244,6 +248,8 @@ float BM1370_send_chip_frequency(uint8_t asic_nr, float target_freq, uint16_t as
 
 uint8_t BM1370_init(GlobalState * GLOBAL_STATE)
 {
+    clock_delay_ctrl = GLOBAL_STATE->DEVICE_CONFIG.family.id == NERDOCTAXE_GAMMA ? 0x0C : BM1370_CLOCK_DELAY_CTRL_VALUE;
+
     // set version mask
     for (int i = 0; i < 3; i++) {
         BM1370_set_version_mask(STRATUM_DEFAULT_VERSION_MASK);
