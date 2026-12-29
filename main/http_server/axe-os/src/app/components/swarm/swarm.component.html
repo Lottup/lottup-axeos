@@ -18,6 +18,18 @@
         </div>
       }
     </div>
+    <div class="card flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 mb-4" data-testid="swarm-cost">
+      <span class="text-secondary font-medium">Electricity cost of all miners</span>
+      @if (hasPrices) {
+        <div class="flex flex-wrap gap-x-8 gap-y-2">
+          @for (p of costPeriods; track p.label) {
+            <div class="whitespace-nowrap"><span class="text-secondary mr-2">{{p.label}}</span><span class="font-medium text-xl">{{ swarmCost(p.days) }}</span></div>
+          }
+        </div>
+      } @else {
+        <a class="text-primary text-sm" routerLink="/lottup">Set your price</a>
+      }
+    </div>
     <div class="mt-2 mb-3 gap-2 sm:gap-3 flex justify-end">
       <div class="flex gap-2 sm:gap-3 items-center">
         @if (gridView && filteredSwarm.length) {

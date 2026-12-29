@@ -3,6 +3,7 @@ import { isFrequencyLow } from 'src/app/utils/common-functions';
 import { Component, OnDestroy, OnInit, ViewChild, HostListener } from '@angular/core';
 import { AbstractControl, FormBuilder, FormGroup, Validators, FormControl, ValidationErrors } from '@angular/forms';
 import { ToastrService } from 'ngx-toastr';
+import { COST_PERIODS, ICheapWindow, IElectricity, costOf, hasPrices, money } from 'src/app/services/lottup-electricity';
 import { forkJoin, catchError, from, map, mergeMap, of, take, timeout, toArray, Observable, Subscription } from 'rxjs';
 import { LocalStorageService } from 'src/app/local-storage.service';
 import { LayoutService } from "../../layout/service/app.layout.service";
@@ -67,6 +68,11 @@ export class SwarmComponent implements OnInit, OnDestroy {
   public refreshTimeSet = 30;
 
   public totals: { hashRate: number; power: number; bestDiff: number } = { hashRate: 0, power: 0, bestDiff: 0 };
+
+  // Lottup AxeOS: electricity cost of all miners together, at this miner's price per kWh.
+  public electricity?: IElectricity;
+  private cheapWindow: ICheapWindow = { cheapStart: 1320, cheapEnd: 480 };
+  public readonly costPeriods = COST_PERIODS;
 
   public isRefreshing = false;
 
@@ -140,7 +146,23 @@ export class SwarmComponent implements OnInit, OnDestroy {
     this.staticMenuDesktopInactive = this.layoutService.state.staticMenuDesktopInactive;
   }
 
+  get hasPrices(): boolean {
+    return hasPrices(this.electricity);
+  }
+
+  /** What all miners together cost in electricity over `days`, at their power now. */
+  swarmCost(days: number): string {
+    if (!this.electricity) return '';
+    return money(costOf(this.totals.power, days * 86400, this.electricity, this.cheapWindow), this.electricity.currency);
+  }
+
   ngOnInit(): void {
+    this.httpClient.get<any>('/api/lottup/settings').pipe(catchError(() => of(undefined))).subscribe(s => {
+      if (!s?.electricity) return;
+      this.electricity = s.electricity;
+      if (s.schedule) this.cheapWindow = { cheapStart: s.schedule.cheapStart, cheapEnd: s.schedule.cheapEnd };
+    });
+
     this.staticMenuDesktopSubscription = this.layoutService.getStaticMenuDesktopInactive$()
       .subscribe(inactive => {
         this.staticMenuDesktopInactive = inactive;

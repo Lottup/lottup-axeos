@@ -1,7 +1,8 @@
 import { lottupLocale } from 'src/app/pipes/lottup-number.pipe';
 import { Component, OnInit, ViewChild, Input, OnDestroy, ElementRef, HostListener, effect, NgZone, ChangeDetectionStrategy, ChangeDetectorRef } from '@angular/core';
 import { map, Observable, shareReplay, Subscription, switchMap, tap, first, Subject, takeUntil, BehaviorSubject, filter, combineLatest, catchError, of, startWith } from 'rxjs';
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { COST_PERIODS, ICheapWindow, IElectricity, costOf, hasPrices, money } from 'src/app/services/lottup-electricity';
 import { getHttpErrorMessage } from 'src/app/utils/error-handler';
 import { isFrequencyLow } from 'src/app/utils/common-functions';
 import { FormBuilder, FormGroup } from '@angular/forms';
@@ -55,6 +56,9 @@ const DASHBOARD_LAYOUT_KEY = 'DASHBOARD_LAYOUT_V1';
 const HIDDEN_WIDGETS_KEY = 'DASHBOARD_HIDDEN_WIDGETS';
 const DEFAULT_CELL_HEIGHT = 40;
 const DEFAULT_HIDDEN_SENSORS = new Set(['hashrate_1m', 'hashrate_10m', 'hashrate_1h', 'vrTemp', 'none']);
+
+// Lottup AxeOS: J/TH the chip's maker states for the miner each chip was made for.
+const NOMINAL_EFFICIENCY: Record<string, number> = { BM1397: 40, BM1366: 21.5, BM1368: 17.5, BM1370: 15 };
 
 const WIDGET_DEFAULTS: WidgetDef[] = [
   { id: 'hashrate',    label: 'Hashrate',            x: 0, y: 0,   w: 3,  h: 5,  minW: 2, minH: 3 },
@@ -144,6 +148,13 @@ export class HomeComponent implements OnInit, OnDestroy {
   private grid!: GridStack;
   public editMode = false;
   public widgetDefs = WIDGET_DEFAULTS;
+
+  // Lottup AxeOS: electricity cost at the current power, from the price in the Lottup settings.
+  public rating?: 'good' | 'medium' | 'poor';
+  private errorSamples: { t: number, v: number }[] = [];
+  public electricity?: IElectricity;
+  private cheapWindow: ICheapWindow = { cheapStart: 1320, cheapEnd: 480 };
+  public readonly costPeriods = COST_PERIODS;
   public hiddenWidgets = new Set<string>();
   private stashedWidgets = new Map<string, HTMLElement>();
 
@@ -226,7 +237,8 @@ export class HomeComponent implements OnInit, OnDestroy {
     private dashboardEditService: DashboardEditService,
     public layoutService: LayoutService,
     private ngZone: NgZone,
-    private cd: ChangeDetectorRef
+    private cd: ChangeDetectorRef,
+    private http: HttpClient
   ) {
     this.initializeChart();
 
@@ -241,7 +253,62 @@ export class HomeComponent implements OnInit, OnDestroy {
     });
   }
 
+  /**
+   * Lottup AxeOS: how well the miner is doing, the worst of three checks deciding:
+   * average hashrate against expected, hashing errors, and energy per terahash.
+   * `errors` is the error rate to judge. Once a level is shown, `previous`, a value
+   * has to pass its threshold by a margin before the level changes, so a number
+   * hovering around a threshold does not make the label flip.
+   */
+  performance(info: ISystemInfo, errors = info.errorPercentage ?? 0, previous?: 'good' | 'medium' | 'poor'): 'good' | 'medium' | 'poor' | undefined {
+    if (info.power_fault) return 'poor';
+    const hashrate = info.hashRate_10m || info.hashRate_1m || info.hashRate;
+    if (!(info.expectedHashrate > 0) || !(hashrate > 0)) return undefined;
+    const percent = hashrate / info.expectedHashrate * 100;
+    const jPerTh = info.power / (hashrate / 1000);
+    // Margin towards the level shown now: +1 keeps a better level longer, -1 a worse one.
+    const level = (limit: 0 | 1) => {
+      const rank = { good: 0, medium: 1, poor: 2 };
+      const keep = previous === undefined ? 0 : rank[previous] <= limit ? 1 : -1;
+      const [pct, err, jth] = limit === 0 ? [95, 3, 20] : [85, 6, 30];
+      return percent < pct - 2 * keep || errors > err + 0.5 * keep || jPerTh > jth + keep;
+    };
+    if (level(1)) return 'poor';
+    if (level(0)) return 'medium';
+    return 'good';
+  }
+
+  /** Mean error rate over the last five minutes of readings, then the rating with it. */
+  private updateRating(info: ISystemInfo, now = Date.now()): void {
+    this.errorSamples.push({ t: now, v: info.errorPercentage ?? 0 });
+    while (this.errorSamples.length && now - this.errorSamples[0].t > 300_000) this.errorSamples.shift();
+    const mean = this.errorSamples.reduce((a, s) => a + s.v, 0) / this.errorSamples.length;
+    this.rating = this.performance(info, mean, this.rating);
+  }
+
+  /** The fixed J/TH figure for this miner's chip type, undefined for a chip that isn't in the table. */
+  nominalEfficiency(info: ISystemInfo): number | undefined {
+    return NOMINAL_EFFICIENCY[info.ASICModel];
+  }
+
+  get hasPrices(): boolean {
+    return hasPrices(this.electricity);
+  }
+
+  /** Electricity cost of running at `watts` for `days`, at the day's average price; the card shows the currency once. */
+  electricityCost(watts: number, days: number): string {
+    if (!this.electricity) return '';
+    return money(costOf(watts, days * 86400, this.electricity, this.cheapWindow), '').trim();
+  }
+
   ngOnInit(): void {
+    this.http.get<any>(`${this.uri}/api/lottup/settings`).pipe(catchError(() => of(undefined)), takeUntil(this.destroy$)).subscribe(s => {
+      if (!s?.electricity) return;
+      this.electricity = s.electricity;
+      if (s.schedule) this.cheapWindow = { cheapStart: s.schedule.cheapStart, cheapEnd: s.schedule.cheapEnd };
+      this.cd.markForCheck();
+    });
+
     this.dashboardEditService.widgetDefs = this.widgetDefs;
     this.dashboardEditService.isActive$.next(true);
 
@@ -942,6 +1009,7 @@ export class HomeComponent implements OnInit, OnDestroy {
 
         this.updateChartDataSources(info);
 
+        this.updateRating(info);
         this.efficiency = this.calculateEfficiency(info, 'hashRate');
         this.efficiencyAverage = this.calculateEfficiency(info, 'hashRate_1m');
         this.expectedEfficiency = this.calculateEfficiency(info, 'expectedHashrate');

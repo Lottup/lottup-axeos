@@ -30,7 +30,23 @@
       <div class="grid-stack-item-content">
         <div class="card">
           <div class="flex flex-col justify-between">
-            <span class="block text-lg font-medium mb-4">Hashrate</span>
+            <div class="flex items-center justify-between mb-4">
+              <span class="block text-lg font-medium">Hashrate</span>
+              @switch (rating) {
+                @case ('good') {
+                  <span class="text-sm font-medium text-green-500 whitespace-nowrap" data-testid="performance"
+                    title="Hashrate at 95% of expected or more, errors at 3% or less and 20 J/Th or less."><i class="pi pi-circle-fill text-xs mr-1"></i>Good</span>
+                }
+                @case ('medium') {
+                  <span class="text-sm font-medium text-orange-500 whitespace-nowrap" data-testid="performance"
+                    title="Hashrate under 95% of expected, errors over 3% or more than 20 J/Th."><i class="pi pi-circle-fill text-xs mr-1"></i>Medium</span>
+                }
+                @case ('poor') {
+                  <span class="text-sm font-medium text-red-500 whitespace-nowrap" data-testid="performance"
+                    title="Hashrate under 85% of expected, errors over 6% or more than 30 J/Th."><i class="pi pi-circle-fill text-xs mr-1"></i>Poor</span>
+                }
+              }
+            </div>
 
             @if (!info.power_fault) {
               <div class="flex items-center justify-between gap-2 mb-4">
@@ -101,7 +117,13 @@
       <div class="grid-stack-item-content">
         <div class="card">
           <div class="flex flex-col justify-between">
-            <span class="block text-lg font-medium mb-4">Efficiency</span>
+            <div class="flex items-center justify-between mb-4">
+              <span class="block text-lg font-medium">Efficiency</span>
+              @if (nominalEfficiency(info); as nominal) {
+                <span class="text-sm text-secondary whitespace-nowrap" data-testid="nominal-efficiency"
+                  title="What the chip's maker states for this chip type."><span>Nominal</span> {{nominal | lottupNumber: '1.0-1'}} J/Th</span>
+              }
+            </div>
 
             @if (!info.power_fault) {
               <div class="flex items-center justify-between gap-2 mb-4">
@@ -111,28 +133,46 @@
                 <table class="text-sm">
                   <thead>
                     <tr>
-                      <th class="p-0 text-secondary font-normal leading-none">
-                        Expected
-                      </th>
+                      <th class="p-0 text-secondary font-normal leading-none">Average</th>
+                      <th class="p-0 pl-3 text-secondary font-normal leading-none">Expected</th>
                     </tr>
                   </thead>
                   <tbody>
                     <tr>
-                      <td class="p-0 text-center leading-none whitespace-nowrap">
-                        {{expectedEfficiency | lottupNumber: '1.2-2'}} J/Th
+                      <td class="p-0 text-center text-primary leading-none whitespace-nowrap">
+                        {{efficiencyAverage | lottupNumber: '1.2-2'}}
+                      </td>
+                      <td class="p-0 pl-3 text-center leading-none whitespace-nowrap">
+                        {{expectedEfficiency | lottupNumber: '1.2-2'}}
                       </td>
                     </tr>
                   </tbody>
                 </table>
               </div>
 
-              <div>
-                <span class="text-primary font-medium whitespace-nowrap">
-                  {{efficiencyAverage | lottupNumber: '1.2-2'}} J/Th
-                </span>
-                <span class="text-secondary">
-                  Average
-                </span>
+              <div data-testid="electricity-cost">
+                @if (hasPrices) {
+                  <table class="w-full table-fixed" title="Electricity cost">
+                    <thead>
+                      <tr>
+                        @for (p of costPeriods; track p.label) {
+                          <th class="p-0 text-secondary font-normal leading-none">{{p.label}}</th>
+                        }
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        @for (p of costPeriods; track p.label) {
+                          <td class="p-0 text-center text-primary font-medium whitespace-nowrap">{{ electricityCost(info.power, p.days) }}</td>
+                        }
+                      </tr>
+                    </tbody>
+                  </table>
+                  <div class="text-center text-secondary text-xs leading-none"><span>Electricity cost</span> ({{electricity?.currency}})</div>
+                } @else {
+                  <span class="text-secondary text-sm">Electricity cost</span>
+                  <a class="text-primary text-sm ml-2" routerLink="/lottup">Set your price</a>
+                }
               </div>
             } @else {
               <ng-container *ngTemplateOutlet="powerFault" />
