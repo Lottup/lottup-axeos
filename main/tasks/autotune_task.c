@@ -346,11 +346,20 @@ static void run(void)
         int idx;
         for (int i = 0; i < 3; i++) {
             if (!extra_point(f, v, MEASURE_S, i == 0 ? "starting point" : "more voltage", &idx, &outcome)) return;
+            if (i == 0 && outcome == STEP_LIMIT && idx >= 0) {
+                // The current settings are already over a limit, for instance after
+                // the power limit was lowered: search from the bottom instead.
+                ESP_LOGI(TAG, "Starting point is over a limit (%s), running the full search", at.results[idx].note);
+                xSemaphoreTake(lock, portMAX_DELAY);
+                at.params.quick = false;
+                xSemaphoreGive(lock);
+                break;
+            }
             if (outcome != STEP_OK || at.results[idx].error_pct <= at.params.error_target) break;
             if (v + REFINE_STEP_MV > mv_hi) break;
             v += REFINE_STEP_MV;
         }
-        goto pick;
+        if (at.params.quick) goto pick;
     }
 
     bool limit_hit = false;
