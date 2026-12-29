@@ -9,8 +9,12 @@ Downloads are on the [releases page](https://github.com/Lottup/lottup-axeos/rele
 ### New
 * **Lottery page for all your miners.** It adds up every miner the Swarm page found: hashrate, odds, power, best shares, achievements and blocks. A table shows each miner, and you can switch back to only this one. The Lottup Wrapped card follows the same choice. Thanks to @meligo.
 * **17 more achievements.** Bigger share clubs, longer uptimes, more work done, hashrate, efficiency, nights in a row and a halving. With more miners, the Lottery page also shows three team achievements. Thanks to @meligo.
+* **A scoreboard you can read.** Each share shows how close it came to a block, the page says how often to expect a better one, and with a Swarm it lists the best shares of all your miners. The raw fields are behind a Details button. Thanks to @meligo.
+* **Autotune: a power limit that fits the board.** 12 V boards start at 90% of their limit instead of 25 W, 5 V boards keep 25 W, and the page shows what the board allows. Thanks to @meligo.
 
 ### Fixes
+* Numbers follow the interface language on every page, including money amounts and the dashboard ("66,9 °C" and "1,5%" in Portuguese). Thanks to @meligo.
+* Autotune: a run that ends on a hardware fault restores the settings it started with, and a full results table no longer writes outside it. Thanks to @meligo.
 * Numbers on the Lottery page follow the interface language ("16 258 anos" in Portuguese, "16,258 years" in English). Thanks to @meligo.
 
 ## v2.15.4-lottup.6 (2026-12-25)
