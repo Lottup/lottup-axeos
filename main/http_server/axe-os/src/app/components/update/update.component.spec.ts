@@ -1,4 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { NEVER, of } from 'rxjs';
+import { LiveDataService } from 'src/app/services/live-data.service';
 
 import { UpdateComponent } from './update.component';
 import { LottupUpdateComponent } from '../lottup-update/lottup-update.component';
@@ -18,7 +20,9 @@ describe('UpdateComponent', () => {
     TestBed.configureTestingModule({
       declarations: [UpdateComponent, LottupUpdateComponent, ModalComponent],
       imports: [CheckboxComponent, ProgressbarComponent, FormsModule],
-      providers: [provideHttpClient(), provideToastr()]
+      providers: [provideHttpClient(), provideToastr(),
+        // No real requests to a miner from a test: a late failure would land in another test
+        { provide: LiveDataService, useValue: { info$: NEVER, connected$: of(false) } }]
     });
     fixture = TestBed.createComponent(UpdateComponent);
     component = fixture.componentInstance;

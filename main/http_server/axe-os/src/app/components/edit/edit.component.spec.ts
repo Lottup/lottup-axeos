@@ -1,4 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { NEVER, of } from 'rxjs';
+import { LiveDataService } from 'src/app/services/live-data.service';
 
 import { EditComponent } from './edit.component';
 import { provideHttpClient } from '@angular/common/http';
@@ -13,7 +15,9 @@ describe('EditComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [EditComponent],
-      providers: [provideHttpClient(), provideToastr(), provideRouter([])]
+      providers: [provideHttpClient(), provideToastr(), provideRouter([]),
+        // No real requests to a miner from a test: a late failure would land in another test
+        { provide: LiveDataService, useValue: { info$: NEVER, connected$: of(false) } }]
     });
     fixture = TestBed.createComponent(EditComponent);
     component = fixture.componentInstance;
