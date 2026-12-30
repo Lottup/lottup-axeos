@@ -44,7 +44,7 @@ static const char * TAG = "autotune";
 #define KT_KEY_POWER  "kt_power"
 #define KT_KEY_ERR    "kt_err"
 #define KT_KEY_CHIPS  "kt_chips"   // per-chip steps, like "0,1,-2,0"
-#define KT_KEY_CHIPS_TOP "kt_chips_top"   // the steps autotune found: Keep tuned never goes above them
+#define KT_KEY_CHIPS_TOP "kt_chips_top"   // the tuned steps: what autotune found, or a trial Keep tuned kept
 
 // Per-chip frequency: after the common point is found, each chip moves a few
 // small steps up or down on its own.
@@ -141,8 +141,8 @@ static void load_chips(void)
     }
 }
 
-// `tuned`: these are the steps autotune decided on, which is also as high as Keep
-// tuned may bring a chip back. Keep tuned's own steps leave that ceiling alone.
+// `tuned`: these become the tuned steps of the chips (from autotune, or from a
+// trial Keep tuned kept). A step down for errors, or a trial, leaves them alone.
 static void store_chips(const int8_t * steps, bool tuned)
 {
     if (!GLOBAL_STATE || !ASIC_has_chip_frequency(GLOBAL_STATE)) return;
@@ -161,21 +161,6 @@ static void store_chips(const int8_t * steps, bool tuned)
 static void set_chips(const int8_t * steps)
 {
     store_chips(steps, true);
-}
-
-// The steps autotune found for each chip. Without a saved ceiling, the steps of now.
-static void chips_top(int8_t * top)
-{
-    load_chips();
-    memcpy(top, chip_steps, AUTOTUNE_MAX_CHIPS);
-    char saved[80];
-    if (!lottup_config_get_str(KT_KEY_CHIPS_TOP, saved, sizeof(saved), "")) return;
-    const char * p = saved;
-    for (int i = 0; i < AUTOTUNE_MAX_CHIPS && *p; i++) {
-        long steps = strtol(p, (char **) &p, 10);
-        if (steps >= -CHIP_MAX_STEPS && steps <= CHIP_MAX_STEPS) top[i] = (int8_t) steps;
-        if (*p == ',') p++;
-    }
 }
 
 uint32_t AUTOTUNE_chip_offsets(float * mhz, int count)
