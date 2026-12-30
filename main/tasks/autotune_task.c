@@ -681,7 +681,7 @@ static struct {
     int cool_evals;
     int high_err_evals;
     uint16_t last_freq, last_mv;   // what keep-tuned last saw or set
-    char last_action[96];
+    char last_action[160];
     chip_samples_t chips;                      // each chip over the window
     uint8_t chip_bad[AUTOTUNE_MAX_CHIPS];      // evaluations in a row with many errors
 } kt;
@@ -789,7 +789,7 @@ static bool kt_tune_chips(const chip_samples_t * window, float target, bool head
     int count = chip_count();
     int8_t steps[AUTOTUNE_MAX_CHIPS];
     float error_pct[AUTOTUNE_MAX_CHIPS];
-    char what[96] = "";
+    char what[160] = "";
     size_t len = 0;
     load_chips();
     memcpy(steps, chip_steps, sizeof(steps));
@@ -805,25 +805,34 @@ static bool kt_tune_chips(const chip_samples_t * window, float target, bool head
     bool single_chips = bad > 0 && bad * 2 <= count;
 
     // 1. Far over the target: down, without a trial
+    bool stuck = false;
     for (int i = 0; i < count; i++) {
         if (single_chips && error_pct[i] > target * 2) {
-            if (++kt.chip_bad[i] >= 2 && steps[i] > -CHIP_MAX_STEPS) {
+            if (kt.chip_bad[i] < 200) kt.chip_bad[i]++;
+            if (steps[i] <= -CHIP_MAX_STEPS) {
+                // At its lowest step and still many errors: this cannot be solved per chip
+                stuck = true;
+                if (kt.chip_bad[i] == 2) {
+                    char text[160];
+                    snprintf(text, sizeof(text), "Chip %d: %.1f%% errors at its lowest step (%g MHz). Run autotune again", i + 1, error_pct[i], freq + steps[i] * CHIP_STEP_MHZ);
+                    kt_chips_say(text, true);
+                }
+            } else if (kt.chip_bad[i] >= 2) {
                 kt.chip_bad[i] = 0;
                 steps[i]--;
-                if (len < sizeof(what)) len += snprintf(what + len, sizeof(what) - len, "%schip %d down (%.1f%% errors)", len ? ", " : "", i + 1, error_pct[i]);
+                if (len < sizeof(what)) len += snprintf(what + len, sizeof(what) - len, "%schip %d down to %g MHz (%.1f%% errors)", len ? ", " : "", i + 1, freq + steps[i] * CHIP_STEP_MHZ, error_pct[i]);
             }
         } else {
             kt.chip_bad[i] = 0;
         }
     }
+    if (stuck) single_chips = false;   // the common voltage may act
     if (what[0]) {
         kc.active = false;       // whatever was on trial stays as it is
         kc.before_count = 0;
         store_chips(steps, false);
         what[0] = (char) toupper((unsigned char) what[0]);
-        char text[96];
-        snprintf(text, sizeof(text), "%.*s, %.2f MHz a step", (int) (sizeof(text) - 24), what, CHIP_STEP_MHZ);
-        kt_chips_say(text, true);
+        kt_chips_say(what, true);
         return single_chips;
     }
 
@@ -845,11 +854,15 @@ static bool kt_tune_chips(const chip_samples_t * window, float target, bool head
         float after_down = kc.down >= 0 ? chip_error(&kc.after, kc.down) : 0, after_up = kc.up >= 0 ? chip_error(&kc.after, kc.up) : 0;
         float gain = kt_trial_gain(freq, steps, kc.down, kc.up, kc.error_down, after_down, kc.error_up, after_up);
         bool keep = gain >= KT_TRIAL_GAIN;
-        char text[96] = "";
+        char text[160] = "";
         len = 0;
-        if (kc.down >= 0) len += snprintf(text, sizeof(text), "Chip %d a step down (errors %.1f%% to %.1f%%)", kc.down + 1, kc.error_down * 100, after_down * 100);
+        if (kc.down >= 0) {
+            len += snprintf(text, sizeof(text), "Chip %d down to %g MHz (errors %.1f%% to %.1f%%)", kc.down + 1, freq + steps[kc.down] * CHIP_STEP_MHZ,
+                            kc.error_down * 100, after_down * 100);
+        }
         if (kc.up >= 0 && len < sizeof(text)) {
-            len += snprintf(text + len, sizeof(text) - len, "%s %d a step up (%.1f%% to %.1f%%)", len ? ", chip" : "Chip", kc.up + 1, kc.error_up * 100, after_up * 100);
+            len += snprintf(text + len, sizeof(text) - len, "%s %d up to %g MHz (errors %.1f%% to %.1f%%)", len ? ", chip" : "Chip", kc.up + 1,
+                            freq + steps[kc.up] * CHIP_STEP_MHZ, kc.error_up * 100, after_up * 100);
         }
         if (len < sizeof(text)) snprintf(text + len, sizeof(text) - len, keep ? ": kept" : ": undone");
         if (keep) {
@@ -906,10 +919,11 @@ static bool kt_tune_chips(const chip_samples_t * window, float target, bool head
     memset(&kc.after, 0, sizeof(kc.after));
     kc.generation = chip_generation;
 
-    char text[96];
-    if (down >= 0 && up >= 0) snprintf(text, sizeof(text), "Trying chip %d a step down and chip %d a step up", down + 1, up + 1);
-    else if (down >= 0) snprintf(text, sizeof(text), "Trying chip %d a step down", down + 1);
-    else snprintf(text, sizeof(text), "Trying chip %d a step up", up + 1);
+    char text[160];
+    float f_down = down >= 0 ? freq + steps[down] * CHIP_STEP_MHZ : 0, f_up = up >= 0 ? freq + steps[up] * CHIP_STEP_MHZ : 0;
+    if (down >= 0 && up >= 0) snprintf(text, sizeof(text), "Trying chip %d down to %g MHz and chip %d up to %g MHz", down + 1, f_down, up + 1, f_up);
+    else if (down >= 0) snprintf(text, sizeof(text), "Trying chip %d down to %g MHz", down + 1, f_down);
+    else snprintf(text, sizeof(text), "Trying chip %d up to %g MHz", up + 1, f_up);
     kt_chips_say(text, false);
     return single_chips;
 }
