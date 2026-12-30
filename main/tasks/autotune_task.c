@@ -41,6 +41,7 @@ static const char * TAG = "autotune";
 #define KT_KEY_VR     "kt_vr"
 #define KT_KEY_POWER  "kt_power"
 #define KT_KEY_ERR    "kt_err"
+#define AT_KEY_TABLE  "at_table"   // the measurements of the last full run
 
 // Bounds for user-supplied limits. The power management task already throttles
 // at 75 °C (ASIC) and 105 °C (VR); the autotune always stays below that.
@@ -320,6 +321,122 @@ static bool extra_point(uint16_t freq, uint16_t mv, int measure_s, const char * 
     return true;
 }
 
+// ---------------------------------------------------------------------------
+// The measurements of the last full run are kept, so they are still there after
+// a restart, and so a changed limit doesn't need the whole search again: the
+// best measured point that fits the new limits is known already.
+// ---------------------------------------------------------------------------
+
+#define TABLE_LEN   3600   // 48 rows fit; the settings store takes strings up to 4000
+#define TABLE_NOTE  20
+
+typedef struct {
+    int64_t at;            // seconds since 1970, 0 when the clock wasn't set
+    int profile;
+    float max_power;
+    int best;              // the row that was applied
+    int count;
+    autotune_result_t rows[MAX_RESULTS];
+} saved_table_t;
+
+// "time|profile|max power|best row" and then a row per point:
+// "MHz,mV,GH/s,error %,W,ASIC C,VR C,ok,note;"
+static void table_write(const autotune_result_t * rows, int count, int best, int64_t when, int profile, float max_power, char * buf, size_t len)
+{
+    size_t used = snprintf(buf, len, "%lld|%d|%.1f|%d\n", (long long) when, profile, max_power, best);
+    for (int i = 0; i < count && used < len; i++) {
+        const autotune_result_t * r = &rows[i];
+        char note[TABLE_NOTE + 1] = "-";
+        if (r->note[0]) {
+            snprintf(note, sizeof(note), "%s", r->note);
+            for (char * c = note; *c; c++) if (*c == ';' || *c == ',' || *c == '\n') *c = ' ';
+        }
+        int n = snprintf(buf + used, len - used, "%u,%u,%.0f,%.2f,%.1f,%.1f,%.1f,%d,%s;", r->freq, r->mv, r->hashrate, r->error_pct, r->power,
+                         r->temp, r->vr_temp, r->ok ? 1 : 0, note);
+        if (n < 0 || (size_t) n >= len - used) {
+            buf[used] = '\0';   // no half rows
+            break;
+        }
+        used += n;
+    }
+}
+
+static bool table_read(const char * text, saved_table_t * table)
+{
+    memset(table, 0, sizeof(*table));
+    long long when;
+    int used = 0;
+    if (sscanf(text, "%lld|%d|%f|%d\n%n", &when, &table->profile, &table->max_power, &table->best, &used) != 4 || !used) return false;
+    table->at = when;
+    const char * p = text + used;
+    while (*p && table->count < MAX_RESULTS) {
+        autotune_result_t * r = &table->rows[table->count];
+        unsigned freq, mv;
+        int ok;
+        char note[TABLE_NOTE + 1];
+        used = 0;
+        if (sscanf(p, "%u,%u,%f,%f,%f,%f,%f,%d,%20[^;];%n", &freq, &mv, &r->hashrate, &r->error_pct, &r->power, &r->temp, &r->vr_temp, &ok, note, &used) != 9
+            || !used) break;
+        r->freq = (uint16_t) freq;
+        r->mv = (uint16_t) mv;
+        r->ok = ok != 0;
+        if (strcmp(note, "-")) snprintf(r->note, sizeof(r->note), "%s", note);
+        table->count++;
+        p += used;
+    }
+    return table->count > 0;
+}
+
+// The best measured point for the profile that stays inside the limits asked
+// for now. -1 when the run never measured one.
+static int table_pick(const saved_table_t * table, const autotune_params_t * params)
+{
+    int best = -1;
+    for (int i = 0; i < table->count; i++) {
+        const autotune_result_t * r = &table->rows[i];
+        if (!r->ok || r->power > params->max_power || r->temp > params->max_temp || r->vr_temp > params->max_vr_temp
+            || r->error_pct > params->error_target) continue;
+        if (best < 0) {
+            best = i;
+            continue;
+        }
+        const autotune_result_t * b = &table->rows[best];
+        bool wins = params->profile == AUTOTUNE_PROFILE_EFFICIENCY ? joules_per_th(r) < joules_per_th(b) : valid_hashrate(r) > valid_hashrate(b);
+        if (wins) best = i;
+    }
+    return best;
+}
+
+static saved_table_t * saved_table;   // read once, kept
+static bool saved_table_valid;
+
+static const saved_table_t * load_table(void)
+{
+    if (saved_table) return saved_table_valid ? saved_table : NULL;
+    saved_table = calloc(1, sizeof(saved_table_t));
+    char * text = malloc(TABLE_LEN);
+    if (saved_table && text && lottup_config_get_str(AT_KEY_TABLE, text, TABLE_LEN, "")) {
+        saved_table_valid = table_read(text, saved_table);
+    }
+    free(text);
+    if (!saved_table) return NULL;
+    return saved_table_valid ? saved_table : NULL;
+}
+
+static void save_table(int best)
+{
+    char * text = malloc(TABLE_LEN);
+    if (!text) return;
+    time_t now = time(NULL);
+    table_write(at.results, at.result_count, best, now > 1600000000 ? (int64_t) now : 0, at.params.profile, at.params.max_power, text, TABLE_LEN);
+    lottup_config_set_str(AT_KEY_TABLE, text);
+    xSemaphoreTake(lock, portMAX_DELAY);   // the status page reads it
+    if (!saved_table) saved_table = calloc(1, sizeof(saved_table_t));
+    if (saved_table) saved_table_valid = table_read(text, saved_table);
+    xSemaphoreGive(lock);
+    free(text);
+}
+
 static bool better(const autotune_result_t * a, const autotune_result_t * b)
 {
     return at.params.profile == AUTOTUNE_PROFILE_EFFICIENCY ? joules_per_th(a) < joules_per_th(b)
@@ -340,6 +457,34 @@ static void run(void)
 
     ESP_LOGI(TAG, "Range %u-%u MHz, %u-%u mV, limits ASIC %.0f C, VR %.0f C, %.0f W, error target %.1f%%",
              freq_lo, freq_hi, mv_lo, mv_hi, at.params.max_temp, at.params.max_vr_temp, at.params.max_power, at.params.error_target);
+
+    bool full_search = !at.params.quick && !at.params.from_table;
+    if (at.params.from_table) {
+        // The last full run already measured what fits these limits: go there,
+        // check that it still holds, then fine-tune and confirm as usual.
+        const saved_table_t * table = load_table();
+        autotune_params_t fit = at.params;
+        bool held = false;
+        // A point measured just under a limit can be just over it today: then the
+        // next one down, three tries at most.
+        for (int i = 0; i < 3 && table && !held; i++) {
+            int row = table_pick(table, &fit);
+            if (row < 0) break;
+            ESP_LOGI(TAG, "From the last run: %u MHz / %u mV", table->rows[row].freq, table->rows[row].mv);
+            step_outcome_t outcome;
+            int idx;
+            if (!extra_point(table->rows[row].freq, table->rows[row].mv, MEASURE_S, "from the last run", &idx, &outcome)) return;
+            held = outcome == STEP_OK && idx >= 0 && at.results[idx].ok;
+            fit.max_power = table->rows[row].power - 0.1f;
+        }
+        if (held) goto pick;
+        // Nothing saved that fits, or it no longer holds (a warmer room, say): search.
+        ESP_LOGI(TAG, "The last run has no point that fits and holds, running the full search");
+        xSemaphoreTake(lock, portMAX_DELAY);
+        at.params.from_table = false;
+        xSemaphoreGive(lock);
+        full_search = true;
+    }
 
     if (at.params.quick) {
         // Quick re-tune: measure the current point, add a little voltage if the
@@ -362,6 +507,7 @@ static void run(void)
                 xSemaphoreTake(lock, portMAX_DELAY);
                 at.params.quick = false;
                 xSemaphoreGive(lock);
+                full_search = true;
                 break;
             }
             if (outcome != STEP_OK || at.results[idx].error_pct <= at.params.error_target) break;
@@ -495,6 +641,7 @@ pick:
     lottup_config_set_float(KT_KEY_VR, at.params.max_vr_temp);
     lottup_config_set_float(KT_KEY_POWER, at.params.max_power);
     lottup_config_set_float(KT_KEY_ERR, at.params.error_target);
+    if (full_search) save_table(best);   // a short run doesn't replace what the full search measured
     finish(STATE_DONE, msg, false);
 }
 
@@ -752,6 +899,26 @@ static const char * state_name(autotune_state_t s)
     }
 }
 
+static cJSON * result_json(const autotune_result_t * r, bool applied)
+{
+    cJSON * item = cJSON_CreateObject();
+    cJSON_AddNumberToObject(item, "frequency", r->freq);
+    cJSON_AddNumberToObject(item, "voltage", r->mv);
+    cJSON_AddBoolToObject(item, "ok", r->ok);
+    if (r->ok) {
+        cJSON_AddNumberToObject(item, "hashrate", r->hashrate);
+        cJSON_AddNumberToObject(item, "errorPercentage", r->error_pct);
+        cJSON_AddNumberToObject(item, "validHashrate", valid_hashrate(r));
+        cJSON_AddNumberToObject(item, "power", r->power);
+        cJSON_AddNumberToObject(item, "joulesPerTh", joules_per_th(r));
+        cJSON_AddNumberToObject(item, "temp", r->temp);
+        cJSON_AddNumberToObject(item, "vrTemp", r->vr_temp);
+    }
+    if (r->note[0]) cJSON_AddStringToObject(item, "note", r->note);
+    cJSON_AddBoolToObject(item, "applied", applied);
+    return item;
+}
+
 cJSON * AUTOTUNE_status_json(void)
 {
     if (!lock) lock = xSemaphoreCreateMutex();
@@ -768,7 +935,7 @@ cJSON * AUTOTUNE_status_json(void)
 
     if (at.state != STATE_IDLE) {
         cJSON_AddStringToObject(root, "profile", at.params.profile == AUTOTUNE_PROFILE_EFFICIENCY ? "efficiency" : "max");
-        cJSON_AddStringToObject(root, "mode", at.params.quick ? "quick" : "full");
+        cJSON_AddStringToObject(root, "mode", at.params.quick ? "quick" : at.params.from_table ? "saved" : "full");
         cJSON_AddNumberToObject(root, "maxTemp", at.params.max_temp);
         cJSON_AddNumberToObject(root, "maxVrTemp", at.params.max_vr_temp);
         cJSON_AddNumberToObject(root, "maxPower", at.params.max_power);
@@ -788,25 +955,23 @@ cJSON * AUTOTUNE_status_json(void)
         }
     }
 
+    // The last full run: always when it was, and its table while this miner has
+    // nothing newer to show (after a restart).
+    const saved_table_t * table = load_table();
+    if (table) {
+        cJSON * last = cJSON_AddObjectToObject(root, "lastRun");
+        cJSON_AddNumberToObject(last, "time", (double) table->at);
+        cJSON_AddStringToObject(last, "profile", table->profile == AUTOTUNE_PROFILE_EFFICIENCY ? "efficiency" : "max");
+        cJSON_AddNumberToObject(last, "maxPower", table->max_power);
+        if (at.result_count == 0) {
+            cJSON * rows = cJSON_AddArrayToObject(last, "results");
+            for (int i = 0; i < table->count; i++) cJSON_AddItemToArray(rows, result_json(&table->rows[i], i == table->best));
+        }
+    }
+
     cJSON * results = cJSON_AddArrayToObject(root, "results");
     for (int i = 0; i < at.result_count; i++) {
-        const autotune_result_t * r = &at.results[i];
-        cJSON * item = cJSON_CreateObject();
-        cJSON_AddNumberToObject(item, "frequency", r->freq);
-        cJSON_AddNumberToObject(item, "voltage", r->mv);
-        cJSON_AddBoolToObject(item, "ok", r->ok);
-        if (r->ok) {
-            cJSON_AddNumberToObject(item, "hashrate", r->hashrate);
-            cJSON_AddNumberToObject(item, "errorPercentage", r->error_pct);
-            cJSON_AddNumberToObject(item, "validHashrate", valid_hashrate(r));
-            cJSON_AddNumberToObject(item, "power", r->power);
-            cJSON_AddNumberToObject(item, "joulesPerTh", joules_per_th(r));
-            cJSON_AddNumberToObject(item, "temp", r->temp);
-            cJSON_AddNumberToObject(item, "vrTemp", r->vr_temp);
-        }
-        if (r->note[0]) cJSON_AddStringToObject(item, "note", r->note);
-        cJSON_AddBoolToObject(item, "applied", i == at.best_index);
-        cJSON_AddItemToArray(results, item);
+        cJSON_AddItemToArray(results, result_json(&at.results[i], i == at.best_index));
     }
 
     xSemaphoreGive(lock);

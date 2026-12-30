@@ -1247,6 +1247,7 @@ static esp_err_t POST_autotune(httpd_req_t * req)
         };
         cJSON * mode = cJSON_GetObjectItem(root, "mode");
         params.quick = cJSON_IsString(mode) && strcmp(mode->valuestring, "quick") == 0;
+        params.from_table = cJSON_IsString(mode) && strcmp(mode->valuestring, "saved") == 0;
         err = AUTOTUNE_start(&params);
     } else {
         cJSON_Delete(root);
