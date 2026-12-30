@@ -37,6 +37,17 @@ describe('EventDiaryComponent', () => {
     expect(text.match(/Off for/g).length).toBe(1);
   }));
 
+  it('says which setting changed, without showing secrets', fakeAsync(() => {
+    const text = show([
+      { time: 1766600000, type: 'setting', name: 'frequency', from: '525', to: '600' },
+      { time: 1766600000, type: 'setting', name: 'pools 0.password', from: '', to: '' },
+      { time: 1766600000, type: 'setting', name: 'pools 1.url', from: '', to: 'a-very-long-pool-addres' },
+    ]);
+    expect(text).toContain('Setting changed: frequency from 525 to 600');
+    expect(text).toMatch(/Setting changed: pools 0\.password(?! from)/);
+    expect(text).toContain('Setting changed: pools 1.url from empty to a-very-long-pool-addres…');
+  }));
+
   it('starts with the newest 15', fakeAsync(() => {
     show(Array.from({ length: 40 }, (_, i) => ({ time: 1766600000 - i * 1000, type: 'paused' })));
     expect(fixture.nativeElement.querySelectorAll('li').length).toBe(15);

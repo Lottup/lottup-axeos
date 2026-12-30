@@ -1,0 +1,22 @@
+<div class="card mt-5" data-testid="tuning-history">
+  <h3>Tuning history</h3>
+  <p class="text-secondary text-sm mt-1">
+    What autotune and Keep tuned changed on your miners, newest first. Each miner keeps its own list, also after a restart.
+  </p>
+  @if (rows?.length) {
+    <ul class="mt-3 text-sm">
+      @for (row of shown; track $index) {
+        <li class="flex gap-3 py-2 border-t border-surface">
+          <span class="text-secondary whitespace-nowrap">{{ row.time * 1000 | lottupDate: 'dd/MM HH:mm' }}</span>
+          <span class="font-semibold whitespace-nowrap">{{ row.miner }}</span>
+          <span>{{ row.text }}</span>
+        </li>
+      }
+    </ul>
+    @if (rows!.length > shown.length) {
+      <button class="btn btn-secondary text-sm mt-3" (click)="showAll = true">Show all</button>
+    }
+  } @else if (rows) {
+    <p class="mt-3 text-secondary text-sm">Nothing yet.</p>
+  }
+</div>

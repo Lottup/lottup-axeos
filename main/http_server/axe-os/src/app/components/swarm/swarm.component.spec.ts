@@ -5,6 +5,7 @@ import { provideToastr } from 'ngx-toastr';
 import { of, throwError } from 'rxjs';
 
 import { SwarmComponent } from './swarm.component';
+import { SwarmTuningComponent } from '../swarm-tuning/swarm-tuning.component';
 import { ModalComponent } from '../modal/modal.component';
 import { TooltipTextIconComponent } from 'src/app/components/tooltip-text-icon/tooltip-text-icon.component';
 import { DropdownComponent } from 'src/app/components/dropdown/dropdown.component';
@@ -17,6 +18,7 @@ import { DateAgoPipe } from 'src/app/pipes/date-ago.pipe';
 import { AddressPipe } from 'src/app/pipes/address.pipe';
 import { SatsPipe } from 'src/app/pipes/sats.pipe';
 import { LottupNumberPipe } from 'src/app/pipes/lottup-number.pipe';
+import { LottupDatePipe } from 'src/app/pipes/lottup-date.pipe';
 
 describe('SwarmComponent', () => {
   let component: SwarmComponent;
@@ -27,6 +29,7 @@ describe('SwarmComponent', () => {
     TestBed.configureTestingModule({
       declarations: [
         SwarmComponent,
+        SwarmTuningComponent,
         ModalComponent,
         TooltipTextIconComponent
       ],
@@ -38,6 +41,7 @@ describe('SwarmComponent', () => {
         SliderComponent,
         HashSuffixPipe,
         LottupNumberPipe,
+        LottupDatePipe,
         DiffSuffixPipe,
         DateAgoPipe,
         AddressPipe,
@@ -122,9 +126,9 @@ describe('SwarmComponent own miner', () => {
       localStorage.setItem('SWARM_VERSION', 'v1');
     }
     TestBed.configureTestingModule({
-      declarations: [SwarmComponent, ModalComponent, TooltipTextIconComponent],
+      declarations: [SwarmComponent, SwarmTuningComponent, ModalComponent, TooltipTextIconComponent],
       imports: [ReactiveFormsModule, FormsModule, TooltipDirective, DropdownComponent, SliderComponent,
-        HashSuffixPipe, DiffSuffixPipe, DateAgoPipe, AddressPipe, SatsPipe, LottupNumberPipe],
+        HashSuffixPipe, DiffSuffixPipe, DateAgoPipe, AddressPipe, SatsPipe, LottupNumberPipe, LottupDatePipe],
       providers: [provideHttpClient(), provideToastr()]
     });
     spyOn(TestBed.inject(HttpClient), 'get').and.callFake(((url: string) => {

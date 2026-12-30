@@ -15,4 +15,7 @@ bool lottup_api_reject_if_locked(httpd_req_t * req);
 // True when a settings PATCH body touches pool or stratum (payout) settings.
 bool lottup_api_touches_payout(const cJSON * root);
 
+// Every setting the backup knows about, for the diary to see what changed.
+cJSON * lottup_api_settings_snapshot(void);
+
 #endif /* LOTTUP_API_H_ */
