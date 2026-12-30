@@ -35,15 +35,15 @@
               @switch (rating) {
                 @case ('good') {
                   <span class="text-sm font-medium text-green-500 whitespace-nowrap" data-testid="performance"
-                    title="Hashrate at 95% of expected or more, errors at 3% or less and 20 J/Th or less."><i class="pi pi-circle-fill text-xs mr-1"></i>Good</span>
+                    title="Hashrate at 95% of expected or more, errors at 3% or less and at most 1.3 times the chip's nominal J/Th."><i class="pi pi-circle-fill text-xs mr-1"></i>Good</span>
                 }
                 @case ('medium') {
                   <span class="text-sm font-medium text-orange-500 whitespace-nowrap" data-testid="performance"
-                    title="Hashrate under 95% of expected, errors over 3% or more than 20 J/Th."><i class="pi pi-circle-fill text-xs mr-1"></i>Medium</span>
+                    title="Hashrate under 95% of expected, errors over 3% or more than 1.3 times the chip's nominal J/Th."><i class="pi pi-circle-fill text-xs mr-1"></i>Medium</span>
                 }
                 @case ('poor') {
                   <span class="text-sm font-medium text-red-500 whitespace-nowrap" data-testid="performance"
-                    title="Hashrate under 85% of expected, errors over 6% or more than 30 J/Th."><i class="pi pi-circle-fill text-xs mr-1"></i>Poor</span>
+                    title="Hashrate under 85% of expected, errors over 6% or more than twice the chip's nominal J/Th."><i class="pi pi-circle-fill text-xs mr-1"></i>Poor</span>
                 }
               }
             </div>

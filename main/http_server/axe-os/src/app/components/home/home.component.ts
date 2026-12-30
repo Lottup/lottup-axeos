@@ -255,7 +255,9 @@ export class HomeComponent implements OnInit, OnDestroy {
 
   /**
    * Lottup AxeOS: how well the miner is doing, the worst of three checks deciding:
-   * average hashrate against expected, hashing errors, and energy per terahash.
+   * average hashrate against expected, hashing errors, and energy per terahash
+   * against the chip's nominal figure (medium over 1.3 times it, poor over twice).
+   * A chip type without a nominal figure is not judged on energy.
    * `errors` is the error rate to judge. Once a level is shown, `previous`, a value
    * has to pass its threshold by a margin before the level changes, so a number
    * hovering around a threshold does not make the label flip.
@@ -266,12 +268,13 @@ export class HomeComponent implements OnInit, OnDestroy {
     if (!(info.expectedHashrate > 0) || !(hashrate > 0)) return undefined;
     const percent = hashrate / info.expectedHashrate * 100;
     const jPerTh = info.power / (hashrate / 1000);
+    const nominal = this.nominalEfficiency(info);
     // Margin towards the level shown now: +1 keeps a better level longer, -1 a worse one.
     const level = (limit: 0 | 1) => {
       const rank = { good: 0, medium: 1, poor: 2 };
       const keep = previous === undefined ? 0 : rank[previous] <= limit ? 1 : -1;
-      const [pct, err, jth] = limit === 0 ? [95, 3, 20] : [85, 6, 30];
-      return percent < pct - 2 * keep || errors > err + 0.5 * keep || jPerTh > jth + keep;
+      const [pct, err, times] = limit === 0 ? [95, 3, 1.3] : [85, 6, 2];
+      return percent < pct - 2 * keep || errors > err + 0.5 * keep || (nominal !== undefined && jPerTh > nominal * times + keep);
     };
     if (level(1)) return 'poor';
     if (level(0)) return 'medium';

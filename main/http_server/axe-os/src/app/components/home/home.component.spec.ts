@@ -202,12 +202,14 @@ describe('HomeComponent', () => {
   });
 
   it('rates the miner good, medium or poor, the worst check deciding', () => {
-    const base = { ...mockSystemInfo, power_fault: undefined, expectedHashrate: 1000, hashRate: 1000, hashRate_1m: 1000, hashRate_10m: 1000, errorPercentage: 1, power: 15 } as any;
+    const base = { ...mockSystemInfo, power_fault: undefined, expectedHashrate: 1000, hashRate: 1000, hashRate_1m: 1000, hashRate_10m: 1000, errorPercentage: 1, power: 15, ASICModel: 'BM1370' } as any;
     expect(component.performance(base)).toBe('good');
     expect(component.performance({ ...base, hashRate_10m: 940 })).toBe('medium');
     expect(component.performance({ ...base, hashRate_10m: 840 })).toBe('poor');
     expect(component.performance({ ...base, errorPercentage: 3.5 })).toBe('medium');
     expect(component.performance({ ...base, errorPercentage: 6.5 })).toBe('poor');
+    // Energy against the chip's nominal 15 J/TH: medium over 1.3 times (19.5), poor over twice (30).
+    expect(component.performance({ ...base, power: 19 })).toBe('good');
     expect(component.performance({ ...base, power: 21 })).toBe('medium');
     expect(component.performance({ ...base, power: 31 })).toBe('poor');
     expect(component.performance({ ...base, power_fault: 'Power fault' })).toBe('poor');
@@ -218,8 +220,20 @@ describe('HomeComponent', () => {
     expect(component.performance({ ...base, hashRate_10m: 0, hashRate_1m: 900 })).toBe('medium');
   });
 
+  it('judges energy against the nominal figure of the chip type', () => {
+    const base = { ...mockSystemInfo, power_fault: undefined, expectedHashrate: 1000, hashRate: 1000, hashRate_1m: 1000, hashRate_10m: 1000, errorPercentage: 1 } as any;
+    // A BM1366 (21.5 J/TH nominal) running normally is good, where a BM1370 at the same figure is not.
+    expect(component.performance({ ...base, ASICModel: 'BM1366', power: 25 })).toBe('good');
+    expect(component.performance({ ...base, ASICModel: 'BM1370', power: 25 })).toBe('medium');
+    expect(component.performance({ ...base, ASICModel: 'BM1366', power: 29 })).toBe('medium');
+    expect(component.performance({ ...base, ASICModel: 'BM1366', power: 44 })).toBe('poor');
+    expect(component.performance({ ...base, ASICModel: 'BM1397', power: 50 })).toBe('good');
+    // A chip type without a nominal figure is not judged on energy.
+    expect(component.performance({ ...base, ASICModel: 'BM9999', power: 90 })).toBe('good');
+  });
+
   it('keeps the rating steady when a value hovers around a threshold', () => {
-    const base = { ...mockSystemInfo, power_fault: undefined, expectedHashrate: 1000, hashRate: 1000, hashRate_1m: 1000, hashRate_10m: 1000, errorPercentage: 1, power: 15 } as any;
+    const base = { ...mockSystemInfo, power_fault: undefined, expectedHashrate: 1000, hashRate: 1000, hashRate_1m: 1000, hashRate_10m: 1000, errorPercentage: 1, power: 15, ASICModel: 'BM1370' } as any;
     // Shown as good: 3.4% errors is not enough to drop, 3.6% is.
     expect(component.performance(base, 3.4, 'good')).toBe('good');
     expect(component.performance(base, 3.6, 'good')).toBe('medium');
@@ -233,7 +247,7 @@ describe('HomeComponent', () => {
   });
 
   it('judges errors on their five-minute average, not on one reading', () => {
-    const base = { ...mockSystemInfo, power_fault: undefined, expectedHashrate: 1000, hashRate: 1000, hashRate_1m: 1000, hashRate_10m: 1000, errorPercentage: 1.5, power: 15 } as any;
+    const base = { ...mockSystemInfo, power_fault: undefined, expectedHashrate: 1000, hashRate: 1000, hashRate_1m: 1000, hashRate_10m: 1000, errorPercentage: 1.5, power: 15, ASICModel: 'BM1370' } as any;
     component['errorSamples'] = [];
     (component as any).rating = undefined;
     for (let i = 0; i < 20; i++) component['updateRating'](base, i * 5000);
