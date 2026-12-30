@@ -183,6 +183,7 @@ export const PT_TEXTS: Record<string, string> = {
   "This miner doesn't report its chips.": 'Este mineiro não indica os seus chips.',
   'Settings now': 'Definições atuais',
   'Good': 'Bom',
+  'Some errors': 'Alguns erros',
   'Many errors': 'Muitos erros',
   'Low hashrate': 'Hashrate baixo',
   'Not hashing': 'Parado',

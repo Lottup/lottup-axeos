@@ -48,6 +48,11 @@
               <span class="font-semibold">Chip {{ $index + 1 }}</span>
               <span class="text-sm" [style.color]="colors[chip.state]">{{ labels[chip.state] }}</span>
             </div>
+            <div class="text-secondary text-sm" data-testid="chip-settings">
+              {{ miner.chipFrequency($index) | lottupNumber: '1.0-2' }} MHz @if (miner.offsets[$index]) {
+                ({{ miner.offsets[$index] > 0 ? '+' : '' }}{{ miner.offsets[$index] | lottupNumber: '1.0-2' }})
+              } · {{ miner.info.coreVoltage }} mV
+            </div>
             <div class="lt-stat-value mt-1">{{ chip.hashrate | hashSuffix }}</div>
             <div class="mt-2 rounded-full overflow-hidden" style="height: 6px; background: var(--color-border-content)">
               <div class="h-full" [style.width.%]="chip.percent > 100 ? 100 : chip.percent" [style.background]="colors[chip.state]"></div>
