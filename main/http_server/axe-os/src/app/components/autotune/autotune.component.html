@@ -38,6 +38,9 @@
             <p class="text-secondary text-sm mt-1">
               Depends on your power supply: enter at most 80% of its rating in watts. This board allows up to {{ status?.maxPowerLimit }} W.
             </p>
+            @if (status?.powerSupplyCap) {
+              <p class="text-secondary text-sm mt-1" data-testid="psu-cap">That is 80% of the power supply rating you entered on the Lottup page.</p>
+            }
           }
         </div>
       </div>
@@ -154,6 +157,12 @@
         <p class="text-secondary text-sm mt-2">Paused while quiet mode is on.</p>
       } @else if (kt.enabled && kt.lastAction) {
         <p class="text-secondary text-sm mt-2">Last: {{ kt.lastAction }}</p>
+      }
+      @if (kt.week; as week) {
+        <p class="text-secondary text-sm mt-2" data-testid="kt-week">
+          Last 7 days: {{ week.stepsDown }} steps down for heat or power, {{ week.voltageRaises }} voltage raises, {{ week.chipSteps }} single-chip steps down.
+          About {{ week.lostPercent | lottupNumber: '1.1-1' }}% less hashrate than the tuned settings.
+        </p>
       }
     </div>
   }

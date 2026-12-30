@@ -20,6 +20,7 @@
 #include "coinbase_decoder.h"
 #include "esp_heap_caps.h"
 #include "esp_app_desc.h"
+#include "lottup_candidates.h"
 
 #include <string.h>
 #include <stdlib.h>
@@ -1043,6 +1044,7 @@ void stratum_v2_task(void *pvParameters)
                         for (uint32_t i = 0; i < accepted_count; i++) {
                             SYSTEM_notify_accepted_share(GLOBAL_STATE);
                         }
+                        if (accepted_count) lottup_candidates_answer(-1, true, NULL);
                         uint32_t resolved = last_sequence_number + 1;  // 0-based seq -> count
                         if (resolved > conn->resolved_shares) {
                             conn->resolved_shares = resolved;
@@ -1060,6 +1062,7 @@ void stratum_v2_task(void *pvParameters)
                                                       error_code, sizeof(error_code)) == 0) {
                         ESP_LOGW(TAG, "Share rejected: %s", error_code);
                         SYSTEM_notify_rejected_share(GLOBAL_STATE, error_code);
+                        lottup_candidates_answer(-1, false, error_code);
                         uint32_t resolved = seq_num + 1;
                         if (resolved > conn->resolved_shares) {
                             conn->resolved_shares = resolved;

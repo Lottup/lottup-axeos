@@ -68,6 +68,8 @@ SRCS
     "./lottup/lottup_screen.c"
     "./lottup/lottup_logo.c"
     "./lottup/lottup_pools.c"
+    "./lottup/lottup_peers.c"
+    "./lottup/lottup_candidates.c"
     "./thermal/EMC2101.c"
     "./thermal/EMC2103.c"
     "./thermal/EMC2302.c"

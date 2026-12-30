@@ -15,6 +15,7 @@ const SWARM_VERSION = 'SWARM_VERSION';
 const SWARM_REFRESH_TIME = 'SWARM_REFRESH_TIME';
 const SWARM_SORTING = 'SWARM_SORTING';
 const SWARM_GRID_VIEW = 'SWARM_GRID_VIEW';
+const SWARM_PEERS = 'SWARM_PEERS';   // the list of miners last sent to the miners
 
 function addressValidator(control: AbstractControl): ValidationErrors | null {
   const value = control.value;
@@ -67,6 +68,10 @@ export class SwarmComponent implements OnInit, OnDestroy {
   public refreshTimeSet = 30;
 
   public totals: { hashRate: number; power: number; bestDiff: number } = { hashRate: 0, power: 0, bestDiff: 0 };
+  /** Miners whose payout address is not the one most miners use. */
+  public oddPayouts: { name: string; address: string }[] = [];
+  /** The miners alert when one of them stops answering. */
+  public watchPeers = true;
 
   public isRefreshing = false;
 
@@ -141,6 +146,10 @@ export class SwarmComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    this.httpClient.get<any>('/api/lottup/settings').pipe(catchError(() => of(undefined))).subscribe(s => {
+      if (s?.peers) this.watchPeers = s.peers.enabled !== false;
+    });
+
     this.staticMenuDesktopSubscription = this.layoutService.getStaticMenuDesktopInactive$()
       .subscribe(inactive => {
         this.staticMenuDesktopInactive = inactive;
@@ -225,7 +234,51 @@ export class SwarmComponent implements OnInit, OnDestroy {
     this.form.reset();
   }
 
+  /**
+   * The miners watch each other, so each one needs the addresses of the others.
+   * Sent again only when the list or the switch changed.
+   */
+  private syncPeers() {
+    const ip = /^\d{1,3}(\.\d{1,3}){3}$/;
+    const list = [...new Set(this.swarm.map(d => String(d['ipv4'] || d.connectionAddress || '')).filter(a => ip.test(a)))].sort().slice(0, 9);
+    if (list.length < 2) return;
+    const key = `${this.watchPeers}|${list.join(',')}`;
+    if (key === this.localStorageService.getItem(SWARM_PEERS)) return;
+    this.localStorageService.setItem(SWARM_PEERS, key);
+    for (const address of list) {
+      this.httpClient.post(`http://${address}/api/lottup/settings`, { peers: { enabled: this.watchPeers, list } })
+        .pipe(catchError(() => of(undefined))).subscribe();
+    }
+  }
+
+  setWatchPeers(on: boolean) {
+    this.watchPeers = on;
+    this.syncPeers();
+  }
+
+  /** The part of a pool user before the worker name: the payout address on a solo pool. */
+  private payoutOf(device: any): string {
+    return String(device?.stratumUser || '').split('.')[0].trim();
+  }
+
+  private checkPayouts() {
+    const counts = new Map<string, number>();
+    for (const device of this.swarm) {
+      const address = this.payoutOf(device);
+      if (address) counts.set(address, (counts.get(address) || 0) + 1);
+    }
+    // The address most miners use; with a tie, the one of the first miner (this one)
+    const usual = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+    this.oddPayouts = counts.size < 2 ? [] : this.swarm
+      .filter(device => this.payoutOf(device) && this.payoutOf(device) !== usual)
+      .map(device => {
+        const address = this.payoutOf(device);
+        return { name: device.displayName || device.address, address: address.length > 20 ? `${address.slice(0, 10)}…${address.slice(-6)}` : address };
+      });
+  }
+
   private saveSwarmData() {
+    this.syncPeers();
     this.localStorageService.setObject(SWARM_DATA, this.swarm);
     if (this.currentDeviceVersion) {
       this.localStorageService.setItem(SWARM_VERSION, this.currentDeviceVersion);
@@ -583,6 +636,7 @@ private isIpAddress(value: string): boolean {
     this.totals.hashRate = this.swarm.reduce((sum, axe) => sum + (axe.hashRate || 0), 0);
     this.totals.power = this.swarm.reduce((sum, axe) => sum + (axe.power || 0), 0);
     this.totals.bestDiff = this.swarm.reduce((max, axe) => Math.max(max, axe.bestDiff || 0), 0);
+    this.checkPayouts();
   }
 
   get deviceFamilies(): SwarmDevice[] {

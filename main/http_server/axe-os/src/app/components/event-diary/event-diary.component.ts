@@ -36,9 +36,10 @@ const TEXTS: Record<string, string> = {
   wifiUp: 'Wi-Fi connected again',
   lowHashrate: 'Hashrate too low, the watchdog restarted mining',
   noShares: 'No accepted shares, the watchdog restarted mining',
+  stalledDomain: 'Part of a chip stopped hashing, the watchdog restarted mining',
 };
 
-const BAD = ['poolsDown', 'overheated', 'fault', 'wifiDown', 'lowHashrate', 'noShares'];
+const BAD = ['poolsDown', 'overheated', 'fault', 'wifiDown', 'lowHashrate', 'noShares', 'stalledDomain'];
 const FIRST = 15;
 
 @Component({

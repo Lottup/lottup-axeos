@@ -41,6 +41,10 @@ float AUTOTUNE_default_max_power(void);
 // Small automatic corrections between full runs (heat, ASIC errors).
 void AUTOTUNE_set_keep_tuned(bool enabled);
 
+// What Keep tuned did in the last 7 days, and the hashrate it gave up against the
+// tuned settings, in percent. False when it did not run in that time.
+bool AUTOTUNE_keep_tuned_week(int * steps_down, int * voltage_raises, int * chip_steps, float * lost_percent);
+
 // Caller owns the returned object.
 cJSON * AUTOTUNE_status_json(void);
 

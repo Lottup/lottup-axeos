@@ -16,6 +16,7 @@
 #include "freertos/task.h"
 #include "scoreboard.h"
 #include "self_test.h"
+#include "lottup_candidates.h"
 
 static const char *TAG = "asic_result";
 
@@ -76,6 +77,8 @@ void ASIC_result_task(void *pvParameters)
         }
 
         uint32_t version_bits = asic_result->rolled_version ^ active_job->version;
+        int submit_uid = -1;       // for the block-candidate record
+        bool submitted = false;
         if (nonce_diff >= active_job->pool_diff)
         {
             if (GLOBAL_STATE->stratum_protocol == STRATUM_PROTOCOL_V2) {
@@ -102,6 +105,7 @@ void ASIC_result_task(void *pvParameters)
                                                    asic_result->rolled_version);
                 }
 
+                submitted = ret >= 0;
                 if (ret < 0) {
                     ESP_LOGW(TAG, "Failed to submit SV2 share (ret=%d, errno=%d: %s)",
                              ret, errno, strerror(errno));
@@ -131,6 +135,8 @@ void ASIC_result_task(void *pvParameters)
                         version_bits,
                         &sent_time_us);
 
+                    submit_uid = uid;
+                    submitted = ret >= 0;
                     if (ret < 0) {
                         ESP_LOGW(TAG, "Unable to write share to socket (ret: %d, errno %d: %s)", ret, errno, strerror(errno));
                         // stratum_task recv loop will detect a broken connection on its next read and handle reconnection
@@ -147,6 +153,7 @@ void ASIC_result_task(void *pvParameters)
         ESP_LOGI(TAG, "ID: %s, ASIC nr: %d, Core: %d/%d, ver: %08" PRIX32 " Nonce %08" PRIX32 " diff %.1f of %g.", active_job->jobid, asic_result->asic_nr, asic_result->core_id, asic_result->small_core_id, asic_result->rolled_version, asic_result->nonce, nonce_diff, active_job->pool_diff);
 
         SYSTEM_notify_found_nonce(GLOBAL_STATE, nonce_diff, active_job->target);
+        lottup_candidates_check(active_job, asic_result->nonce, asic_result->rolled_version, nonce_diff, submit_uid, submitted);
 
         scoreboard_add(&GLOBAL_STATE->SYSTEM_MODULE.scoreboard, nonce_diff, active_job->jobid, active_job->extranonce2, active_job->ntime, asic_result->nonce, version_bits);
 

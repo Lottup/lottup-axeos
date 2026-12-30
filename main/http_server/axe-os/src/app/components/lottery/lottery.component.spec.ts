@@ -50,6 +50,24 @@ describe('LotteryComponent', () => {
     localStorage.removeItem('LOTTUP_TEAM_ACHIEVEMENTS');
   });
 
+  it('shows a block candidate with what the pool answered, and nothing without one', async () => {
+    start();
+    fixture.detectChanges();
+    await settle();
+    reply('/api/lottup/candidates', []);
+    replyOwn();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-testid="candidates"]')).toBeNull();
+    fixture.componentInstance.candidates = [{ time: 1798500000, hash: '00000000000000000001abc', header: 'ff'.repeat(80), difficulty: 2e14, networkDifficulty: 1.5e14,
+      pool: 'solo.ckpool.org:3333', job: '6a1f', extranonce2: '00000001', sent: 1, answer: 'rejected', answerMatched: 1, answerMs: 140, reason: 'Stale' }];
+    fixture.detectChanges();
+    const text = fixture.nativeElement.querySelector('[data-testid="candidates"]').textContent;
+    expect(text).toContain('00000000000000000001abc');
+    expect(text).toContain('solo.ckpool.org:3333');
+    expect(text).toContain('Rejected');
+    expect(text).toContain('Stale');
+  });
+
   it('shows only this miner without a swarm', async () => {
     start();
     fixture.detectChanges();

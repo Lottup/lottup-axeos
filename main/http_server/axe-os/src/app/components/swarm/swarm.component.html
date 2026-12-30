@@ -18,6 +18,23 @@
         </div>
       }
     </div>
+    @if (oddPayouts.length) {
+      <div class="card mb-4 border-l-4 border-red-500" data-testid="odd-payouts">
+        <div class="font-medium text-red-500"><i class="pi pi-exclamation-triangle"></i> <span class="ml-2">Not all miners mine to the same payout address</span></div>
+        <p class="text-secondary text-sm mt-2 mb-2">A block found by one of these would be paid to a different address than the others. If that isn't on purpose, check its pool settings.</p>
+        @for (odd of oddPayouts; track odd.name) {
+          <div class="text-sm"><span class="font-medium">{{ odd.name }}</span><span class="text-secondary ml-2">{{ odd.address }}</span></div>
+        }
+      </div>
+    }
+    @if (swarm.length > 1) {
+      <label class="flex items-start gap-2 leading-snug mb-4" data-testid="watch-peers">
+        <input class="shrink-0 mt-1" type="checkbox" [checked]="watchPeers" (change)="setWatchPeers($any($event.target).checked)" />
+        <span>Alert me when one of these miners stops answering
+          <span class="block text-secondary text-sm">A miner that is off or crashed can't say so itself, so the others check on it every two minutes and one of them sends the alert. Needs alerts set up on the Lottup page.</span>
+        </span>
+      </label>
+    }
     <div class="mt-2 mb-3 gap-2 sm:gap-3 flex justify-end">
       <div class="flex gap-2 sm:gap-3 items-center">
         @if (gridView && filteredSwarm.length) {

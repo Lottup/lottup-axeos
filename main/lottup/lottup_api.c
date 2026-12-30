@@ -23,6 +23,8 @@
 #include "lottup_payout.h"
 #include "lottup_health.h"
 #include "lottup_pools.h"
+#include "lottup_peers.h"
+#include "lottup_candidates.h"
 #include "lottup_netwatch.h"
 #include "lottup_events.h"
 #include "lottup_achievements.h"
@@ -145,6 +147,7 @@ static cJSON * settings_json(void)
     lottup_screen_settings_json(root);
     lottup_update_settings_json(root);
     lottup_pools_settings_json(root);
+    lottup_peers_settings_json(root);
     return root;
 }
 
@@ -207,6 +210,7 @@ static cJSON * backup_json(void)
     lottup_screen_settings_json(lottup);
     lottup_update_settings_json(lottup);
     lottup_pools_settings_json(lottup);
+    lottup_peers_settings_json(lottup);
     char token[96];
     lottup_alerts_get_telegram_token(token, sizeof(token));
     cJSON * alerts = cJSON_GetObjectItem(lottup, "alerts");
@@ -258,6 +262,8 @@ static esp_err_t GET_lottup(httpd_req_t * req)
     }
 
     if (path_is(req, "/api/lottup/settings")) return send_json(req, settings_json());
+    if (path_is(req, "/api/lottup/ping")) return send_json(req, lottup_peers_ping_json());
+    if (path_is(req, "/api/lottup/candidates")) return send_json(req, lottup_candidates_json());
     if (path_is(req, "/api/lottup/pools")) return send_json(req, lottup_pools_list());
     if (path_is(req, "/api/lottup/backup")) {
         if (lottup_api_reject_if_locked(req)) return ESP_OK;
@@ -406,6 +412,8 @@ static esp_err_t POST_lottup(httpd_req_t * req)
             } else if (!lottup_update_apply_json(body)) {
                 httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Automatic updates: install time must be within the day");
             } else if (!lottup_pools_apply_json(body)) {
+                httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Your own server: use an address like 192.168.1.20:3333");
+            } else if (!lottup_peers_apply_json(body)) {
                 httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Your own server: use an address like 192.168.1.20:3333");
             } else if (!electricity_apply(body)) {
                 httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Electricity: prices from 0 to 10 per kWh, currency up to 7 characters");

@@ -13,6 +13,41 @@
     compared to the whole Bitcoin network. Here are your real numbers.
   </p>
 
+  @if (candidates.length) {
+    <div class="card mt-4 border-l-4 border-primary" data-testid="candidates">
+      <h3 class="mt-0">Block candidates</h3>
+      <p class="text-secondary text-sm">
+        Shares from this miner that met the network difficulty, kept for good. A candidate is not a block yet: the pool has to
+        accept it and the network has to accept the pool's block. Check the pool and your wallet.
+      </p>
+      @for (c of candidates; track c.hash) {
+        <div class="mt-3 text-sm">
+          <div class="font-medium">{{ c.time * 1000 | lottupDate: 'd MMM yyyy, HH:mm:ss' }}</div>
+          <div class="break-all"><span class="text-secondary mr-2">Block hash</span>{{ c.hash }}</div>
+          <div><span class="text-secondary mr-2">Pool</span>{{ c.pool }}</div>
+          <div>
+            <span class="text-secondary mr-2">Sent to the pool</span>
+            @if (c.sent) { <span>Yes</span> } @else { <span class="text-red-500">No, there was no connection</span> }
+          </div>
+          <div>
+            <span class="text-secondary mr-2">Pool's answer</span>
+            @switch (c.answer) {
+              @case ('accepted') { <span class="text-green-500">Accepted</span> }
+              @case ('rejected') { <span class="text-red-500">Rejected</span> <span class="ml-2">{{ c.reason }}</span> }
+              @default { <span class="text-orange-500">No answer within 30 seconds</span> }
+            }
+          </div>
+          <details class="mt-1">
+            <summary class="cursor-pointer text-secondary">Details</summary>
+            <div class="break-all"><span class="text-secondary mr-2">Header</span>{{ c.header }}</div>
+            <div><span class="text-secondary mr-2">Job</span>{{ c.job }}</div>
+            <div><span class="text-secondary mr-2">Extranonce 2</span>{{ c.extranonce2 }}</div>
+          </details>
+        </div>
+      }
+    </div>
+  }
+
   @if (info) {
     @if (hasSwarm) {
       <div class="flex flex-wrap gap-2 mt-4">

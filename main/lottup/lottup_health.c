@@ -15,6 +15,15 @@
 static const char * TAG = "lottup_health";
 
 #define KEY_ON          "hl_on"
+#define KEY_PSU         "hl_psu"   // what the power supply is rated for, in watts; 0 = not entered
+
+// A supply run near its rating gets hot and ages fast. Autotune and Keep tuned
+// stay under CAP; a warning comes when the miner still draws more than WARN.
+#define PSU_CAP_RATIO   0.80f
+#define PSU_WARN_RATIO  0.83f
+#define PSU_AFTER_S     600
+#define PSU_MIN_W       10
+#define PSU_MAX_W       2000
 
 #define FAN_MIN_PERC    25        // only judge the fan when it's asked to spin
 #define FAN_MIN_RPM     500
@@ -42,7 +51,7 @@ typedef struct {
 } problem_t;
 
 static GlobalState * GLOBAL_STATE;
-static problem_t fan, vin, wifi;
+static problem_t fan, vin, wifi, psu;
 static char last_event[96];
 static float cool_now, cool_fan;
 static int64_t last_cool_check;
@@ -108,6 +117,12 @@ static void check_cooling(void)
     ESP_LOGW(TAG, "%s", msg);
 }
 
+float lottup_health_power_cap(void)
+{
+    uint16_t rated = lottup_config_get_u16(KEY_PSU, 0);
+    return rated ? rated * PSU_CAP_RATIO : 0;
+}
+
 void lottup_health_reset_cooling(void)
 {
     lottup_config_set_float(KEY_COOL_BASE, 0);
@@ -142,6 +157,14 @@ void lottup_health_tick(int64_t now)
              pm->voltage / 1000.0f, nominal_mv / 1000.0f);
     track(&vin, vin_bad, now, VIN_AFTER_S, "Power supply low", msg, "Input voltage is back to normal.");
 
+    // Drawing close to what the power supply is rated for
+    uint16_t rated = lottup_config_get_u16(KEY_PSU, 0);
+    bool psu_bad = rated && pm->power > rated * PSU_WARN_RATIO;
+    char psu_msg[320];
+    snprintf(psu_msg, sizeof(psu_msg), "The miner draws %.0f W from a power supply rated for %u W (%.0f%%). That close to its rating it runs hot and wears out fast. Lower the power limit on the Autotune page to %.0f W or less, or use a bigger supply.",
+             pm->power, rated, rated ? pm->power / rated * 100 : 0, rated * PSU_CAP_RATIO);
+    track(&psu, psu_bad, now, PSU_AFTER_S, "Power supply near its limit", psu_msg, "The miner draws a safe share of the power supply's rating again.");
+
     // Weak Wi-Fi
     int8_t rssi = 0;
     bool have_rssi = GLOBAL_STATE->SYSTEM_MODULE.is_connected && get_wifi_current_rssi(&rssi) == ESP_OK && rssi < 0;
@@ -156,6 +179,7 @@ void lottup_health_settings_json(cJSON * root)
     cJSON * h = cJSON_AddObjectToObject(root, "health");
     cJSON_AddBoolToObject(h, "enabled", lottup_config_get_bool(KEY_ON, true));
     cJSON_AddStringToObject(h, "lastEvent", last_event);
+    cJSON_AddNumberToObject(h, "psuWatts", lottup_config_get_u16(KEY_PSU, 0));
     float base = lottup_config_get_float(KEY_COOL_BASE, 0);
     cJSON * c = cJSON_AddObjectToObject(h, "cooling");
     cJSON_AddBoolToObject(c, "ready", base > 0 && cool_now > 0);
@@ -167,6 +191,9 @@ bool lottup_health_apply_json(cJSON * root)
 {
     cJSON * h = cJSON_GetObjectItem(root, "health");
     if (!cJSON_IsObject(h)) return true;
+    cJSON * rated = cJSON_GetObjectItem(h, "psuWatts");
+    if (cJSON_IsNumber(rated) && rated->valueint != 0 && (rated->valueint < PSU_MIN_W || rated->valueint > PSU_MAX_W)) return false;
+    if (cJSON_IsNumber(rated)) lottup_config_set_u16(KEY_PSU, (uint16_t) rated->valueint);
     cJSON * on = cJSON_GetObjectItem(h, "enabled");
     if (cJSON_IsBool(on)) lottup_config_set_bool(KEY_ON, cJSON_IsTrue(on));
     return true;
