@@ -170,8 +170,8 @@
       </p>
       @if (status?.chipOffsets) {
         <p class="text-secondary mt-2">
-          On this board it also watches each chip: a chip that keeps making errors on its own goes a small step down, and
-          comes back up when it has run clean for an hour.
+          On this board it also tunes each chip: it tries the chip with the most errors a small step down and the cleanest chip
+          a step up, measures for half an hour, and keeps the change only when the chips make more valid hashes than before.
         </p>
       }
       <label class="flex items-start gap-2 mt-3 leading-snug">

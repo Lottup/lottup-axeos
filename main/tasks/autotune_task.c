@@ -684,7 +684,6 @@ static struct {
     char last_action[96];
     chip_samples_t chips;                      // each chip over the window
     uint8_t chip_bad[AUTOTUNE_MAX_CHIPS];      // evaluations in a row with many errors
-    uint8_t chip_good[AUTOTUNE_MAX_CHIPS];     // evaluations in a row clean enough to go back up
 } kt;
 
 static void kt_reset_window(void)
@@ -694,57 +693,224 @@ static void kt_reset_window(void)
     memset(&kt.chips, 0, sizeof(kt.chips));
 }
 
-// Boards with a frequency per chip: a chip that keeps making errors on its own gets
-// one small step down, and comes back up, a step an hour, when it runs clean and
-// the miner has headroom. Returns true when single chips are the problem, so the
-// common voltage is left alone.
-static bool kt_tune_chips(const chip_samples_t * window, float target, bool headroom)
+// ---------------------------------------------------------------------------
+// Boards with a frequency per chip. Two things happen here.
+//
+// 1. A chip far over the error target (twice it, for two checks) goes a step
+//    down at once.
+// 2. Otherwise Keep tuned tries: the chip with the most errors over the target
+//    a step down, and, with the power that frees, the cleanest chip a step up.
+//    It then measures, and keeps the change only when the chips together make
+//    more valid hashes than before. A refused change is not tried again for
+//    half a day. This is what finds each chip's own best frequency over time.
+//
+// A step is 6.25 MHz, about 0.9% of a chip's hashrate, so a step down pays
+// when it takes more than that off the chip's errors.
+// ---------------------------------------------------------------------------
+
+#define KT_TRIAL_BEFORE   3        // checks of history before a trial: half an hour
+#define KT_TRIAL_SETTLE   1        // checks to let the temperature settle after the change
+#define KT_TRIAL_MEASURE  3        // checks to measure the result
+#define KT_TRIAL_GAIN     0.003f   // kept when it adds this share of a chip's valid hashrate
+#define KT_TRIAL_BLOCK    72       // checks (12 hours) before a refused direction is tried again
+#define KT_TRIAL_CLEAN    3.0f     // clean enough to try faster: under the target divided by this
+#define KT_POWER_ROOM_W   1.5f     // a step up on its own needs this much room under the power limit
+
+static struct {
+    chip_samples_t before[KT_TRIAL_BEFORE];   // the last checks, newest overwrites oldest
+    int before_count;
+    bool active;
+    int8_t down, up;                 // the chips on trial, -1 for none
+    uint8_t evals;
+    chip_samples_t after;
+    float error_down, error_up;      // error share before the trial
+    uint32_t generation;             // of the chip steps, to notice somebody else changing them
+    uint8_t block_down[AUTOTUNE_MAX_CHIPS];
+    uint8_t block_up[AUTOTUNE_MAX_CHIPS];
+} kc;
+
+static float chip_error(const chip_samples_t * s, int chip)
+{
+    return s->hashrate[chip] > 0 ? (float) (s->errors[chip] / s->hashrate[chip]) : 0;
+}
+
+static float chip_error_before(int chip)
+{
+    chip_samples_t sum = { 0 };
+    for (int i = 0; i < KT_TRIAL_BEFORE; i++) {
+        sum.hashrate[chip] += kc.before[i].hashrate[chip];
+        sum.errors[chip] += kc.before[i].errors[chip];
+    }
+    return chip_error(&sum, chip);
+}
+
+// Ends a trial without a verdict (a pause, new settings, the miner running
+// hot): the steps go back to what they were, unless somebody else set them.
+static void kt_chips_forget(void)
+{
+    if (kc.active && kc.generation == chip_generation) {
+        int8_t steps[AUTOTUNE_MAX_CHIPS];
+        load_chips();
+        memcpy(steps, chip_steps, sizeof(steps));
+        if (kc.down >= 0) steps[kc.down]++;
+        if (kc.up >= 0) steps[kc.up]--;
+        store_chips(steps, false);
+    }
+    kc.active = false;
+    kc.before_count = 0;
+}
+
+static void kt_chips_say(const char * text, bool alert)
+{
+    snprintf(kt.last_action, sizeof(kt.last_action), "%s", text);
+    ESP_LOGI(TAG, "Keep tuned: %s", kt.last_action);
+    if (alert && lottup_alerts_autotune_enabled()) lottup_alerts_send(LOTTUP_ALERT_INFO, "Keep tuned", kt.last_action);
+}
+
+// The share of one chip's valid hashrate a trial won (or lost, when negative).
+// A chip's hashrate follows its frequency; what counts is what is left after errors.
+static float kt_trial_gain(float freq_mhz, const int8_t * steps, int down, int up, float before_down, float after_down, float before_up, float after_up)
+{
+    float gain = 0;
+    if (down >= 0) {
+        float now = freq_mhz + steps[down] * CHIP_STEP_MHZ, was = now + CHIP_STEP_MHZ;
+        gain += (now * (1 - after_down) - was * (1 - before_down)) / was;
+    }
+    if (up >= 0) {
+        float now = freq_mhz + steps[up] * CHIP_STEP_MHZ, was = now - CHIP_STEP_MHZ;
+        gain += (now * (1 - after_up) - was * (1 - before_up)) / was;
+    }
+    return gain;
+}
+
+// Returns true when single chips are the problem, so the common voltage is left alone.
+static bool kt_tune_chips(const chip_samples_t * window, float target, bool headroom, float power_room, uint16_t freq)
 {
     int count = chip_count();
-    int8_t steps[AUTOTUNE_MAX_CHIPS], top[AUTOTUNE_MAX_CHIPS];
+    int8_t steps[AUTOTUNE_MAX_CHIPS];
     float error_pct[AUTOTUNE_MAX_CHIPS];
+    char what[96] = "";
+    size_t len = 0;
     load_chips();
     memcpy(steps, chip_steps, sizeof(steps));
-    chips_top(top);
 
     int bad = 0;
     for (int i = 0; i < count; i++) {
-        error_pct[i] = window->hashrate[i] > 0 ? (float) (window->errors[i] / window->hashrate[i] * 100.0) : 0;
+        error_pct[i] = chip_error(window, i) * 100;
         if (error_pct[i] > target * 2) bad++;
+        if (kc.block_down[i]) kc.block_down[i]--;
+        if (kc.block_up[i]) kc.block_up[i]--;
     }
     // More than half of the chips: that is the voltage or the heat, not the chips.
     bool single_chips = bad > 0 && bad * 2 <= count;
 
-    char what[96] = "";
-    size_t len = 0;
+    // 1. Far over the target: down, without a trial
     for (int i = 0; i < count; i++) {
         if (single_chips && error_pct[i] > target * 2) {
-            kt.chip_good[i] = 0;
             if (++kt.chip_bad[i] >= 2 && steps[i] > -CHIP_MAX_STEPS) {
                 kt.chip_bad[i] = 0;
                 steps[i]--;
                 if (len < sizeof(what)) len += snprintf(what + len, sizeof(what) - len, "%schip %d down (%.1f%% errors)", len ? ", " : "", i + 1, error_pct[i]);
             }
-            continue;
-        }
-        kt.chip_bad[i] = 0;
-        if (headroom && window->hashrate[i] > 0 && error_pct[i] < target / 2 && steps[i] < top[i]) {
-            if (++kt.chip_good[i] >= KT_COOL_EVALS) {
-                kt.chip_good[i] = 0;
-                steps[i]++;
-                if (len < sizeof(what)) len += snprintf(what + len, sizeof(what) - len, "%schip %d back up", len ? ", " : "", i + 1);
-            }
         } else {
-            kt.chip_good[i] = 0;
+            kt.chip_bad[i] = 0;
         }
     }
     if (what[0]) {
+        kc.active = false;       // whatever was on trial stays as it is
+        kc.before_count = 0;
         store_chips(steps, false);
         what[0] = (char) toupper((unsigned char) what[0]);
-        snprintf(kt.last_action, sizeof(kt.last_action), "%.*s, %.2f MHz a step", (int) (sizeof(kt.last_action) - 24), what, CHIP_STEP_MHZ);
-        ESP_LOGI(TAG, "Keep tuned: %s", kt.last_action);
-        if (lottup_alerts_autotune_enabled()) lottup_alerts_send(LOTTUP_ALERT_INFO, "Keep tuned", kt.last_action);
+        char text[96];
+        snprintf(text, sizeof(text), "%.*s, %.2f MHz a step", (int) (sizeof(text) - 24), what, CHIP_STEP_MHZ);
+        kt_chips_say(text, true);
+        return single_chips;
     }
+
+    // 2. A trial is running: wait, measure, judge
+    if (kc.active) {
+        if (kc.generation != chip_generation) {   // an autotune run or the owner set the chips
+            kc.active = false;
+            kc.before_count = 0;
+            return single_chips;
+        }
+        if (++kc.evals > KT_TRIAL_SETTLE) {
+            for (int i = 0; i < count; i++) {
+                kc.after.hashrate[i] += window->hashrate[i];
+                kc.after.errors[i] += window->errors[i];
+            }
+        }
+        if (kc.evals < KT_TRIAL_SETTLE + KT_TRIAL_MEASURE) return single_chips;
+
+        float after_down = kc.down >= 0 ? chip_error(&kc.after, kc.down) : 0, after_up = kc.up >= 0 ? chip_error(&kc.after, kc.up) : 0;
+        float gain = kt_trial_gain(freq, steps, kc.down, kc.up, kc.error_down, after_down, kc.error_up, after_up);
+        bool keep = gain >= KT_TRIAL_GAIN;
+        char text[96] = "";
+        len = 0;
+        if (kc.down >= 0) len += snprintf(text, sizeof(text), "Chip %d a step down (errors %.1f%% to %.1f%%)", kc.down + 1, kc.error_down * 100, after_down * 100);
+        if (kc.up >= 0 && len < sizeof(text)) {
+            len += snprintf(text + len, sizeof(text) - len, "%s %d a step up (%.1f%% to %.1f%%)", len ? ", chip" : "Chip", kc.up + 1, kc.error_up * 100, after_up * 100);
+        }
+        if (len < sizeof(text)) snprintf(text + len, sizeof(text) - len, keep ? ": kept" : ": undone");
+        if (keep) {
+            store_chips(steps, true);   // from here on this is the tuned setting of the chips
+        } else {
+            if (kc.down >= 0) {
+                steps[kc.down]++;
+                kc.block_down[kc.down] = KT_TRIAL_BLOCK;
+            }
+            if (kc.up >= 0) {
+                steps[kc.up]--;
+                kc.block_up[kc.up] = KT_TRIAL_BLOCK;
+            }
+            store_chips(steps, false);
+        }
+        kt_chips_say(text, keep);
+        kc.active = false;
+        kc.before_count = 0;
+        return single_chips;
+    }
+
+    // 3. Half an hour of history first
+    kc.before[kc.before_count % KT_TRIAL_BEFORE] = *window;
+    if (++kc.before_count < KT_TRIAL_BEFORE) return single_chips;
+
+    // 4. Pick what to try: the worst chip over the target down, the cleanest chip up
+    int down = -1, up = -1;
+    float worst = target / 100, cleanest = target / 100 / KT_TRIAL_CLEAN;
+    for (int i = 0; i < count; i++) {
+        if (window->hashrate[i] <= 0) continue;
+        float e = chip_error_before(i);
+        if (e > worst && steps[i] > -CHIP_MAX_STEPS && !kc.block_down[i]) {
+            worst = e;
+            down = i;
+        }
+        if (e < cleanest && steps[i] < CHIP_MAX_STEPS && !kc.block_up[i] && headroom) {
+            cleanest = e;
+            up = i;
+        }
+    }
+    // A step up alone needs power to spare; next to a step down it uses what that frees.
+    if (down < 0 && power_room < KT_POWER_ROOM_W) up = -1;
+    if (down < 0 && up < 0) return single_chips;
+
+    kc.error_down = down >= 0 ? chip_error_before(down) : 0;
+    kc.error_up = up >= 0 ? chip_error_before(up) : 0;
+    if (down >= 0) steps[down]--;
+    if (up >= 0) steps[up]++;
+    store_chips(steps, false);
+    kc.active = true;
+    kc.down = (int8_t) down;
+    kc.up = (int8_t) up;
+    kc.evals = 0;
+    memset(&kc.after, 0, sizeof(kc.after));
+    kc.generation = chip_generation;
+
+    char text[96];
+    if (down >= 0 && up >= 0) snprintf(text, sizeof(text), "Trying chip %d a step down and chip %d a step up", down + 1, up + 1);
+    else if (down >= 0) snprintf(text, sizeof(text), "Trying chip %d a step down", down + 1);
+    else snprintf(text, sizeof(text), "Trying chip %d a step up", up + 1);
+    kt_chips_say(text, false);
     return single_chips;
 }
 
@@ -761,6 +927,7 @@ static void kt_set(uint16_t freq, uint16_t mv, const char * why)
 static void keep_tuned_tick(void)
 {
     if (!lottup_config_get_bool(KT_KEY_ON, false) || lottup_schedule_enabled() || lottup_quiet_active() || check_health()) {
+        kt_chips_forget();
         kt_reset_window();
         kt.last_freq = 0;
         return;
@@ -774,6 +941,7 @@ static void keep_tuned_tick(void)
         lottup_config_set_u16(KT_KEY_FREQ, cur_freq);
         lottup_config_set_u16(KT_KEY_MV, cur_mv);
         snprintf(kt.last_action, sizeof(kt.last_action), "Settings changed by hand, now keeping %u MHz / %u mV", cur_freq, cur_mv);
+        kt_chips_forget();
         kt_reset_window();
     }
     kt.last_freq = cur_freq;
@@ -815,6 +983,12 @@ static void keep_tuned_tick(void)
     bool hot = temp > max_temp || vr > max_vr - 2 || power > max_power || (temp > max_temp - 1 && fan > 95);
     if (hot) {
         kt.cool_evals = 0;
+        if (kc.active) {
+            // A trial may be what tipped it over: undo that first, and look again in ten minutes
+            kt_chips_forget();
+            return;
+        }
+        kc.before_count = 0;
         if (cur_freq - FREQUENCY_STEP_MHZ >= freq_lo) {
             snprintf(why, sizeof(why), "Running hot (ASIC %.0f C, VR %.0f C, fan %.0f%%, %.1f W)", temp, vr, fan, power);
             kt_set(cur_freq - FREQUENCY_STEP_MHZ, cur_mv, why);
@@ -823,7 +997,7 @@ static void keep_tuned_tick(void)
     }
 
     bool headroom = temp < max_temp - 1 && vr < max_vr - 8 && fan < 80 && power < max_power - 1;
-    bool single_chips = per_chip && kt_tune_chips(&chips, target, headroom);
+    bool single_chips = per_chip && kt_tune_chips(&chips, target, headroom, max_power - power, cur_freq);
 
     if (err > target * 2 && !single_chips) {
         if (++kt.high_err_evals >= 2 && cur_mv + VOLTAGE_STEP_MV <= mv_hi && cur_mv + VOLTAGE_STEP_MV <= tuned_mv + KT_EXTRA_MV
@@ -870,6 +1044,7 @@ static void keep_tuned_json(cJSON * root)
     cJSON_AddNumberToObject(k, "tunedFrequency", lottup_config_get_u16(KT_KEY_FREQ, 0));
     cJSON_AddNumberToObject(k, "tunedVoltage", lottup_config_get_u16(KT_KEY_MV, 0));
     cJSON_AddStringToObject(k, "lastAction", kt.last_action);
+    cJSON_AddNumberToObject(k, "errorTarget", lottup_config_get_float(KT_KEY_ERR, 3));
 }
 
 void AUTOTUNE_task(void * pvParameters)
@@ -884,6 +1059,8 @@ void AUTOTUNE_task(void * pvParameters)
             run();
             kt_reset_window();
             kt.last_freq = 0;
+            kc.active = false;      // the run set the chips itself
+            kc.before_count = 0;
         } else {
             keep_tuned_tick();
         }
