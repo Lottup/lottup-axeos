@@ -22,6 +22,7 @@ static const char * TAG = "autotune";
 #define START_FREQ_BELOW_MHZ   50   // first frequency = ASIC default - this
 #define START_VOLT_BELOW_MV    50   // first voltage   = ASIC default - this
 #define SETTLE_S               90
+#define COME_DOWN_S            60   // of the settling: after a step down, readings may still be those of the point before
 #define MEASURE_S              240
 #define SAMPLE_EVERY_S         5
 #define MIN_ERROR_IMPROVEMENT  0.5f // stop raising voltage below this gain
@@ -140,18 +141,20 @@ static bool settings_changed_by_user(uint16_t freq, uint16_t mv)
 }
 
 // Returns NULL if all limits are respected, otherwise a short reason.
-static const char * check_limits(char * buf, size_t len)
+// `coming_down`: the miner has just been set lower, so temperature and power over
+// the limit still belong to the previous point and are not counted yet.
+static const char * check_limits(char * buf, size_t len, bool coming_down)
 {
     PowerManagementModule * pm = &GLOBAL_STATE->POWER_MANAGEMENT_MODULE;
     float temp = fmaxf(pm->chip_temp_avg, pm->chip_temp2_avg);
 
     if (pm->chip_temp_avg <= 0) {
         snprintf(buf, len, "invalid ASIC temperature reading");
-    } else if (temp > at.params.max_temp) {
+    } else if (!coming_down && temp > at.params.max_temp) {
         snprintf(buf, len, "ASIC %.1f C > %.0f C", temp, at.params.max_temp);
-    } else if (pm->vr_temp > at.params.max_vr_temp) {
+    } else if (!coming_down && pm->vr_temp > at.params.max_vr_temp) {
         snprintf(buf, len, "VR %.1f C > %.0f C", pm->vr_temp, at.params.max_vr_temp);
-    } else if (pm->power > at.params.max_power) {
+    } else if (!coming_down && pm->power > at.params.max_power) {
         snprintf(buf, len, "power %.1f W > %.0f W", pm->power, at.params.max_power);
     } else {
         return NULL;
@@ -174,6 +177,12 @@ static step_outcome_t run_point(uint16_t freq, uint16_t mv, int measure_s, autot
     memset(r, 0, sizeof(*r));
     r->freq = freq;
     r->mv = mv;
+
+    // A step down from what the miner ran at until now: from the settings before the
+    // run, or from a higher point of the run.
+    uint16_t prev_freq = (uint16_t) lroundf(nvs_config_get_float(NVS_CONFIG_ASIC_FREQUENCY));
+    uint16_t prev_mv = nvs_config_get_u16(NVS_CONFIG_ASIC_VOLTAGE);
+    bool step_down = freq <= prev_freq && mv <= prev_mv && (freq < prev_freq || mv < prev_mv);
 
     apply_point(freq, mv);
 
@@ -214,7 +223,7 @@ static step_outcome_t run_point(uint16_t freq, uint16_t mv, int measure_s, autot
             }
 
             char reason[48];
-            if (check_limits(reason, sizeof(reason))) {
+            if (check_limits(reason, sizeof(reason), step_down && phase == 0 && s <= COME_DOWN_S)) {
                 strlcpy(r->note, reason, sizeof(r->note));
                 return STEP_LIMIT;
             }
@@ -346,11 +355,20 @@ static void run(void)
         int idx;
         for (int i = 0; i < 3; i++) {
             if (!extra_point(f, v, MEASURE_S, i == 0 ? "starting point" : "more voltage", &idx, &outcome)) return;
+            if (i == 0 && outcome == STEP_LIMIT && idx >= 0) {
+                // The current settings are already over a limit, for instance after
+                // the power limit was lowered: search from the bottom instead.
+                ESP_LOGI(TAG, "Starting point is over a limit (%s), running the full search", at.results[idx].note);
+                xSemaphoreTake(lock, portMAX_DELAY);
+                at.params.quick = false;
+                xSemaphoreGive(lock);
+                break;
+            }
             if (outcome != STEP_OK || at.results[idx].error_pct <= at.params.error_target) break;
             if (v + REFINE_STEP_MV > mv_hi) break;
             v += REFINE_STEP_MV;
         }
-        goto pick;
+        if (at.params.quick) goto pick;
     }
 
     bool limit_hit = false;
