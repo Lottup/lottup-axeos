@@ -342,7 +342,7 @@ void lottup_alerts_start(GlobalState * global_state)
     }
     // Internal RAM stack: this task reads/writes flash (NVS, SPIFFS), which
     // is not allowed from a task whose stack lives in PSRAM.
-    if (xTaskCreate(monitor_task, "lottup watch", 6144, NULL, 2, NULL) != pdPASS) {
+    if (xTaskCreate(monitor_task, "lottup watch", 8192, NULL, 2, NULL) != pdPASS) {
         ESP_LOGE(TAG, "Error creating alert monitor task");
     }
 }

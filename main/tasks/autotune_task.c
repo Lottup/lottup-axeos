@@ -12,6 +12,7 @@
 #include "nvs_config.h"
 #include "lottup_alerts.h"
 #include "lottup_config.h"
+#include "lottup_events.h"
 #include "lottup_schedule.h"
 #include "lottup_quiet.h"
 
@@ -486,6 +487,11 @@ pick:
     char msg[96];
     snprintf(msg, sizeof(msg), "Done. Applied %u MHz / %u mV (%.0f GH/s valid, %.1f J/TH).",
              b->freq, b->mv, valid_hashrate(b), joules_per_th(b));
+    {
+        char note[116];
+        snprintf(note, sizeof(note), "Autotune: %u MHz / %u mV, %.0f GH/s valid, %.1f J/TH", b->freq, b->mv, valid_hashrate(b), joules_per_th(b));
+        lottup_events_note_tuning(note);
+    }
     xSemaphoreTake(lock, portMAX_DELAY);
     at.best_index = best;
     xSemaphoreGive(lock);
@@ -530,6 +536,7 @@ static void kt_set(uint16_t freq, uint16_t mv, const char * why)
     kt.last_freq = freq;
     kt.last_mv = mv;
     snprintf(kt.last_action, sizeof(kt.last_action), "%s: now %u MHz / %u mV", why, freq, mv);
+    lottup_events_note_tuning(kt.last_action);
     ESP_LOGI(TAG, "Keep tuned: %s", kt.last_action);
     if (lottup_alerts_autotune_enabled()) lottup_alerts_send(LOTTUP_ALERT_INFO, "Keep tuned", kt.last_action);
 }

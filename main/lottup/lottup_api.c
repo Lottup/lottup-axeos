@@ -235,6 +235,11 @@ static cJSON * backup_json(void)
     return root;
 }
 
+cJSON * lottup_api_settings_snapshot(void)
+{
+    return backup_json();
+}
+
 static uint32_t query_u32(httpd_req_t * req, const char * key, uint32_t fallback)
 {
     char query[64], value[16];

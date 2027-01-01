@@ -115,7 +115,7 @@ export const PT_TEXTS: Record<string, string> = {
   'Power': 'Consumo',
   'ASIC errors': 'Erros do ASIC',
   'What happened': 'O que aconteceu',
-  'Restarts, power cuts, pool switches and stops, so you can see why there\'s a gap. Anything over in half a minute isn\'t listed.': 'Reinícios, falhas de energia, mudanças de pool e paragens, para perceberes o porquê de uma falha no gráfico. O que passa em meio minuto não aparece.',
+  'Restarts, power cuts, pool switches, stops and changed settings, so you can see why there\'s a gap. Anything over in half a minute isn\'t listed.': 'Reinícios, falhas de energia, mudanças de pool, paragens e definições alteradas, para perceberes o porquê de uma falha no gráfico. O que passa em meio minuto não aparece.',
   'Power came on': 'A energia ligou-se',
   'Restarted on request, after an update or by itself': 'Reiniciou a pedido, após uma atualização ou sozinho',
   'Restarted after a crash': 'Reiniciou depois de um erro do firmware',
@@ -210,6 +210,9 @@ export const PT_TEXTS: Record<string, string> = {
   'not measured': 'não medido',
   'applied': 'aplicado',
   'Keep tuned': 'Manter afinado',
+  'Tuning history': 'Histórico de afinação',
+  'What autotune and Keep tuned changed on your miners, newest first. Each miner keeps its own list, also after a restart.':
+    'O que o autotune e o Manter afinado alteraram nos teus mineiros, do mais recente para o mais antigo. Cada mineiro guarda a sua própria lista, também depois de reiniciar.',
   "Between full runs, the miner makes small corrections on its own: it slows down a step if it runs hot, adds a little voltage if ASIC errors creep up, and steps back up when it's cool again. It never goes past your current settings.":
     'Entre testes completos, o mineiro faz pequenas correções sozinho: abranda um passo se aquecer, junta um pouco de tensão se os erros do ASIC subirem e volta a subir quando arrefece. Nunca passa das tuas definições atuais.',
   "Between full runs, the miner makes small corrections on its own: it slows down a step if it runs hot, adds a little voltage if ASIC errors creep up, and steps back up when it's cool again. It never goes past":
@@ -840,6 +843,8 @@ export const PT_PATTERNS: [string, string][] = [
   ['Miner time now: {}.', 'Hora do mineiro agora: {}.'],
 
   ['Now running {}', 'A usar agora {}'],
+  ['Setting changed: {} from {} to {}', 'Definição alterada: {} de {} para {}'],
+  ['Setting changed: {}', 'Definição alterada: {}'],
   ['Off for about {}', 'Desligado durante cerca de {}'],
   // Updates
   ['Running {}', 'A correr {}'],
