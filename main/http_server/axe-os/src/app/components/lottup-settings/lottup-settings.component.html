@@ -191,6 +191,50 @@
           <label for="tgChat" class="w-full md:w-3/12 font-medium">Telegram chat ID</label>
           <div class="w-full md:w-9/12"><input id="tgChat" class="input-text" type="text" placeholder="Optional" [(ngModel)]="alerts.telegramChatId" /></div>
         </div>
+        <label class="flex items-start gap-2 leading-snug"><input class="shrink-0 mt-1" type="checkbox" [(ngModel)]="alerts.telegramCommands" /> Answer commands typed in the Telegram chat</label>
+        <p class="text-secondary text-sm">
+          Type /help in the chat to see them: /status, /best, /pool, /payout, /summary, /pause, /resume and /restart.
+          Every miner with this switched on answers for itself. Add a miner's name to ask only that one (/status Bitaxe1);
+          commands that change something need a name or "all". Send one command at a time: the miners look about every 15 seconds,
+          and only at the newest message of the chat above.
+          <strong>Give the miners a bot of their own:</strong> a bot that another program also listens to will miss messages there.
+        </p>
+        <div class="flex flex-col md:flex-row md:items-center gap-2">
+          <label for="tgAllowed" class="w-full md:w-3/12 font-medium">Who may pause, resume and restart</label>
+          <div class="w-full md:w-9/12 flex flex-wrap items-center gap-2">
+            <input id="tgAllowed" class="input-text flex-1" type="text" placeholder="Telegram user IDs, separated by commas" [(ngModel)]="alerts.telegramAllowed" />
+            <button class="btn btn-secondary" [disabled]="busy || readingMembers" (click)="readMembers()">{{ readingMembers ? 'Asking Telegram...' : 'Read the members of the chat' }}</button>
+          </div>
+        </div>
+        @if (members) {
+          <div class="flex flex-col gap-1 md:ml-[25%]">
+            @for (m of members; track m.id) {
+              <label class="flex items-start gap-2 leading-snug">
+                <input class="shrink-0 mt-1" type="checkbox" [checked]="isAllowed(m.id)" (change)="toggleAllowed(m.id)" />
+                <span>{{ memberLabel(m) }}</span>
+                @if (m.admin) { <span class="text-secondary text-sm">administrator</span> }
+              </label>
+            }
+            @if (!members.length) { <span class="text-secondary text-sm">Telegram named nobody.</span> }
+            @if (membersError) { <span class="text-sm text-red-500">{{ membersError }}</span> }
+          </div>
+        }
+        <p class="text-secondary text-sm">
+          /pause, /resume and /restart are only obeyed from these people; anyone else gets "not allowed", and so does everyone while this is empty.
+          The other commands only read, and anyone in the chat can use them.
+          Telegram tells a bot who the administrators of a group are, not the other members: they appear here once they have typed a command in the chat,
+          and a refused command answers with that person's ID. Tick the people and save.
+        </p>
+        <div class="flex flex-col md:flex-row md:items-center gap-2">
+          <label for="alertLanguage" class="w-full md:w-3/12 font-medium">Language of the answers</label>
+          <div class="w-full md:w-9/12 flex flex-wrap items-center gap-2">
+            <select id="alertLanguage" class="input-text w-40" [(ngModel)]="alerts.language">
+              <option value="en">English</option>
+              <option value="pt">Português</option>
+            </select>
+            <span class="text-secondary text-sm">For these answers, the daily summary and the message after a restart. The other alerts are in English.</span>
+          </div>
+        </div>
 
         <div class="font-medium mt-2">Tell me when</div>
         <label class="flex items-start gap-2 leading-snug"><input class="shrink-0 mt-1" type="checkbox" [(ngModel)]="alerts.onBlock" /> A block is found</label>
@@ -209,6 +253,7 @@
         <label class="flex items-start gap-2 leading-snug"><input class="shrink-0 mt-1" type="checkbox" [(ngModel)]="alerts.onOverheat" /> The miner overheats</label>
         <label class="flex items-start gap-2 leading-snug"><input class="shrink-0 mt-1" type="checkbox" [(ngModel)]="alerts.onPoolDown" /> It can't reach a pool</label>
         <label class="flex items-start gap-2 leading-snug"><input class="shrink-0 mt-1" type="checkbox" [(ngModel)]="alerts.onPayoutChange" /> Pool or payout settings change</label>
+        <label class="flex items-start gap-2 leading-snug"><input class="shrink-0 mt-1" type="checkbox" [(ngModel)]="alerts.onRestart" /> It's running again after a restart or a power cut</label>
         <label class="flex items-start gap-2 leading-snug"><input class="shrink-0 mt-1" type="checkbox" [(ngModel)]="alerts.onAutotune" /> Autotune finishes or adjusts something</label>
         <label class="flex items-start gap-2 leading-snug"><input class="shrink-0 mt-1" type="checkbox" [(ngModel)]="healthEnabled" /> Hardware needs attention: fan not spinning, power supply sagging, weak Wi-Fi</label>
         @if (settings.health.lastEvent) {

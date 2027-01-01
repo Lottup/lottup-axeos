@@ -10,6 +10,7 @@
 #include "nvs_config.h"
 #include "global_state.h"
 #include "autotune_task.h"
+#include "lottup_telegram.h"
 #include "lottup_update.h"
 #include "lottup_alerts.h"
 #include "lottup_config.h"
@@ -263,6 +264,10 @@ static esp_err_t GET_lottup(httpd_req_t * req)
         if (lottup_api_reject_if_locked(req)) return ESP_OK;
         httpd_resp_set_hdr(req, "Content-Disposition", "attachment; filename=\"lottup-backup.json\"");
         return send_json(req, backup_json());
+    }
+    if (path_is(req, "/api/lottup/telegram/members")) {
+        if (lottup_api_reject_if_locked(req)) return ESP_OK;
+        return send_json(req, lottup_telegram_members_json());
     }
     if (path_is(req, "/api/lottup/update/check")) return send_json(req, lottup_update_check());
     if (path_is(req, "/api/lottup/update/status")) return send_json(req, lottup_update_status());

@@ -108,6 +108,19 @@ static char * https_get(const char * url, int max)
     return buf;
 }
 
+bool lottup_netwatch_price(const char * currency, double * price)
+{
+    if (!lottup_config_get_bool(KEY_ON, true)) return false;
+    char * body = https_get(API "/v1/prices", 512);
+    cJSON * root = body ? cJSON_Parse(body) : NULL;
+    const cJSON * value = cJSON_GetObjectItem(root, currency);
+    bool ok = cJSON_IsNumber(value) && value->valuedouble > 0;
+    if (ok) *price = value->valuedouble;
+    cJSON_Delete(root);
+    free(body);
+    return ok;
+}
+
 static uint32_t get_u32(const char * key)
 {
     char buf[16];

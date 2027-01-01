@@ -52,6 +52,9 @@ static float price_at(time_t when)
     return cheap ? price_cheap : price_normal;
 }
 
+// The same sentence in the language chosen for the messages
+#define L(english, portuguese) (lottup_alerts_portuguese() ? (portuguese) : (english))
+
 static void format_hashrate(double ghs, char * buf, size_t len)
 {
     if (ghs >= 1000) snprintf(buf, len, "%.2f TH/s", ghs / 1000);
@@ -61,11 +64,11 @@ static void format_hashrate(double ghs, char * buf, size_t len)
 static void format_one_in(double p, char * buf, size_t len)
 {
     double n = p > 0 ? 1 / p : INFINITY;
-    if (!isfinite(n)) snprintf(buf, len, "never");
-    else if (n >= 1e9) snprintf(buf, len, "1 in %.1f billion", n / 1e9);
-    else if (n >= 1e6) snprintf(buf, len, "1 in %.1f million", n / 1e6);
-    else if (n >= 1e3) snprintf(buf, len, "1 in %.1f thousand", n / 1e3);
-    else snprintf(buf, len, "1 in %.0f", n);
+    if (!isfinite(n)) snprintf(buf, len, "%s", L("never", "nunca"));
+    else if (n >= 1e9) snprintf(buf, len, L("1 in %.1f billion", "1 em %.1f mil milhões"), n / 1e9);
+    else if (n >= 1e6) snprintf(buf, len, L("1 in %.1f million", "1 em %.1f milhões"), n / 1e6);
+    else if (n >= 1e3) snprintf(buf, len, L("1 in %.1f thousand", "1 em %.1f mil"), n / 1e3);
+    else snprintf(buf, len, L("1 in %.0f", "1 em %.0f"), n);
 }
 
 // `reset` starts a new day for the share counters (not done for test sends).
@@ -83,7 +86,7 @@ static void build_and_send(bool reset)
     lottup_history_stats_t st;
     bool have_history = lottup_history_stats(time(NULL) - DAY_S, price_normal > 0 ? price_at : NULL, &st);
 
-    char body[320], part[128], hr[24], best[16], best_ever[16], odds[32];
+    char body[400], part[128], hr[24], best[16], best_ever[16], odds[32];
     body[0] = '\0';
 
     // Hashrate and time mining
@@ -92,13 +95,14 @@ static void build_and_send(bool reset)
     if (have_history) {
         double mining_pct = 100.0 * st.mining_records / st.records;
         if (st.records < 96) {
-            snprintf(part, sizeof(part), "%s average, mining %.0f%% of the time (only %.0f hours of history so far). ",
+            snprintf(part, sizeof(part), L("⛏ %s average\n⏱ Mining %.0f%% of the time (only %.0f hours of history so far)\n",
+                       "⛏ %s em média\n⏱ A minerar %.0f%% do tempo (só %.0f horas de histórico até agora)\n"),
                      hr, mining_pct, st.records / 4.0);
         } else {
-            snprintf(part, sizeof(part), "%s average, mining %.0f%% of the time. ", hr, mining_pct);
+            snprintf(part, sizeof(part), L("⛏ %s average\n⏱ Mining %.0f%% of the time\n", "⛏ %s em média\n⏱ A minerar %.0f%% do tempo\n"), hr, mining_pct);
         }
     } else {
-        snprintf(part, sizeof(part), "%s average. ", hr);
+        snprintf(part, sizeof(part), L("⛏ %s average\n", "⛏ %s em média\n"), hr);
     }
     strlcat(body, part, sizeof(body));
 
@@ -107,19 +111,20 @@ static void build_and_send(bool reset)
     if (reset) shares_at_last_summary = sys->shares_accepted;
     suffixString((uint64_t) day_best, best, sizeof(best), 0);
     suffixString(sys->best_nonce_diff, best_ever, sizeof(best_ever), 0);
-    snprintf(part, sizeof(part), "%llu shares accepted, best %s (best ever %s). ", (unsigned long long) shares, best, best_ever);
+    snprintf(part, sizeof(part), L("✅ %llu shares accepted\n🏆 Best share %s (best ever %s)\n",
+               "✅ %llu shares aceites\n🏆 Melhor share %s (melhor de sempre %s)\n"), (unsigned long long) shares, best, best_ever);
     strlcat(body, part, sizeof(body));
     if (reset) day_best = 0;
 
     if (sys->block_found > 0) {
-        snprintf(part, sizeof(part), "Blocks found: %d! ", sys->block_found);
+        snprintf(part, sizeof(part), L("🎉 Blocks found: %d!\n", "🎉 Blocos encontrados: %d!\n"), sys->block_found);
         strlcat(body, part, sizeof(body));
     }
 
     // Energy and cost
     if (have_history) {
-        if (price_normal > 0) snprintf(part, sizeof(part), "Energy %.2f kWh, cost %.2f %s. ", st.kwh, st.cost, currency);
-        else snprintf(part, sizeof(part), "Energy %.2f kWh. ", st.kwh);
+        if (price_normal > 0) snprintf(part, sizeof(part), L("⚡ %.2f kWh, cost %.2f %s\n", "⚡ %.2f kWh, custo %.2f %s\n"), st.kwh, st.cost, currency);
+        else snprintf(part, sizeof(part), "⚡ %.2f kWh\n", st.kwh);
         strlcat(body, part, sizeof(body));
     }
 
@@ -129,11 +134,11 @@ static void build_and_send(bool reset)
     if (network > 0 && hashes_per_s > 0) {
         double expected_s = network / hashes_per_s;
         format_one_in(-expm1(-365.25 * DAY_S / expected_s), odds, sizeof(odds));
-        snprintf(part, sizeof(part), "Odds of a block this year: %s.", odds);
+        snprintf(part, sizeof(part), L("🎲 Odds of a block this year: %s", "🎲 Probabilidade de um bloco este ano: %s"), odds);
         strlcat(body, part, sizeof(body));
     }
 
-    lottup_alerts_send(LOTTUP_ALERT_INFO, "Daily summary", body);
+    lottup_alerts_send(LOTTUP_ALERT_INFO, L("Daily summary", "Resumo diário"), body);
     ESP_LOGI(TAG, "%s", body);
 }
 

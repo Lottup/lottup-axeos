@@ -21,6 +21,13 @@ interface IPoolTest {
   tested?: boolean;
 }
 
+interface ITelegramMember {
+  id: string;
+  name: string;
+  username: string;
+  admin: boolean;
+}
+
 interface ILottupSettings {
   hasPassword: boolean;
   unlocked: boolean;
@@ -29,6 +36,9 @@ interface ILottupSettings {
     ntfyUrl: string;
     telegramToken: string;
     telegramChatId: string;
+    telegramCommands?: boolean;
+    telegramAllowed?: string;
+    language?: string;
     onBlock: boolean;
     onBestShare: boolean;
     shareDiff: number;
@@ -36,6 +46,7 @@ interface ILottupSettings {
     onPoolDown: boolean;
     onPayoutChange: boolean;
     onAutotune: boolean;
+    onRestart?: boolean;
     nearMiss: number;
   };
   schedule: {
@@ -98,6 +109,9 @@ export class LottupSettingsComponent implements OnDestroy {
   public screenStart = '23:00';
   public screenEnd = '08:00';
 
+  public members?: ITelegramMember[];
+  public membersError = '';
+  public readingMembers = false;
   public unlockPassword = '';
   public newPassword = '';
   public busy = false;
@@ -241,6 +255,41 @@ export class LottupSettingsComponent implements OnDestroy {
     this.http.post('/api/lottup/screen/sleep', {}).subscribe({
       next: () => this.toastr.success('Screen off until you wake it or press BOOT'),
       error: () => this.toastr.error('Could not turn the screen off'),
+    });
+  }
+
+  private get allowedIds(): string[] {
+    return (this.alerts?.telegramAllowed ?? '').split(/[^0-9]+/).filter(id => id);
+  }
+
+  isAllowed(id: string): boolean {
+    return this.allowedIds.includes(id);
+  }
+
+  toggleAllowed(id: string) {
+    if (!this.alerts) return;
+    const ids = this.allowedIds;
+    this.alerts.telegramAllowed = (ids.includes(id) ? ids.filter(i => i !== id) : [...ids, id]).join(', ');
+  }
+
+  memberLabel(m: ITelegramMember): string {
+    const name = m.name || (m.username ? '@' + m.username : '');
+    return name ? `${name} (${m.id})` : m.id;
+  }
+
+  /** Saves the bot and the chat as typed, so the miner can ask Telegram who is in it. */
+  readMembers() {
+    if (!this.alerts) return;
+    this.readingMembers = true;
+    this.membersError = '';
+    const done = () => this.readingMembers = false;
+    this.http.post<ILottupSettings>('/api/lottup/settings', {
+      alerts: { telegramToken: this.alerts.telegramToken, telegramChatId: this.alerts.telegramChatId },
+    }).pipe(
+      switchMap(() => this.http.get<{ members: ITelegramMember[]; error?: string }>('/api/lottup/telegram/members')),
+    ).subscribe({
+      next: r => { done(); this.members = r.members ?? []; this.membersError = r.error ?? ''; },
+      error: err => { done(); this.handleError(err, 'Could not read the members'); },
     });
   }
 

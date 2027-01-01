@@ -66,6 +66,31 @@ describe('LottupSettingsComponent pool advisor', () => {
     expect(text).toContain('your own server');
   });
 
+  it('reads the members of the Telegram chat and ticks them into the allow list', () => {
+    c.alerts = { ...c.alerts!, telegramToken: 'new-token', telegramChatId: '-100123', telegramAllowed: '111' };
+    c.readMembers();
+    const save = http.expectOne('/api/lottup/settings');
+    expect(save.request.body).toEqual({ alerts: { telegramToken: 'new-token', telegramChatId: '-100123' } });
+    save.flush(settings());
+    http.expectOne('/api/lottup/telegram/members').flush({
+      members: [{ id: '111', name: 'Ana Silva', username: 'ana', admin: true }, { id: '222', name: '', username: 'rui', admin: false }],
+      error: 'Bad Request: something',
+    });
+    expect(c.alerts!.telegramAllowed).toBe('111');   // the form is left as typed
+    expect(c.isAllowed('111')).toBeTrue();
+    expect(c.isAllowed('11')).toBeFalse();
+    c.toggleAllowed('222');
+    expect(c.alerts!.telegramAllowed).toBe('111, 222');
+    c.toggleAllowed('111');
+    expect(c.alerts!.telegramAllowed).toBe('222');
+    fixture.detectChanges();
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain('Ana Silva (111)');
+    expect(text).toContain('@rui (222)');
+    expect(text).toContain('administrator');
+    expect(text).toContain('Bad Request: something');
+  });
+
   it('ranks by the answer, not by the connection to a nearby relay', () => {
     c.testPools();
     http.expectNone('/api/lottup/settings');

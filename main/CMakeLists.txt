@@ -52,6 +52,7 @@ SRCS
     "./lottup/lottup_config.c"
     "./lottup/lottup_security.c"
     "./lottup/lottup_alerts.c"
+    "./lottup/lottup_telegram.c"
     "./lottup/lottup_history.c"
     "./lottup/lottup_schedule.c"
     "./lottup/lottup_api.c"

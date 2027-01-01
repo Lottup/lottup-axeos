@@ -23,6 +23,11 @@ void lottup_netwatch_tick(int64_t now_us);
 // Last known block height, 0 = not known.
 uint32_t lottup_netwatch_height(void);
 
+// What one bitcoin costs right now in "USD", "EUR", ..., asked from
+// mempool.space (takes a few seconds). False if following the network is
+// switched off or there was no answer.
+bool lottup_netwatch_price(const char * currency, double * price);
+
 // Caller owns the returned object.
 cJSON * lottup_netwatch_json(void);
 
