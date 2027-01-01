@@ -24,6 +24,7 @@ typedef struct {
     float max_power;     // W
     float error_target;  // %
     bool quick;          // start from the current settings instead of from scratch
+    bool from_table;     // start from the best point of the last full run that fits these limits
 } autotune_params_t;
 
 void AUTOTUNE_task(void * pvParameters);

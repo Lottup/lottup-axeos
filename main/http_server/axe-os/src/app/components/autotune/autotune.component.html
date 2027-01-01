@@ -49,8 +49,18 @@
       </div>
       <div class="flex flex-wrap gap-2">
         <button class="btn" [disabled]="busy" (click)="start()">Start autotune</button>
-        <button class="btn btn-secondary" [disabled]="busy" (click)="start(true)">Quick re-tune</button>
+        <button class="btn btn-secondary" [disabled]="busy" (click)="start('quick')">Quick re-tune</button>
+        @if (status?.lastRun) {
+          <button class="btn btn-secondary" [disabled]="busy" (click)="start('saved')" data-testid="from-last-run">Use the last run</button>
+        }
       </div>
+      @if (status?.lastRun) {
+        <p class="text-secondary text-sm">
+          "Use the last run" is for when you changed a limit: it goes straight to the best point the last full run measured
+          that fits the limits above, checks that it still holds, fine-tunes and confirms. It takes about 20 minutes. If
+          nothing measured fits, it runs the full search.
+        </p>
+      }
       <p class="text-secondary text-sm">
         "Quick re-tune" starts from your current settings instead of from scratch: it adds a little voltage if the
         chip is making errors, tries a few small steps up, and confirms the result. It takes about half an hour.
@@ -59,8 +69,9 @@
     </div>
   }
 
-  @if (status && status.state !== 'idle') {
+  @if (status && (status.state !== 'idle' || showsLastRun)) {
     <div class="mt-5">
+      @if (status.state !== 'idle') {
       <div class="flex flex-wrap items-center gap-3">
         <span class="font-medium">
           @switch (status.state) {
@@ -75,6 +86,7 @@
           <button class="btn btn-secondary text-sm ml-auto" [disabled]="busy" (click)="stop()">Stop and restore</button>
         }
       </div>
+      }
 
       @if (running) {
         <p class="text-secondary mt-2">
@@ -85,7 +97,17 @@
         </p>
       }
 
-      @if (status.results.length) {
+      @if (showsLastRun) {
+        <p class="text-secondary mt-4 mb-0" data-testid="last-run">
+          @if (status.lastRun?.time) {
+            <span>Last full run:</span> <span class="ml-1">{{ (status.lastRun?.time ?? 0) * 1000 | lottupDate: 'd MMM yyyy, HH:mm' }}</span>
+          } @else {
+            <span>Last full run</span>
+          }
+          <span class="ml-2">({{ status.lastRun?.maxPower | lottupNumber: '1.0-0' }} W)</span>
+        </p>
+      }
+      @if (rows.length) {
         <div class="mt-4 overflow-x-auto">
           <table class="lottup-table">
             <thead>
@@ -103,7 +125,7 @@
               </tr>
             </thead>
             <tbody>
-              @for (r of status.results; track $index) {
+              @for (r of rows; track $index) {
                 <tr [class.text-primary]="r.applied">
                   <td>{{ r.frequency }}</td>
                   <td>{{ r.voltage }}</td>

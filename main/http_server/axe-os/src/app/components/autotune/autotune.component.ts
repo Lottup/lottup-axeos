@@ -34,6 +34,8 @@ export interface IAutotuneStatus {
   phase?: 'settling' | 'measuring';
   phaseSecondsLeft?: number;
   results: IAutotuneResult[];
+  /** The last full run, kept on the miner. Its table comes along while there is no newer run to show. */
+  lastRun?: { time: number; profile: string; maxPower: number; results?: IAutotuneResult[] };
   keepTuned?: {
     enabled: boolean;
     pausedBySchedule: boolean;
@@ -83,11 +85,20 @@ export class AutotuneComponent implements OnDestroy {
     return this.status?.state === 'running';
   }
 
-  start(quick = false) {
+  /** The table to show: this run's, or the saved one of the last full run. */
+  get rows(): IAutotuneResult[] {
+    return this.status?.results?.length ? this.status.results : this.status?.lastRun?.results ?? [];
+  }
+
+  get showsLastRun(): boolean {
+    return !this.status?.results?.length && !!this.status?.lastRun?.results?.length;
+  }
+
+  start(mode: 'full' | 'quick' | 'saved' = 'full') {
     this.busy = true;
     this.http.post<IAutotuneStatus>('/api/autotune', {
       action: 'start',
-      mode: quick ? 'quick' : 'full',
+      mode,
       profile: this.profile,
       maxTemp: this.maxTemp,
       maxVrTemp: this.maxVrTemp,
@@ -97,7 +108,7 @@ export class AutotuneComponent implements OnDestroy {
       next: status => {
         this.status = status;
         this.busy = false;
-        this.toastr.success(quick ? 'Quick re-tune started' : 'Autotune started');
+        this.toastr.success(mode === 'quick' ? 'Quick re-tune started' : mode === 'saved' ? 'Started from the last run' : 'Autotune started');
       },
       error: (err: HttpErrorResponse) => {
         this.busy = false;

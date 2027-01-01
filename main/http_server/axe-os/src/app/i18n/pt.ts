@@ -210,6 +210,12 @@ export const PT_TEXTS: Record<string, string> = {
   'not measured': 'não medido',
   'applied': 'aplicado',
   'Keep tuned': 'Manter afinado',
+  'Use the last run': 'Usar a última execução',
+  '"Use the last run" is for when you changed a limit: it goes straight to the best point the last full run measured that fits the limits above, checks that it still holds, fine-tunes and confirms. It takes about 20 minutes. If nothing measured fits, it runs the full search.':
+    '"Usar a última execução" serve para quando mudaste um limite: vai diretamente ao melhor ponto medido na última execução completa que cabe nos limites acima, verifica se ainda se aguenta, afina e confirma. Demora cerca de 20 minutos. Se nada do que foi medido couber, faz a pesquisa completa.',
+  'Last full run:': 'Última execução completa:',
+  'Last full run': 'Última execução completa',
+  'Started from the last run': 'Iniciado a partir da última execução',
   "Between full runs, the miner makes small corrections on its own: it slows down a step if it runs hot, adds a little voltage if ASIC errors creep up, and steps back up when it's cool again. It never goes past your current settings.":
     'Entre testes completos, o mineiro faz pequenas correções sozinho: abranda um passo se aquecer, junta um pouco de tensão se os erros do ASIC subirem e volta a subir quando arrefece. Nunca passa das tuas definições atuais.',
   "Between full runs, the miner makes small corrections on its own: it slows down a step if it runs hot, adds a little voltage if ASIC errors creep up, and steps back up when it's cool again. It never goes past":
