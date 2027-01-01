@@ -50,6 +50,7 @@ static const char * TAG = "autotune";
 // small steps up or down on its own.
 #define CHIP_STEP_MHZ      6.25f
 #define CHIP_MAX_STEPS     4       // at most 25 MHz away from the common frequency
+#define KT_CHIP_LOW_STEPS  8       // Keep tuned may take a chip with many errors this far down: 50 MHz
 #define CHIP_ROUNDS        6
 
 // Bounds for user-supplied limits. The power management task already throttles
@@ -134,7 +135,7 @@ static void load_chips(void)
     const char * p = saved;
     for (int i = 0; i < AUTOTUNE_MAX_CHIPS && *p; i++) {
         long steps = strtol(p, (char **) &p, 10);
-        if (steps < -CHIP_MAX_STEPS || steps > CHIP_MAX_STEPS) steps = 0;
+        if (steps < -KT_CHIP_LOW_STEPS || steps > CHIP_MAX_STEPS) steps = 0;
         chip_steps[i] = (int8_t) steps;
         if (steps) chip_generation = 1;
         if (*p == ',') p++;
@@ -794,7 +795,7 @@ static bool kt_tune_chips(const chip_samples_t * window, float target, bool head
     for (int i = 0; i < count; i++) {
         if (single_chips && error_pct[i] > target * 2) {
             if (kt.chip_bad[i] < 200) kt.chip_bad[i]++;
-            if (steps[i] <= -CHIP_MAX_STEPS) {
+            if (steps[i] <= -KT_CHIP_LOW_STEPS) {
                 // At its lowest step and still many errors: this cannot be solved per chip
                 stuck = true;
                 if (kt.chip_bad[i] == 2) {
