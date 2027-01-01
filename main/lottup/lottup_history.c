@@ -66,11 +66,14 @@ static void mount_storage(void)
         persistent = true;
         return;
     }
+    // AxeOS is embedded in the app, so nothing fills the www partition any more
+    // and it can be empty. Format it then: a partition that doesn't mount holds
+    // nothing that could still be read.
     esp_vfs_spiffs_conf_t conf = {
         .base_path = OWN_MOUNT,
         .partition_label = NULL,
         .max_files = 2,
-        .format_if_mount_failed = false,
+        .format_if_mount_failed = true,
     };
     esp_err_t err = esp_vfs_spiffs_register(&conf);
     if (err != ESP_OK) {
