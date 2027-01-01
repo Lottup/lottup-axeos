@@ -6,6 +6,7 @@ import { of, throwError } from 'rxjs';
 
 import { SwarmComponent } from './swarm.component';
 import { ModalComponent } from '../modal/modal.component';
+import { SwarmUpdateComponent } from '../swarm-update/swarm-update.component';
 import { TooltipTextIconComponent } from 'src/app/components/tooltip-text-icon/tooltip-text-icon.component';
 import { DropdownComponent } from 'src/app/components/dropdown/dropdown.component';
 import { SliderComponent } from 'src/app/components/slider/slider.component';
@@ -28,7 +29,8 @@ describe('SwarmComponent', () => {
       declarations: [
         SwarmComponent,
         ModalComponent,
-        TooltipTextIconComponent
+        TooltipTextIconComponent,
+        SwarmUpdateComponent
       ],
       imports: [
         ReactiveFormsModule,
@@ -122,7 +124,7 @@ describe('SwarmComponent own miner', () => {
       localStorage.setItem('SWARM_VERSION', 'v1');
     }
     TestBed.configureTestingModule({
-      declarations: [SwarmComponent, ModalComponent, TooltipTextIconComponent],
+      declarations: [SwarmComponent, ModalComponent, TooltipTextIconComponent, SwarmUpdateComponent],
       imports: [ReactiveFormsModule, FormsModule, TooltipDirective, DropdownComponent, SliderComponent,
         HashSuffixPipe, DiffSuffixPipe, DateAgoPipe, AddressPipe, SatsPipe, LottupNumberPipe],
       providers: [provideHttpClient(), provideToastr()]
