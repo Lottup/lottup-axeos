@@ -16,6 +16,10 @@ void lottup_health_tick(int64_t now_us);
 // Forget the cooling baseline, e.g. after cleaning the heatsink.
 void lottup_health_reset_cooling(void);
 
+// The most the miner may draw from its power supply: 80% of the
+// rating the owner entered, or 0 when no rating was entered.
+float lottup_health_power_cap(void);
+
 void lottup_health_settings_json(cJSON * root);
 bool lottup_health_apply_json(cJSON * root);
 

@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "esp_log.h"
@@ -6,6 +7,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
+#include "asic.h"
 #include "autotune_task.h"
 #include "global_state.h"
 
@@ -23,7 +25,13 @@ static const char * TAG = "lottup_watchdog";
 
 #define DEFAULT_PCT        70
 #define DEFAULT_MINUTES    10
-#define NO_SHARES_MIN      15
+// The pool accepted nothing while this many shares were expected at the miner's
+// hashrate and the pool's difficulty. By chance alone that happens once in
+// 160,000 times, so a small miner on a high difficulty isn't blamed for bad luck.
+#define NO_SHARES_EXPECTED 12.0
+#define NO_SHARES_MIN      10      // and never sooner than this: a pool can hiccup for a few minutes
+#define DOMAIN_STALLED_RATIO 0.25f
+#define DOMAIN_MINUTES     5
 #define GRACE_S            180        // after boot or a frequency change
 #define MAX_RESTARTS       3
 #define RESTART_WINDOW_S   (6 * 3600)
@@ -39,6 +47,11 @@ static struct {
     uint64_t last_shares;
     int64_t last_share_at;
     bool shares_alerted;
+    double expected_shares;      // since the last accepted share
+    uint64_t rejected_at_last;
+    int64_t last_tick;
+    int64_t domains_since;       // when a domain was first seen standing still
+    bool domains_alerted;
     int64_t restarts[MAX_RESTARTS];
     bool gave_up;
     char last_event[96];
@@ -58,6 +71,35 @@ static void reset_timers(int64_t now)
     wd.last_share_at = now;
     wd.last_shares = GLOBAL_STATE->SYSTEM_MODULE.shares_accepted;
     wd.shares_alerted = false;
+    wd.expected_shares = 0;
+    wd.rejected_at_last = GLOBAL_STATE->SYSTEM_MODULE.shares_rejected;
+    wd.last_tick = now;
+    wd.domains_since = 0;
+}
+
+static int compare_floats(const void * a, const void * b)
+{
+    float x = *(const float *) a, y = *(const float *) b;
+    return (x > y) - (x < y);
+}
+
+int lottup_watchdog_stalled_domains(const float * rates, int count, bool * stalled)
+{
+    float sorted[LOTTUP_WATCHDOG_MAX_DOMAINS];
+    if (count > LOTTUP_WATCHDOG_MAX_DOMAINS) count = LOTTUP_WATCHDOG_MAX_DOMAINS;
+    for (int i = 0; i < count; i++) stalled[i] = false;
+    if (count < 2) return 0;
+    memcpy(sorted, rates, count * sizeof(float));
+    qsort(sorted, count, sizeof(float), compare_floats);
+    float median = sorted[count / 2];
+    if (median <= 0) return 0;   // nothing hashes: that is the low hashrate check's business
+
+    int found = 0;
+    for (int i = 0; i < count; i++) {
+        stalled[i] = rates[i] < median * DOMAIN_STALLED_RATIO;
+        if (stalled[i]) found++;
+    }
+    return found;
 }
 
 static bool can_restart(int64_t now)
@@ -87,7 +129,8 @@ static void restart_mining(void)
     GLOBAL_STATE->SYSTEM_MODULE.mining_paused = false;
 }
 
-static void trip(int64_t now, lottup_event_t event, const char * title, const char * problem)
+// True when it restarted mining.
+static bool trip(int64_t now, lottup_event_t event, const char * title, const char * problem)
 {
     char msg[192];
     bool restart = lottup_config_get_bool(KEY_RESTART, true);
@@ -101,6 +144,8 @@ static void trip(int64_t now, lottup_event_t event, const char * title, const ch
         restart_mining();
         lottup_events_add(event);
         reset_timers(now);
+        ESP_LOGW(TAG, "%s", wd.last_event);
+        return true;
     } else if (restart) {
         if (!wd.gave_up) {
             wd.gave_up = true;
@@ -114,6 +159,7 @@ static void trip(int64_t now, lottup_event_t event, const char * title, const ch
         snprintf(wd.last_event, sizeof(wd.last_event), "%.90s", problem);
     }
     ESP_LOGW(TAG, "%s", wd.last_event);
+    return false;
 }
 
 void lottup_watchdog_tick(int64_t now)
@@ -160,12 +206,63 @@ void lottup_watchdog_tick(int64_t now)
         wd.last_shares = sys->shares_accepted;
         wd.last_share_at = now;
         wd.shares_alerted = false;
-    } else if (!wd.shares_alerted && now - wd.last_share_at > (int64_t) NO_SHARES_MIN * 60 * 1000000) {
-        wd.shares_alerted = true;
-        char problem[160];
-        snprintf(problem, sizeof(problem), "No share has been accepted by the pool for %d minutes.", NO_SHARES_MIN);
-        trip(now, LOTTUP_EV_NO_SHARES, "No shares", problem);
+        wd.expected_shares = 0;
+        wd.rejected_at_last = sys->shares_rejected;
+    } else {
+        double seconds = (now - wd.last_tick) / 1e6;
+        if (GLOBAL_STATE->pool_difficulty > 0 && seconds > 0 && seconds < 60) {
+            wd.expected_shares += (double) actual * 1e9 * seconds / (GLOBAL_STATE->pool_difficulty * 4294967296.0);
+        }
+        if (!wd.shares_alerted && wd.expected_shares >= NO_SHARES_EXPECTED
+            && now - wd.last_share_at > (int64_t) NO_SHARES_MIN * 60 * 1000000) {
+            wd.shares_alerted = true;
+            char problem[200];
+            uint64_t rejected = sys->shares_rejected - wd.rejected_at_last;
+            int minutes = (int) ((now - wd.last_share_at) / 60000000);
+            if (rejected) {
+                snprintf(problem, sizeof(problem), "The miner is hashing, but the pool accepted no share in %d minutes and rejected %llu. About %.0f were expected.",
+                         minutes, (unsigned long long) rejected, wd.expected_shares);
+            } else {
+                snprintf(problem, sizeof(problem), "The miner is hashing, but the pool accepted no share in %d minutes. About %.0f were expected.",
+                         minutes, wd.expected_shares);
+            }
+            wd.last_tick = now;
+            trip(now, LOTTUP_EV_NO_SHARES, "Hashing, but no shares", problem);
+            return;
+        }
     }
+    wd.last_tick = now;
+
+    // 3. Part of a chip stands still while the rest hashes. It makes no errors,
+    // so nothing else notices; starting the chips again usually brings it back.
+    int chips = GLOBAL_STATE->DEVICE_CONFIG.family.asic_count;
+    int per_chip = GLOBAL_STATE->DEVICE_CONFIG.family.asic.hash_domains;
+    float rates[LOTTUP_WATCHDOG_MAX_DOMAINS];
+    bool stalled[LOTTUP_WATCHDOG_MAX_DOMAINS];
+    int count = 0;
+    for (int i = 0; i < chips && per_chip > 0; i++) {
+        for (int j = 0; j < per_chip && count < LOTTUP_WATCHDOG_MAX_DOMAINS; j++) {
+            asic_domain_measurement_t m = { 0 };
+            ASIC_get_domain_measurement(GLOBAL_STATE, i, j, &m);
+            rates[count++] = m.hashrate;
+        }
+    }
+    if (!lottup_watchdog_stalled_domains(rates, count, stalled)) {
+        wd.domains_since = 0;
+        wd.domains_alerted = false;
+        return;
+    }
+    if (!wd.domains_since) wd.domains_since = now;
+    if (wd.domains_alerted || now - wd.domains_since < (int64_t) DOMAIN_MINUTES * 60 * 1000000) return;
+
+    char problem[160], where[80] = "";
+    size_t len = 0;
+    for (int i = 0; i < count && len < sizeof(where) - 24; i++) {
+        if (stalled[i]) len += snprintf(where + len, sizeof(where) - len, "%schip %d domain %d", len ? ", " : "", i / per_chip + 1, i % per_chip + 1);
+    }
+    snprintf(problem, sizeof(problem), "Part of the miner stopped hashing while the rest runs (%s), for %d minutes.", where, DOMAIN_MINUTES);
+    // After a restart the timers start again; otherwise say it once until it clears.
+    wd.domains_alerted = !trip(now, LOTTUP_EV_STALLED_DOMAIN, "Hashing domain stalled", problem);
 }
 
 void lottup_watchdog_test(void)

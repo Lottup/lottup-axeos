@@ -23,4 +23,9 @@ void lottup_watchdog_settings_json(cJSON * root);
 // Returns false if a value was out of range (nothing is saved in that case).
 bool lottup_watchdog_apply_json(cJSON * root);
 
+// Hashing domains that stand still while the others run: below a quarter of the
+// median of all domains. Marks them in `stalled` and returns how many.
+#define LOTTUP_WATCHDOG_MAX_DOMAINS 64
+int lottup_watchdog_stalled_domains(const float * rates, int count, bool * stalled);
+
 #endif /* LOTTUP_WATCHDOG_H_ */

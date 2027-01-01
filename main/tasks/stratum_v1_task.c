@@ -19,6 +19,7 @@
 #include <esp_heap_caps.h>
 #include "esp_transport_ssl.h"
 #include "freertos/task.h"
+#include "lottup_candidates.h"
 
 #define MAX_RETRY_ATTEMPTS 3
 #define MAX_CRITICAL_RETRY_ATTEMPTS 5
@@ -479,9 +480,11 @@ void stratum_v1_task(void *pvParameters)
                                 ESP_LOGI(TAG, "Stratum response time: %.1f ms", response_time_ms);
                                 GLOBAL_STATE->SYSTEM_MODULE.response_time = response_time_ms;
                                 SYSTEM_notify_accepted_share(GLOBAL_STATE);
+                                lottup_candidates_answer(stratum_api_v1_message.message_id, true, NULL);
                             } else {
                                 ESP_LOGW(TAG, "message result rejected: %s", stratum_api_v1_message.error_str);
                                 SYSTEM_notify_rejected_share(GLOBAL_STATE, stratum_api_v1_message.error_str);
+                                lottup_candidates_answer(stratum_api_v1_message.message_id, false, stratum_api_v1_message.error_str);
                             }
                         } else {
                             // Reset retry attempts after successfully receiving data.

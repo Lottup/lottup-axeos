@@ -53,7 +53,7 @@ interface ILottupSettings {
   electricity: IElectricity;
   summary: { enabled: boolean; time: number };
   payout: { enabled: boolean; minPercent: number; pauseOnFail: boolean; state: string; detail: string; pool: string };
-  health: { enabled: boolean; lastEvent: string; cooling: { ready: boolean; effortVsBest: number; averageFan: number } };
+  health: { enabled: boolean; lastEvent: string; psuWatts?: number; cooling: { ready: boolean; effortVsBest: number; averageFan: number } };
   quiet: { enabled: boolean; fanCap: number; scheduled: boolean; start: number; end: number; active: boolean; lastEvent: string };
   network: { enabled: boolean; soloAlerts: boolean; dateAlerts: boolean };
   achievements: { alerts: boolean };
@@ -84,6 +84,7 @@ export class LottupSettingsComponent implements OnDestroy {
   public quiet?: ILottupSettings['quiet'];
   public payout?: ILottupSettings['payout'];
   public healthEnabled = true;
+  public psuWatts: number | null = null;
   public poolTest?: IPoolTest[];
   public ownServer = '';
   public testingPools = false;
@@ -141,6 +142,7 @@ export class LottupSettingsComponent implements OnDestroy {
     this.quiet = { ...s.quiet };
     this.payout = { ...s.payout };
     this.healthEnabled = s.health.enabled;
+    this.psuWatts = s.health.psuWatts || null;
     this.network = s.network ? { ...s.network } : undefined;
     this.achievementAlerts = s.achievements?.alerts ?? true;
     this.ownServer = s.poolAdvisor?.ownServer ?? '';
@@ -202,7 +204,7 @@ export class LottupSettingsComponent implements OnDestroy {
       watchdog: this.watchdog,
       summary: { enabled: this.summaryEnabled, time: this.fromTime(this.summaryTime) },
       payout: this.payout ? { enabled: this.payout.enabled, minPercent: Number(this.payout.minPercent), pauseOnFail: this.payout.pauseOnFail } : undefined,
-      health: { enabled: this.healthEnabled },
+      health: { enabled: this.healthEnabled, psuWatts: Math.round(Number(this.psuWatts) || 0) },
       network: this.network,
       achievements: { alerts: this.achievementAlerts },
       poolAdvisor: { ownServer: this.ownServer.trim() },

@@ -88,6 +88,22 @@ interface IScoreboardEntry {
   ntime: number;
 }
 
+export interface ICandidate {
+  time: number;                 // seconds since 1970
+  hash: string;
+  header: string;               // the 80 bytes that were hashed
+  difficulty: number;
+  networkDifficulty: number;
+  pool: string;
+  job: string;
+  extranonce2: string;
+  sent: number;                 // 1: handed to the pool connection
+  answer: 'accepted' | 'rejected' | 'none';
+  answerMatched: number;        // 1: the pool's answer names this share
+  answerMs: number;
+  reason: string;
+}
+
 @Component({
   selector: 'app-lottery',
   templateUrl: './lottery.component.html',
@@ -110,6 +126,8 @@ export class LotteryComponent implements OnDestroy {
   public adjustment?: IDifficultyAdjustment;
   public net?: INetwatch;
   private ownAchievements: IAchievement[] = [];
+  /** Shares that met the network difficulty, with what the pool answered. Newest first. */
+  public candidates: ICandidate[] = [];
 
   private destroy$ = new Subject<void>();
   private network$ = new Subject<void>();
@@ -122,6 +140,9 @@ export class LotteryComponent implements OnDestroy {
       this.closestCall = s.closestCall?.difficulty > 0 ? s.closestCall : undefined;
       this.maybeCelebrate();
       this.cheapWindow = { cheapStart: s.schedule.cheapStart, cheapEnd: s.schedule.cheapEnd };
+    });
+    this.http.get<ICandidate[]>('/api/lottup/candidates').pipe(catchError(() => of([] as ICandidate[]))).subscribe(list => {
+      this.candidates = Array.isArray(list) ? list : [];
     });
     try { if (localStorage.getItem(SCOPE_KEY) === 'this') this.scope = 'this'; } catch { }
     try { this.teamUnlocked = JSON.parse(localStorage.getItem(TEAM_KEY) || '{}') || {}; } catch { }

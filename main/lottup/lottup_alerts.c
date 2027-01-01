@@ -18,7 +18,9 @@
 #include "lottup_netwatch.h"
 #include "lottup_achievements.h"
 #include "lottup_alerts.h"
+#include "lottup_candidates.h"
 #include "lottup_config.h"
+#include "lottup_peers.h"
 #include "lottup_events.h"
 #include "lottup_watchdog.h"
 #include "lottup_summary.h"
@@ -233,6 +235,8 @@ static void monitor_task(void * arg)
         lottup_netwatch_tick(now);
         lottup_events_tick(now);
         lottup_achievements_tick();
+        lottup_peers_tick(now);
+        lottup_candidates_tick(now);
 
         if (sys->block_found > last_blocks) {
             last_blocks = sys->block_found;
@@ -333,6 +337,8 @@ void lottup_alerts_start(GlobalState * global_state)
     lottup_events_init(global_state);
     lottup_achievements_init(global_state);
     lottup_pools_init(global_state);
+    lottup_peers_init(global_state);
+    lottup_candidates_init(global_state);
     queue = xQueueCreate(8, sizeof(alert_t));
     if (!queue) return;
     // Internal RAM stack: this task reads/writes flash (NVS, SPIFFS), which

@@ -27,6 +27,8 @@ typedef enum {
     LOTTUP_EV_WIFI_UP,
     LOTTUP_EV_LOW_HASHRATE,     // the watchdog restarted mining
     LOTTUP_EV_NO_SHARES,        // the same
+    // The numbers are stored with the events. 17 is taken by an event for changed settings.
+    LOTTUP_EV_STALLED_DOMAIN = 18,   // part of a chip stopped hashing; the watchdog restarted mining
 } lottup_event_t;
 
 void lottup_events_init(GlobalState * global_state);

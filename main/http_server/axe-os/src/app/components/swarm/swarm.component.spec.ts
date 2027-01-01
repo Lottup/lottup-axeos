@@ -114,6 +114,7 @@ describe('SwarmComponent own miner', () => {
   const own = { hostname: 'own', macAddr: 'AA', ipv4: '192.168.1.10', version: 'v1', hashRate: 1000, power: 15, bestDiff: 5 };
   const peer = { hostname: 'peer', macAddr: 'BB', ipv4: '192.168.1.20', version: 'v1', hashRate: 500, power: 10, bestDiff: 9 };
   let fixture: ComponentFixture<SwarmComponent>;
+  let posts: { url: string; body: any }[] = [];
 
   /** `reachable`: what answers when the page calls the miners by IP address. */
   function open(reachable: Record<string, any>, stored?: any[]) {
@@ -127,6 +128,8 @@ describe('SwarmComponent own miner', () => {
         HashSuffixPipe, DiffSuffixPipe, DateAgoPipe, AddressPipe, SatsPipe, LottupNumberPipe],
       providers: [provideHttpClient(), provideToastr()]
     });
+    posts = [];
+    spyOn(TestBed.inject(HttpClient), 'post').and.callFake(((url: string, body: any) => { posts.push({ url, body }); return of({}); }) as any);
     spyOn(TestBed.inject(HttpClient), 'get').and.callFake(((url: string) => {
       if (!url.startsWith('http')) return of({});   // the theme settings
       const host = new URL(url).hostname;
@@ -139,9 +142,37 @@ describe('SwarmComponent own miner', () => {
     return fixture.componentInstance;
   }
 
-  const clear = () => ['SWARM_DATA', 'SWARM_VERSION', 'SWARM_SORTING', 'SWARM_GRID_VIEW'].forEach(k => localStorage.removeItem(k));
+  const clear = () => ['SWARM_DATA', 'SWARM_VERSION', 'SWARM_SORTING', 'SWARM_GRID_VIEW', 'SWARM_PEERS'].forEach(k => localStorage.removeItem(k));
   beforeEach(clear);
   afterEach(() => { fixture.destroy(); clear(); });
+
+  it('warns when a miner mines to a different payout address', () => {
+    const c = open({ '192.168.1.10': own, '192.168.1.20': peer });
+    c.swarm.find(d => d.hostname === 'own').stratumUser = 'bc1qmine.own';
+    c.swarm.find(d => d.hostname === 'peer').stratumUser = 'bc1qmine.peer';
+    (c as any).calculateTotals();
+    fixture.detectChanges();
+    expect(c.oddPayouts).toEqual([]);
+    expect(fixture.nativeElement.querySelector('[data-testid="odd-payouts"]')).toBeNull();
+    c.swarm.find(d => d.hostname === 'peer').stratumUser = 'bc1qsomeoneelse.peer';
+    (c as any).calculateTotals();
+    fixture.detectChanges();
+    expect(c.oddPayouts).toEqual([{ name: 'peer', address: 'bc1qsomeoneelse' }]);
+    expect(fixture.nativeElement.querySelector('[data-testid="odd-payouts"]').textContent).toContain('bc1qsomeoneelse');
+  });
+
+  it('gives every miner the addresses of the others, once', () => {
+    const c = open({ '192.168.1.10': own, '192.168.1.20': peer });
+    const sent = posts.filter(p => p.url.endsWith('/api/lottup/settings'));
+    expect(sent.map(p => p.url).sort()).toEqual(['http://192.168.1.10/api/lottup/settings', 'http://192.168.1.20/api/lottup/settings']);
+    expect(sent[0].body).toEqual({ peers: { enabled: true, list: ['192.168.1.10', '192.168.1.20'] } });
+    posts.length = 0;
+    (c as any).saveSwarmData();
+    expect(posts.length).toBe(0);
+    c.setWatchPeers(false);
+    expect(posts.length).toBe(2);
+    expect(posts[0].body.peers.enabled).toBeFalse();
+  });
 
   it('is listed and counted when the scan misses it', () => {
     const c = open({ '192.168.1.20': peer });
