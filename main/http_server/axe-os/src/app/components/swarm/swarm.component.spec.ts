@@ -116,10 +116,11 @@ describe('SwarmComponent own miner', () => {
   let fixture: ComponentFixture<SwarmComponent>;
 
   /** `reachable`: what answers when the page calls the miners by IP address. */
-  function open(reachable: Record<string, any>, stored?: any[]) {
+  function open(reachable: Record<string, any>, stored?: any[], storedVersion = 'v1', savedHoursAgo?: number) {
     if (stored) {
       localStorage.setItem('SWARM_DATA', JSON.stringify(stored));
-      localStorage.setItem('SWARM_VERSION', 'v1');
+      localStorage.setItem('SWARM_VERSION', storedVersion);
+      if (savedHoursAgo !== undefined) localStorage.setItem('SWARM_SAVED', String(Date.now() - savedHoursAgo * 3600 * 1000));
     }
     TestBed.configureTestingModule({
       declarations: [SwarmComponent, ModalComponent, TooltipTextIconComponent],
@@ -139,9 +140,37 @@ describe('SwarmComponent own miner', () => {
     return fixture.componentInstance;
   }
 
-  const clear = () => ['SWARM_DATA', 'SWARM_VERSION', 'SWARM_SORTING', 'SWARM_GRID_VIEW'].forEach(k => localStorage.removeItem(k));
+  const clear = () => ['SWARM_DATA', 'SWARM_VERSION', 'SWARM_SAVED', 'SWARM_SORTING', 'SWARM_GRID_VIEW'].forEach(k => localStorage.removeItem(k));
   beforeEach(clear);
   afterEach(() => { fixture.destroy(); clear(); });
+
+  const storedPeer = { address: 'peer', connectionAddress: '192.168.1.20', ...peer };
+
+  it('keeps the miners it knows after a firmware update when the list is under a day old', () => {
+    const scan = spyOn(SwarmComponent.prototype, 'scanNetwork');
+    const c = open({ '192.168.1.10': own, '192.168.1.20': peer }, [storedPeer], 'v0', 2);
+    expect(scan).not.toHaveBeenCalled();
+    expect(c.swarm.map(d => d.hostname).sort()).toEqual(['own', 'peer']);
+    expect(Number(localStorage.getItem('SWARM_SAVED'))).toBeGreaterThan(Date.now() - 60000);
+  });
+
+  it('scans again after a firmware update when the list is over a day old', () => {
+    const scan = spyOn(SwarmComponent.prototype, 'scanNetwork');
+    open({ '192.168.1.10': own, '192.168.1.20': peer }, [storedPeer], 'v0', 25);
+    expect(scan).toHaveBeenCalledTimes(1);
+  });
+
+  it('scans again after a firmware update when the list has no date', () => {
+    const scan = spyOn(SwarmComponent.prototype, 'scanNetwork');
+    open({ '192.168.1.10': own, '192.168.1.20': peer }, [storedPeer], 'v0');
+    expect(scan).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps an older list while the firmware version is the same', () => {
+    const scan = spyOn(SwarmComponent.prototype, 'scanNetwork');
+    open({ '192.168.1.10': own, '192.168.1.20': peer }, [storedPeer], 'v1', 72);
+    expect(scan).not.toHaveBeenCalled();
+  });
 
   it('is listed and counted when the scan misses it', () => {
     const c = open({ '192.168.1.20': peer });
