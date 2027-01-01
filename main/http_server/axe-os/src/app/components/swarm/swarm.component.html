@@ -422,6 +422,9 @@
     </form>
   }
 
+  <!-- Lottup AxeOS -->
+  <app-swarm-copy [miners]="swarm"></app-swarm-copy>
+
   <app-modal [headline]="selectedAxeOs?.address">
     @if (selectedAxeOs) {
       <app-edit [uri]="'http://' + selectedAxeOs.connectionAddress"></app-edit>

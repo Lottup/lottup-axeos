@@ -1,0 +1,64 @@
+@if (others.length) {
+  <div class="card mt-5">
+    <button type="button" class="flex items-center gap-2 w-full text-left bg-transparent border-none cursor-pointer text-main" (click)="open = !open">
+      <i class="pi pi-copy"></i>
+      <span class="font-medium">Copy this miner's settings to the others</span>
+      <i class="pi ml-auto" [class.pi-chevron-down]="!open" [class.pi-chevron-up]="open"></i>
+    </button>
+
+    @if (open) {
+      <p class="text-secondary text-sm mt-3">
+        Set up one miner, then copy it. Frequency, voltage and fan settings are never copied, because they depend on the hardware.
+      </p>
+
+      <h4 class="mt-4">What to copy</h4>
+      <div class="flex flex-col gap-2 mt-2">
+        <label class="flex items-start gap-2 leading-snug">
+          <input class="shrink-0 mt-1" type="checkbox" [(ngModel)]="pools" [disabled]="busy" /> Pools and payout address (the miners restart)
+        </label>
+        <label class="flex items-start gap-2 leading-snug">
+          <input class="shrink-0 mt-1" type="checkbox" [(ngModel)]="tariff" [disabled]="busy" /> Electricity prices, cheap hours and time zone
+        </label>
+        <label class="flex items-start gap-2 leading-snug">
+          <input class="shrink-0 mt-1" type="checkbox" [(ngModel)]="alerts" [disabled]="busy" /> Alerts, including ntfy and Telegram
+        </label>
+      </div>
+
+      <h4 class="mt-4">Copy to</h4>
+      <div class="flex flex-wrap gap-x-5 gap-y-2 mt-2">
+        @for (m of others; track m.connectionAddress) {
+          <label class="flex items-start gap-2 leading-snug">
+            <input class="shrink-0 mt-1" type="checkbox" [checked]="!left.has(m.connectionAddress)" [disabled]="busy" (change)="toggle(m)" />
+            <span class="notranslate">{{ name(m) }}</span>
+          </label>
+        }
+      </div>
+
+      <button class="btn mt-4" [disabled]="busy || !chosen.length || !(pools || tariff || alerts)" (click)="copy()">
+        {{ busy ? 'Copying...' : 'Copy' }}
+      </button>
+
+      @if (results.length) {
+        <ul class="mt-4 text-sm">
+          @for (r of results; track $index) {
+            <li class="flex gap-3 py-2 border-t border-surface">
+              <span class="notranslate font-medium">{{ r.name }}</span>
+              <span>
+                @switch (r.state) {
+                  @case ('waiting') { <span class="text-secondary">Waiting</span> }
+                  @case ('busy') { <span>Copying...</span> }
+                  @case ('done') { <span class="text-green-500">Copied</span> }
+                  @case ('partly') { <span class="text-yellow-500">Partly copied</span> }
+                  @case ('failed') { <span class="text-red-500">Not copied</span> }
+                }
+                @for (message of r.messages; track $index) {
+                  <span class="block text-secondary">{{ message }}</span>
+                }
+              </span>
+            </li>
+          }
+        </ul>
+      }
+    }
+  </div>
+}
