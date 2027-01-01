@@ -12,6 +12,8 @@ import { ModalComponent } from '../modal/modal.component';
 
 const SWARM_DATA = 'SWARM_DATA';
 const SWARM_VERSION = 'SWARM_VERSION';
+const SWARM_SAVED = 'SWARM_SAVED';     // when the list of miners was last saved
+const SWARM_KEEP_MS = 24 * 3600 * 1000;
 const SWARM_REFRESH_TIME = 'SWARM_REFRESH_TIME';
 const SWARM_SORTING = 'SWARM_SORTING';
 const SWARM_GRID_VIEW = 'SWARM_GRID_VIEW';
@@ -202,9 +204,12 @@ export class SwarmComponent implements OnInit, OnDestroy {
     const storedVersion = this.localStorageService.getItem(SWARM_VERSION);
 
     const versionMatch = firmwareVersion && storedVersion === firmwareVersion;
+    // After a firmware update the list is still good while it is under a day old: no new scan.
+    const age = Date.now() - (this.localStorageService.getNumber(SWARM_SAVED) ?? 0);
+    const recent = !!firmwareVersion && age >= 0 && age < SWARM_KEEP_MS;
 
-    if (swarmData == null || !versionMatch) {
-      if (swarmData != null && !versionMatch) {
+    if (swarmData == null || !(versionMatch || recent)) {
+      if (swarmData != null) {
         this.localStorageService.removeItem(SWARM_DATA);
       }
       if (!firmwareVersion) {
@@ -227,6 +232,7 @@ export class SwarmComponent implements OnInit, OnDestroy {
 
   private saveSwarmData() {
     this.localStorageService.setObject(SWARM_DATA, this.swarm);
+    this.localStorageService.setNumber(SWARM_SAVED, Date.now());
     if (this.currentDeviceVersion) {
       this.localStorageService.setItem(SWARM_VERSION, this.currentDeviceVersion);
     }
