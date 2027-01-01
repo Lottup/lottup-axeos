@@ -13,6 +13,14 @@ export interface ICheapWindow {
   cheapEnd: number;
 }
 
+/** The periods the dashboard and the Swarm page show a cost for. */
+export const COST_PERIODS = [
+  { label: 'Day', days: 1 },
+  { label: 'Week', days: 7 },
+  { label: 'Month', days: 30.44 },
+  { label: 'Year', days: 365.25 },
+];
+
 export function hasPrices(e?: IElectricity): boolean {
   return !!e && e.price > 0;
 }

@@ -143,6 +143,16 @@ describe('SwarmComponent own miner', () => {
   beforeEach(clear);
   afterEach(() => { fixture.destroy(); clear(); });
 
+  it('adds up the electricity cost of all miners at this miner\'s price', () => {
+    const c = open({ '192.168.1.20': peer });
+    expect(c.hasPrices).toBeFalse();
+    expect(c.swarmCost(1)).toBe('');
+    c.electricity = { price: 0.25, cheapPrice: 0, currency: 'EUR' };
+    // 25 W together is 0.6 kWh a day.
+    expect(c.totals.power).toBe(25);
+    expect(c.costPeriods.map(p => c.swarmCost(p.days))).toEqual(['0.15 EUR', '1.05 EUR', '4.57 EUR', '54.79 EUR']);
+  });
+
   it('is listed and counted when the scan misses it', () => {
     const c = open({ '192.168.1.20': peer });
     expect(c.swarm.map(d => d.hostname).sort()).toEqual(['own', 'peer']);
