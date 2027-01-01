@@ -640,6 +640,7 @@ static void keep_tuned_json(cJSON * root)
     cJSON_AddNumberToObject(k, "tunedFrequency", lottup_config_get_u16(KT_KEY_FREQ, 0));
     cJSON_AddNumberToObject(k, "tunedVoltage", lottup_config_get_u16(KT_KEY_MV, 0));
     cJSON_AddStringToObject(k, "lastAction", kt.last_action);
+    cJSON_AddNumberToObject(k, "errorTarget", lottup_config_get_float(KT_KEY_ERR, 3));
 }
 
 void AUTOTUNE_task(void * pvParameters)
