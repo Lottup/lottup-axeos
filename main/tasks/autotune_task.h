@@ -24,6 +24,7 @@ typedef struct {
     float max_power;     // W
     float error_target;  // %
     bool quick;          // start from the current settings instead of from scratch
+    bool per_chip;       // boards with several chips: give each chip its own frequency at the end
 } autotune_params_t;
 
 void AUTOTUNE_task(void * pvParameters);
@@ -37,6 +38,12 @@ void AUTOTUNE_stop(void);
 void AUTOTUNE_recover_after_reboot(void);
 bool AUTOTUNE_is_running(void);
 float AUTOTUNE_default_max_power(void);
+
+// Boards with several chips: how far each chip runs above or below the common
+// frequency, in MHz, as the last run left it. Fills count entries and returns a
+// number that changes whenever the offsets change.
+#define AUTOTUNE_MAX_CHIPS 16
+uint32_t AUTOTUNE_chip_offsets(float * mhz, int count);
 
 // Small automatic corrections between full runs (heat, ASIC errors).
 void AUTOTUNE_set_keep_tuned(bool enabled);

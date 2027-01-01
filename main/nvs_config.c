@@ -417,6 +417,41 @@ static void nvs_task(void *pvParameters)
     }
 }
 
+// The stock NerdOctaxe firmware keeps its settings in one JSON blob. Copy Wi-Fi
+// and pools to the separate keys, once: pool_1 exists after our first boot.
+// The blob stays, so going back to the stock firmware keeps its settings.
+static void import_nerdqaxe_settings(void)
+{
+    size_t len = 0;
+    if (nvs_find_key(handle, "pool_1", NULL) == ESP_OK || nvs_find_key(handle, "boardversion", NULL) == ESP_OK) return;
+    if (nvs_get_blob(handle, "json_cfg", NULL, &len) != ESP_OK || len == 0) return;
+
+    char *buf = malloc(len);
+    if (!buf) return;
+    cJSON *root = nvs_get_blob(handle, "json_cfg", buf, &len) == ESP_OK ? cJSON_ParseWithLength(buf, len) : NULL;
+    free(buf);
+    if (!root) {
+        ESP_LOGW(TAG, "Could not read the settings of the previous firmware");
+        return;
+    }
+
+    static const char *keys[] = {
+        "hostname", "wifissid", "wifipass",
+        "stratumurl", "stratumport", "stratumuser", "stratumpass", "stratumtls",
+        "fbstratumurl", "fbstratumport", "fbstratumuser", "fbstratumpass", "fbstratumtls",
+    };
+    for (int i = 0; i < sizeof(keys) / sizeof(keys[0]); i++) {
+        cJSON *item = cJSON_GetObjectItemCaseSensitive(root, keys[i]);
+        if (cJSON_IsString(item)) {
+            nvs_set_str(handle, keys[i], item->valuestring);
+        } else if (cJSON_IsNumber(item)) {
+            nvs_set_u16(handle, keys[i], (uint16_t) item->valueint);
+        }
+    }
+    cJSON_Delete(root);
+    ESP_LOGI(TAG, "Imported Wi-Fi and pool settings from the previous firmware");
+}
+
 esp_err_t nvs_config_init(void)
 {
     esp_err_t err = nvs_flash_init();
@@ -441,6 +476,8 @@ esp_err_t nvs_config_init(void)
     } else {
         ESP_LOGE(TAG, "Error getting NVS stats: %s\n", esp_err_to_name(err));
     }
+
+    import_nerdqaxe_settings();
 
     // Load all
     for (NvsConfigKey key = 0; key < NVS_CONFIG_COUNT; key++) {

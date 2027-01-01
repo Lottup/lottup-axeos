@@ -210,6 +210,12 @@ export const PT_TEXTS: Record<string, string> = {
   'not measured': 'não medido',
   'applied': 'aplicado',
   'Keep tuned': 'Manter afinado',
+  'On this board it also tunes each chip: it tries the chip with the most errors a small step down and the cleanest chip a step up, measures for half an hour, and keeps the change only when the chips make more valid hashes than before.':
+    'Nesta placa também afina cada chip: experimenta descer um pequeno passo o chip com mais erros e subir um passo o chip mais limpo, mede durante meia hora e só mantém a alteração se os chips fizerem mais hashes válidos do que antes.',
+  'Give each chip its own frequency at the end': 'Dar a cada chip a sua própria frequência no fim',
+  'This board has several chips. After the common setting is found, each chip goes a few small steps up or down, depending on its own errors. That adds up to half an hour. A run without this puts all chips back on the common frequency.':
+    'Esta placa tem vários chips. Depois de encontrada a definição comum, cada chip sobe ou desce alguns pequenos passos, consoante os seus próprios erros. Isso acrescenta até meia hora. Uma execução sem isto volta a pôr todos os chips na frequência comum.',
+  'Each chip against the common frequency (MHz):': 'Cada chip em relação à frequência comum (MHz):',
   "Between full runs, the miner makes small corrections on its own: it slows down a step if it runs hot, adds a little voltage if ASIC errors creep up, and steps back up when it's cool again. It never goes past your current settings.":
     'Entre testes completos, o mineiro faz pequenas correções sozinho: abranda um passo se aquecer, junta um pouco de tensão se os erros do ASIC subirem e volta a subir quando arrefece. Nunca passa das tuas definições atuais.',
   "Between full runs, the miner makes small corrections on its own: it slows down a step if it runs hot, adds a little voltage if ASIC errors creep up, and steps back up when it's cool again. It never goes past":

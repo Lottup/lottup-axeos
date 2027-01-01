@@ -45,15 +45,22 @@ static esp_err_t set_fan_range(uint8_t reg_addr, fan_config_range_t range, uint8
  *
  * @return esp_err_t ESP_OK on success, or an error code on failure.
  */
-esp_err_t EMC2302_init(void)
+esp_err_t EMC2302_init(uint8_t address)
 {
-    ESP_RETURN_ON_ERROR(i2c_bitaxe_add_device(EMC2302_I2CADDR_DEFAULT, &EMC2302_dev_handle, TAG), TAG, "Failed to add device");
+    ESP_RETURN_ON_ERROR(i2c_bitaxe_add_device(address ? address : EMC2302_I2CADDR_DEFAULT, &EMC2302_dev_handle, TAG), TAG, "Failed to add device");
 
     ESP_LOGI(TAG, "EMC2302 init");
 
     // Set the minimum fan speed measured and reported to 500 RPM
     ESP_RETURN_ON_ERROR(set_fan_range(EMC2302_FAN1_CONFIG1, RNG_500_RPM, &fan1_multiplier), TAG, "Failed to set fan 1 config");
     ESP_RETURN_ON_ERROR(set_fan_range(EMC2302_FAN2_CONFIG1, RNG_500_RPM, &fan2_multiplier), TAG, "Failed to set fan 2 config");
+
+    if (address) {
+        ESP_RETURN_ON_ERROR(i2c_bitaxe_register_write_byte(EMC2302_dev_handle, EMC2302_PWM_POLARITY, 0x00), TAG, "Failed to set PWM polarity");
+        ESP_RETURN_ON_ERROR(i2c_bitaxe_register_write_byte(EMC2302_dev_handle, EMC2302_PWM_OUTPUT, 0x03), TAG, "Failed to set PWM outputs");
+        ESP_RETURN_ON_ERROR(i2c_bitaxe_register_write_byte(EMC2302_dev_handle, EMC2302_PWM_BASEF123, 0x09), TAG, "Failed to set PWM frequency");
+        ESP_RETURN_ON_ERROR(EMC2302_set_fan_speed(1.0f), TAG, "Failed to start the fans");
+    }
 
     return ESP_OK;
 }
@@ -87,6 +94,7 @@ static uint16_t get_fan_speed(uint8_t reg_addr, uint8_t multiplier)
     }
 
     uint16_t tach_counter = (tach_data[0] << 5) | (tach_data[1] >> 3);
+    if (tach_counter == 0) return 0;
     uint32_t rpm = 3932160UL * multiplier / tach_counter;
 
     if (rpm > UINT16_MAX) {

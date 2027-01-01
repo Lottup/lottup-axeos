@@ -1,4 +1,5 @@
 import { Component, OnDestroy } from '@angular/core';
+import { lottupNumber } from 'src/app/pipes/lottup-number.pipe';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Subject, catchError, of, switchMap, takeUntil, timer } from 'rxjs';
 import { ToastrService } from 'ngx-toastr';
@@ -25,6 +26,7 @@ export interface IAutotuneStatus {
   message: string;
   defaultMaxPower?: number;
   maxPowerLimit?: number;
+  chipOffsets?: number[];   // boards with several chips: MHz above or below the common frequency
   profile?: 'max' | 'efficiency';
   originalFrequency?: number;
   originalVoltage?: number;
@@ -58,6 +60,7 @@ export class AutotuneComponent implements OnDestroy {
   public maxVrTemp = 80;
   public maxPower = 25;
   public errorTarget = 3;
+  public perChip = true;
 
   private powerInitialized = false;
   private destroy$ = new Subject<void>();
@@ -93,6 +96,7 @@ export class AutotuneComponent implements OnDestroy {
       maxVrTemp: this.maxVrTemp,
       maxPower: this.maxPower,
       errorTarget: this.errorTarget,
+      perChip: this.perChip && !!this.status?.chipOffsets,
     }).subscribe({
       next: status => {
         this.status = status;
@@ -129,6 +133,17 @@ export class AutotuneComponent implements OnDestroy {
       },
       error: () => this.toastr.error('Could not change Keep tuned'),
     });
+  }
+
+  /** The chips that don't run on the common frequency, if any. */
+  get chipOffsets(): number[] {
+    const offsets = this.status?.chipOffsets ?? [];
+    return offsets.some(o => o !== 0) ? offsets : [];
+  }
+
+  formatOffset(mhz: number): string {
+    const text = lottupNumber(Math.abs(mhz), '1.0-2');
+    return mhz > 0 ? `+${text}` : mhz < 0 ? `-${text}` : text;
   }
 
   formatDuration(seconds?: number): string {

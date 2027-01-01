@@ -84,10 +84,14 @@ static int address_interval;
 
 static void _send_BM1370(uint8_t header, const uint8_t * data, uint8_t data_len, bool debug);
 
+// The NerdOctaxe gets 0x0C, the value its vendor firmware uses. With 0x10 a single
+// hashing domain of a chip sometimes stayed at zero after a start on a Rev 3.1 board.
+static uint8_t clock_delay_ctrl = BM1370_CLOCK_DELAY_CTRL_VALUE;
+
 static void BM1370_write_clock_delay_ctrl(uint8_t chip_addr, uint8_t header)
 {
     _send_BM1370(header,
-                 (uint8_t[]){chip_addr, CORE_REGISTER_CONTROL, 0x80, 0x00, 0x80, BM1370_CLOCK_DELAY_CTRL_VALUE},
+                 (uint8_t[]){chip_addr, CORE_REGISTER_CONTROL, 0x80, 0x00, 0x80, clock_delay_ctrl},
                  6,
                  BM1370_SERIALTX_DEBUG);
 }
@@ -168,16 +172,21 @@ void BM1370_set_version_mask(uint32_t version_mask)
     _send_BM1370(TYPE_CMD | GROUP_ALL | CMD_WRITE, version_cmd, 6, BM1370_SERIALTX_DEBUG);
 }
 
-void BM1370_set_hash_counting_number(uint32_t hcn) {
-    uint8_t set_10_hash_counting[6] = {0x00, 0x10, 0x00, 0x00, 0x00, 0x00};
+// group is GROUP_ALL, or GROUP_SINGLE for the chip at chip_addr
+static void set_hash_counting_number(uint8_t group, uint8_t chip_addr, uint32_t hcn) {
+    uint8_t set_10_hash_counting[6] = {chip_addr, 0x10, 0x00, 0x00, 0x00, 0x00};
     set_10_hash_counting[2] = (hcn >> 24) & 0xFF;
     set_10_hash_counting[3] = (hcn >> 16) & 0xFF;
     set_10_hash_counting[4] = (hcn >> 8) & 0xFF;
     set_10_hash_counting[5] = hcn & 0xFF;
-    _send_BM1370((TYPE_CMD | GROUP_ALL | CMD_WRITE), set_10_hash_counting, 6, BM1370_SERIALTX_DEBUG);
+    _send_BM1370((TYPE_CMD | group | CMD_WRITE), set_10_hash_counting, 6, BM1370_SERIALTX_DEBUG);
 }
 
-void BM1370_set_nonce_space(double nonce_percent, float frequency, uint16_t asic_count, uint16_t cores) 
+void BM1370_set_hash_counting_number(uint32_t hcn) {
+    set_hash_counting_number(GROUP_ALL, 0x00, hcn);
+}
+
+static uint32_t hash_counting_number(double nonce_percent, float frequency, uint16_t asic_count, uint16_t cores)
 {   
     int cores_up = _next_power_of_two(cores);
     int asic_count_up =  _next_power_of_two(asic_count);
@@ -191,10 +200,16 @@ void BM1370_set_nonce_space(double nonce_percent, float frequency, uint16_t asic
     double hcn_frac = nonce_percent * (hcn_max - hcn_error);
     uint32_t hcn_register_value = (uint32_t)hcn_frac;
 
-    BM1370_set_hash_counting_number(hcn_register_value);
+    return hcn_register_value;
 }
 
-float BM1370_send_hash_frequency(float target_freq)
+void BM1370_set_nonce_space(double nonce_percent, float frequency, uint16_t asic_count, uint16_t cores)
+{
+    BM1370_set_hash_counting_number(hash_counting_number(nonce_percent, frequency, asic_count, cores));
+}
+
+// group is GROUP_ALL, or GROUP_SINGLE for the chip at chip_addr
+static float send_frequency(uint8_t group, uint8_t chip_addr, float target_freq)
 {
     uint8_t fb_divider, refdiv, postdiv1, postdiv2;
     float frequency;
@@ -203,17 +218,38 @@ float BM1370_send_hash_frequency(float target_freq)
     
     uint8_t vdo_scale = (fb_divider * FREQ_MULT / refdiv >= 2400) ? 0x50 : 0x40;
     uint8_t postdiv = (((postdiv1 - 1) & 0xf) << 4) | ((postdiv2 - 1) & 0xf);
-    uint8_t freqbuf[6] = {0x00, 0x08, vdo_scale, fb_divider, refdiv, postdiv};
+    uint8_t freqbuf[6] = {chip_addr, 0x08, vdo_scale, fb_divider, refdiv, postdiv};
 
-    _send_BM1370(TYPE_CMD | GROUP_ALL | CMD_WRITE, freqbuf, 6, BM1370_SERIALTX_DEBUG);
+    _send_BM1370(TYPE_CMD | group | CMD_WRITE, freqbuf, 6, BM1370_SERIALTX_DEBUG);
+
+    return frequency;
+}
+
+float BM1370_send_hash_frequency(float target_freq)
+{
+    float frequency = send_frequency(GROUP_ALL, 0x00, target_freq);
 
     ESP_LOGI(TAG, "Setting Frequency to %g MHz (%g)", target_freq, frequency);
 
     return frequency;
 }
 
+// One chip gets its own frequency, and the share of the nonce space that goes with it.
+float BM1370_send_chip_frequency(uint8_t asic_nr, float target_freq, uint16_t asic_count, uint16_t cores)
+{
+    uint8_t chip_addr = asic_nr * address_interval;
+    float frequency = send_frequency(GROUP_SINGLE, chip_addr, target_freq);
+    set_hash_counting_number(GROUP_SINGLE, chip_addr, hash_counting_number(1.0, frequency, asic_count, cores));
+
+    ESP_LOGI(TAG, "Setting chip %d to %g MHz (%g)", asic_nr, target_freq, frequency);
+
+    return frequency;
+}
+
 uint8_t BM1370_init(GlobalState * GLOBAL_STATE)
 {
+    clock_delay_ctrl = GLOBAL_STATE->DEVICE_CONFIG.family.id == NERDOCTAXE_GAMMA ? 0x0C : BM1370_CLOCK_DELAY_CTRL_VALUE;
+
     // set version mask
     for (int i = 0; i < 3; i++) {
         BM1370_set_version_mask(STRATUM_DEFAULT_VERSION_MASK);

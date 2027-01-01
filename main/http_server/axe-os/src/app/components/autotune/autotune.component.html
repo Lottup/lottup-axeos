@@ -47,6 +47,19 @@
           <input id="autotuneErrorTarget" class="input-text" type="number" min="0.5" max="10" step="0.5" [(ngModel)]="errorTarget" />
         </div>
       </div>
+      @if (status?.chipOffsets) {
+        <div>
+          <label class="flex items-start gap-2 leading-snug">
+            <input class="shrink-0 mt-1" type="checkbox" [(ngModel)]="perChip" />
+            Give each chip its own frequency at the end
+          </label>
+          <p class="text-secondary text-sm mt-1">
+            This board has several chips. After the common setting is found, each chip goes a few small steps up or down,
+            depending on its own errors. That adds up to half an hour. A run without this puts all chips back on the
+            common frequency.
+          </p>
+        </div>
+      }
       <div class="flex flex-wrap gap-2">
         <button class="btn" [disabled]="busy" (click)="start()">Start autotune</button>
         <button class="btn btn-secondary" [disabled]="busy" (click)="start(true)">Quick re-tune</button>
@@ -131,6 +144,17 @@
     </div>
   }
 
+  @if (chipOffsets.length) {
+    <div class="mt-5">
+      <span class="font-medium">Each chip against the common frequency (MHz):</span>
+      <span class="ml-2">
+        @for (o of chipOffsets; track $index) {
+          <span class="mr-3" [class.text-secondary]="o === 0">{{ formatOffset(o) }}</span>
+        }
+      </span>
+    </div>
+  }
+
   @if (status?.keepTuned; as kt) {
     <div class="mt-6 pt-4 border-t border-solid border-0 border-t-1" style="border-color: var(--color-border-content)">
       <h3>Keep tuned</h3>
@@ -144,6 +168,12 @@
           voltage if ASIC errors creep up, and steps back up when it's cool again. It never goes past your current settings.
         }
       </p>
+      @if (status?.chipOffsets) {
+        <p class="text-secondary mt-2">
+          On this board it also tunes each chip: it tries the chip with the most errors a small step down and the cleanest chip
+          a step up, measures for half an hour, and keeps the change only when the chips make more valid hashes than before.
+        </p>
+      }
       <label class="flex items-start gap-2 mt-3 leading-snug">
         <input class="shrink-0 mt-1" type="checkbox" [checked]="kt.enabled" (change)="setKeepTuned($any($event.target).checked)" />
         Keep my miner tuned

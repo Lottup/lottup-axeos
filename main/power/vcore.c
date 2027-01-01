@@ -7,6 +7,7 @@
 #include "DS4432U.h"
 #include "INA260.h"
 #include "TPS546.h"
+#include "TPS53667.h"
 #include "nvs_config.h"
 #include "adc.h"
 #include "driver/gpio.h"
@@ -147,6 +148,10 @@ esp_err_t VCORE_init(GlobalState * GLOBAL_STATE)
         TPS546_CONFIG tps_config = get_tps546_config(&GLOBAL_STATE->DEVICE_CONFIG.family);
         ESP_RETURN_ON_ERROR(TPS546_init(tps_config), TAG, "TPS546 init failed!");
     }
+    if (GLOBAL_STATE->DEVICE_CONFIG.TPS53667) {
+        // Handles its own enable pins; the output stays off until a voltage is set
+        ESP_RETURN_ON_ERROR(TPS53667_init(), TAG, "TPS53667 init failed!");
+    }
 
     vcore_initialized = true;
     return ESP_OK;
@@ -181,6 +186,9 @@ esp_err_t VCORE_set_voltage(GlobalState * GLOBAL_STATE, float core_voltage)
         uint16_t voltage_domains = GLOBAL_STATE->DEVICE_CONFIG.family.voltage_domains;
         ESP_RETURN_ON_ERROR(TPS546_set_vout(core_voltage * voltage_domains), TAG, "TPS546 set voltage failed!");
     }
+    if (GLOBAL_STATE->DEVICE_CONFIG.TPS53667) {
+        ESP_RETURN_ON_ERROR(TPS53667_set_vout(core_voltage), TAG, "TPS53667 set voltage failed!");
+    }
 
     return ESP_OK;
 }
@@ -190,6 +198,9 @@ int16_t VCORE_get_voltage_mv(GlobalState * GLOBAL_STATE)
     if (GLOBAL_STATE->DEVICE_CONFIG.TPS546) {
         return TPS546_get_vout() / GLOBAL_STATE->DEVICE_CONFIG.family.voltage_domains * 1000;
     }
+    if (GLOBAL_STATE->DEVICE_CONFIG.TPS53667) {
+        return TPS53667_get_vout() * 1000;
+    }
     return ADC_get_vcore();
 }
 
@@ -198,6 +209,9 @@ esp_err_t VCORE_check_fault(GlobalState * GLOBAL_STATE)
     if (GLOBAL_STATE->DEVICE_CONFIG.TPS546) {
         ESP_RETURN_ON_ERROR(TPS546_check_status(GLOBAL_STATE), TAG, "TPS546 check status failed!");
     }
+    if (GLOBAL_STATE->DEVICE_CONFIG.TPS53667) {
+        return TPS53667_check_status();
+    }
     return ESP_OK;
 }
 
@@ -205,6 +219,9 @@ const char * VCORE_get_fault_string(GlobalState * GLOBAL_STATE)
 {
     if (GLOBAL_STATE->DEVICE_CONFIG.TPS546) {
         return TPS546_get_error_message();
+    }
+    if (GLOBAL_STATE->DEVICE_CONFIG.TPS53667) {
+        return TPS53667_get_error_message();
     }
     return NULL;
 }
