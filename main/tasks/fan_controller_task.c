@@ -100,7 +100,14 @@ void FAN_CONTROLLER_task(void * pvParameters)
                     } else {
                         raw_temp = power_management->chip_temp_avg;
                     }
-                    
+
+                    // The fan also follows the voltage regulator, which may run 10 °C
+                    // warmer than the ASIC: a well-cooled chip otherwise leaves the fan
+                    // at its minimum while the regulator overheats.
+                    if (power_management->vr_temp > 0) {
+                        raw_temp = fmaxf(raw_temp, power_management->vr_temp - 10.0f);
+                    }
+
                     // Simple EMA filter to reduce jitter from sensor noise
                     // alpha = 0.2 means 20% new value, 80% old value
                     if (filtered_input < 0) {
